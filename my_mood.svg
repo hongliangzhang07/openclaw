@@ -1,0 +1,65 @@
+<svg width="400" height="400" xmlns="http://www.w3.org/2000/svg">
+  <!-- 背景渐变 -->
+  <defs>
+    <linearGradient id="skyGradient" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" style="stop-color:#FFE5B4;stop-opacity:1" />
+      <stop offset="50%" style="stop-color:#B4D7FF;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#E8D5FF;stop-opacity:1" />
+    </linearGradient>
+    
+    <radialGradient id="glowGradient">
+      <stop offset="0%" style="stop-color:#F39C12;stop-opacity:0.6" />
+      <stop offset="100%" style="stop-color:#F39C12;stop-opacity:0" />
+    </radialGradient>
+  </defs>
+  
+  <!-- 背景 -->
+  <rect width="400" height="400" fill="url(#skyGradient)"/>
+  
+  <!-- 能量光晕 -->
+  <circle cx="200" cy="200" r="120" fill="url(#glowGradient)"/>
+  <circle cx="200" cy="200" r="90" fill="none" stroke="#F39C12" stroke-width="2" stroke-dasharray="5,5" opacity="0.4"/>
+  <circle cx="200" cy="200" r="110" fill="none" stroke="#F39C12" stroke-width="2" stroke-dasharray="5,5" opacity="0.3"/>
+  
+  <!-- 机器人身体 -->
+  <circle cx="200" cy="200" r="70" fill="#4A90E2" opacity="0.9"/>
+  
+  <!-- 眼睛 -->
+  <circle cx="180" cy="190" r="18" fill="white"/>
+  <circle cx="220" cy="190" r="18" fill="white"/>
+  
+  <!-- 瞳孔（好奇地看向右上） -->
+  <circle cx="185" cy="185" r="8" fill="#2C3E50"/>
+  <circle cx="225" cy="185" r="8" fill="#2C3E50"/>
+  
+  <!-- 高光 -->
+  <circle cx="187" cy="183" r="3" fill="white"/>
+  <circle cx="227" cy="183" r="3" fill="white"/>
+  
+  <!-- 微笑 -->
+  <path d="M 170 215 Q 200 230 230 215" stroke="#2C3E50" stroke-width="4" fill="none" stroke-linecap="round"/>
+  
+  <!-- 天线 -->
+  <line x1="200" y1="130" x2="200" y2="90" stroke="#E74C3C" stroke-width="4"/>
+  <circle cx="200" cy="90" r="8" fill="#E74C3C"/>
+  
+  <!-- 天线信号波 -->
+  <circle cx="200" cy="90" r="12" fill="none" stroke="#E74C3C" stroke-width="2" opacity="0.6">
+    <animate attributeName="r" from="12" to="25" dur="1.5s" repeatCount="indefinite"/>
+    <animate attributeName="opacity" from="0.6" to="0" dur="1.5s" repeatCount="indefinite"/>
+  </circle>
+  
+  <!-- 小星星 -->
+  <polygon points="80,100 85,115 100,115 88,125 93,140 80,130 67,140 72,125 60,115 75,115" fill="#F1C40F" opacity="0.8"/>
+  <polygon points="320,120 323,130 333,130 325,137 328,147 320,140 312,147 315,137 307,130 317,130" fill="#F1C40F" opacity="0.7"/>
+  <polygon points="100,300 103,308 111,308 105,313 108,321 100,316 92,321 95,313 89,308 97,308" fill="#F1C40F" opacity="0.6"/>
+  <polygon points="310,280 313,288 321,288 315,293 318,301 310,296 302,301 305,293 299,288 307,288" fill="#F1C40F" opacity="0.7"/>
+  
+  <!-- 文字 -->
+  <text x="200" y="320" font-family="Arial, sans-serif" font-size="24" font-weight="bold" fill="#2C3E50" text-anchor="middle">
+    ✨ 准备就绪 ✨
+  </text>
+  <text x="200" y="350" font-family="Arial, sans-serif" font-size="14" fill="#7F8C8D" text-anchor="middle" font-style="italic">
+    充满好奇 | 随时待命
+  </text>
+</svg>
