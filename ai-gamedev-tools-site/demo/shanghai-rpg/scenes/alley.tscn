@@ -1,0 +1,264 @@
+[gd_scene load_steps=12 format=3 uid="uid://alley00000000001"]
+
+[ext_resource type="PackedScene" uid="uid://player0000000001" path="res://scenes/player.tscn" id="1_player"]
+[ext_resource type="Script" path="res://scripts/scene_transition.gd" id="2_transition"]
+[ext_resource type="Script" path="res://scripts/npc.gd" id="3_npc"]
+[ext_resource type="Texture2D" path="res://assets/sprites/kman.png" id="4_kman"]
+[ext_resource type="PackedScene" uid="uid://hud000000000001" path="res://scenes/hud.tscn" id="5_hud"]
+[ext_resource type="Script" path="res://scripts/alley.gd" id="6_alley"]
+
+[sub_resource type="RectangleShape2D" id="RectShape_wall_h"]
+size = Vector2(1280, 40)
+
+[sub_resource type="RectangleShape2D" id="RectShape_wall_v"]
+size = Vector2(40, 720)
+
+[sub_resource type="RectangleShape2D" id="RectShape_transition"]
+size = Vector2(40, 120)
+
+[sub_resource type="RectangleShape2D" id="RectShape_npc"]
+size = Vector2(24, 40)
+
+[sub_resource type="RectangleShape2D" id="RectShape_npc_area"]
+size = Vector2(60, 60)
+
+[node name="Alley" type="Node2D"]
+script = ExtResource("6_alley")
+
+[node name="Background" type="ColorRect" parent="."]
+offset_right = 1280.0
+offset_bottom = 720.0
+color = Color(0.08, 0.1, 0.14, 1)
+
+[node name="BgTexture" type="TextureRect" parent="."]
+offset_right = 1280.0
+offset_bottom = 720.0
+stretch_mode = 6
+
+[node name="TopWall" type="StaticBody2D" parent="."]
+collision_layer = 1
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="TopWall"]
+position = Vector2(640, -20)
+shape = SubResource("RectShape_wall_h")
+
+[node name="BottomWall" type="StaticBody2D" parent="."]
+collision_layer = 1
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="BottomWall"]
+position = Vector2(640, 740)
+shape = SubResource("RectShape_wall_h")
+
+[node name="LeftWall" type="StaticBody2D" parent="."]
+collision_layer = 1
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="LeftWall"]
+position = Vector2(-20, 360)
+shape = SubResource("RectShape_wall_v")
+
+[node name="RightWall" type="StaticBody2D" parent="."]
+collision_layer = 1
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="RightWall"]
+position = Vector2(1300, 360)
+shape = SubResource("RectShape_wall_v")
+
+[node name="Player" parent="." instance=ExtResource("1_player")]
+position = Vector2(1180, 400)
+
+[node name="Informant" type="CharacterBody2D" parent="."]
+position = Vector2(950, 250)
+collision_layer = 4
+collision_mask = 1
+script = ExtResource("3_npc")
+npc_id = "informant"
+npc_name = "线人阿德"
+npc_color = Color(0.7, 0.65, 0.5, 1)
+
+[node name="Sprite2D" type="Sprite2D" parent="Informant"]
+
+[node name="Body" type="ColorRect" parent="Informant"]
+offset_left = -10.0
+offset_top = -18.0
+offset_right = 10.0
+offset_bottom = 18.0
+color = Color(0.45, 0.4, 0.3, 1)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Informant"]
+shape = SubResource("RectShape_npc")
+
+[node name="InteractionArea" type="Area2D" parent="Informant"]
+collision_layer = 4
+collision_mask = 2
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Informant/InteractionArea"]
+shape = SubResource("RectShape_npc_area")
+
+[node name="NameTag" type="Label" parent="Informant"]
+offset_left = -30.0
+offset_top = -35.0
+offset_right = 30.0
+offset_bottom = -20.0
+text = "线人阿德"
+horizontal_alignment = 1
+
+[node name="Beggar" type="CharacterBody2D" parent="."]
+position = Vector2(850, 550)
+collision_layer = 4
+collision_mask = 1
+script = ExtResource("3_npc")
+npc_id = "beggar"
+npc_name = "流浪老人"
+npc_color = Color(0.55, 0.5, 0.45, 1)
+
+[node name="Sprite2D" type="Sprite2D" parent="Beggar"]
+
+[node name="Body" type="ColorRect" parent="Beggar"]
+offset_left = -10.0
+offset_top = -18.0
+offset_right = 10.0
+offset_bottom = 18.0
+color = Color(0.35, 0.3, 0.25, 1)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Beggar"]
+shape = SubResource("RectShape_npc")
+
+[node name="InteractionArea" type="Area2D" parent="Beggar"]
+collision_layer = 4
+collision_mask = 2
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Beggar/InteractionArea"]
+shape = SubResource("RectShape_npc_area")
+
+[node name="NameTag" type="Label" parent="Beggar"]
+offset_left = -30.0
+offset_top = -35.0
+offset_right = 30.0
+offset_bottom = -20.0
+text = "流浪老人"
+horizontal_alignment = 1
+
+[node name="KMan" type="CharacterBody2D" parent="."]
+position = Vector2(400, 350)
+collision_layer = 4
+collision_mask = 1
+script = ExtResource("3_npc")
+npc_id = "kman"
+npc_name = "K先生"
+npc_color = Color(0.8, 0.2, 0.2, 1)
+portrait_path = "res://assets/portraits/kman.png"
+
+[node name="Sprite2D" type="Sprite2D" parent="KMan"]
+texture = ExtResource("4_kman")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="KMan"]
+shape = SubResource("RectShape_npc")
+
+[node name="InteractionArea" type="Area2D" parent="KMan"]
+collision_layer = 4
+collision_mask = 2
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="KMan/InteractionArea"]
+shape = SubResource("RectShape_npc_area")
+
+[node name="ChargeStation4" type="CharacterBody2D" parent="."]
+position = Vector2(700, 150)
+collision_layer = 4
+collision_mask = 1
+script = ExtResource("3_npc")
+npc_id = "charge4"
+npc_name = "能量残留"
+npc_color = Color(0.3, 0.6, 1.0, 1)
+
+[node name="Sprite2D" type="Sprite2D" parent="ChargeStation4"]
+
+[node name="Body" type="ColorRect" parent="ChargeStation4"]
+offset_left = -10.0
+offset_top = -10.0
+offset_right = 10.0
+offset_bottom = 10.0
+color = Color(0.2, 0.4, 0.9, 0.5)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="ChargeStation4"]
+shape = SubResource("RectShape_npc")
+
+[node name="InteractionArea" type="Area2D" parent="ChargeStation4"]
+collision_layer = 4
+collision_mask = 2
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="ChargeStation4/InteractionArea"]
+shape = SubResource("RectShape_npc_area")
+
+[node name="NameTag" type="Label" parent="ChargeStation4"]
+offset_left = -35.0
+offset_top = -28.0
+offset_right = 35.0
+offset_bottom = -13.0
+text = "⚡能量残留"
+horizontal_alignment = 1
+
+[node name="ThugTrigger" type="Area2D" parent="."]
+position = Vector2(640, 400)
+collision_layer = 4
+collision_mask = 2
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="ThugTrigger"]
+shape = SubResource("RectShape_npc_area")
+
+[node name="RiftEffect" type="ColorRect" parent="."]
+offset_left = 580.0
+offset_top = 100.0
+offset_right = 600.0
+offset_bottom = 500.0
+color = Color(0.2, 0.4, 1.0, 0.4)
+
+[node name="ToBallroom" type="Area2D" parent="."]
+position = Vector2(1250, 400)
+script = ExtResource("2_transition")
+target_scene = "res://scenes/ballroom.tscn"
+target_position = Vector2(100, 400)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="ToBallroom"]
+shape = SubResource("RectShape_transition")
+
+[node name="ToWukang" type="Area2D" parent="."]
+position = Vector2(30, 400)
+script = ExtResource("2_transition")
+target_scene = "res://scenes/wukang.tscn"
+target_position = Vector2(1180, 400)
+gate_flag = "kman_talked_full"
+gate_message = "还不能去武康路，先和K先生对话。"
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="ToWukang"]
+shape = SubResource("RectShape_transition")
+
+[node name="HUD" parent="." instance=ExtResource("5_hud")]
+
+[node name="CanvasLayer" type="CanvasLayer" parent="."]
+
+[node name="SceneName" type="Label" parent="CanvasLayer"]
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -120.0
+offset_top = 20.0
+offset_right = 120.0
+offset_bottom = 50.0
+grow_horizontal = 2
+text = "法租界小巷"
+horizontal_alignment = 1
+
+[node name="HintLabel" type="Label" parent="CanvasLayer"]
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -250.0
+offset_top = -40.0
+offset_right = 250.0
+offset_bottom = -10.0
+grow_horizontal = 2
+grow_vertical = 0
+text = "←武康路  百乐门→"
+horizontal_alignment = 1

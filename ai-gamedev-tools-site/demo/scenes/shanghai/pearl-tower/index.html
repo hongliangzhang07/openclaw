@@ -1,0 +1,750 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>东方明珠 · 内部探索</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;600&family=ZCOOL+XiaoWei&display=swap" rel="stylesheet">
+<script src="../../../assets/js/three.min.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+body{overflow:hidden;touch-action:none;background:#000;font-family:'Noto Serif SC',serif;color:#faf8f5;}
+canvas{display:block;touch-action:none;}
+#loading{position:fixed;inset:0;background:linear-gradient(135deg,#1a1a2e,#16213e);z-index:1000;display:flex;align-items:center;justify-content:center;flex-direction:column;transition:opacity 1s;}
+#loading.hide{opacity:0;pointer-events:none;}
+#loading h1{font-family:'ZCOOL XiaoWei',serif;font-size:2rem;letter-spacing:8px;background:linear-gradient(90deg,#ffd700,#ff6b6b);-webkit-background-clip:text;-webkit-text-fill-color:transparent;}
+#loading p{color:#5af;letter-spacing:4px;font-size:0.8rem;margin:6px 0 20px;}
+.loader{width:32px;height:32px;border-radius:50%;border:3px solid rgba(255,215,0,0.2);border-top-color:#ffd700;animation:spin 1s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg);}}
+canvas{display:block;}
+#ui{position:fixed;inset:0;z-index:20;pointer-events:none;}
+#ui>*{pointer-events:auto;}
+.top-bar{position:absolute;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:flex-start;}
+.loc-badge{background:rgba(0,0,0,0.65);backdrop-filter:blur(12px);border:1px solid rgba(255,215,0,0.2);border-radius:8px;padding:8px 16px;display:flex;align-items:center;gap:10px;}
+.loc-badge .back{background:none;border:1px solid rgba(255,215,0,0.3);color:#ffd700;padding:4px 10px;border-radius:6px;font-family:inherit;font-size:0.72rem;cursor:pointer;}
+.loc-badge h2{font-family:'ZCOOL XiaoWei',serif;font-size:1rem;letter-spacing:4px;color:#ffd700;}
+.loc-badge .sn{font-size:0.68rem;color:#5af;letter-spacing:2px;}
+.quest-box{background:rgba(0,0,0,0.6);backdrop-filter:blur(8px);border:1px solid rgba(255,215,0,0.15);border-radius:8px;padding:8px 14px;max-width:220px;}
+.quest-box .qt{font-size:0.68rem;color:#ffd700;letter-spacing:1px;margin-bottom:4px;}
+.quest-box .qd{font-size:0.65rem;color:#aaa;line-height:1.4;}
+.hint-bar{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);font-size:0.7rem;color:#5af;letter-spacing:2px;background:rgba(0,0,0,0.5);padding:5px 14px;border-radius:10px;opacity:0.8;}
+/* Elevator panel */
+#elev-panel{position:fixed;z-index:50;top:50%;left:50%;transform:translate(-50%,-50%);display:none;background:rgba(10,10,30,0.92);backdrop-filter:blur(16px);border:1px solid rgba(255,215,0,0.3);border-radius:12px;padding:20px 24px;min-width:200px;text-align:center;}
+#elev-panel h3{font-family:'ZCOOL XiaoWei',serif;color:#ffd700;font-size:1rem;letter-spacing:4px;margin-bottom:14px;}
+.elev-btn{display:block;width:100%;margin:6px 0;padding:10px;background:rgba(255,215,0,0.08);border:1px solid rgba(255,215,0,0.2);border-radius:8px;color:#ffd700;font-family:inherit;font-size:0.82rem;cursor:pointer;letter-spacing:2px;transition:all 0.2s;}
+.elev-btn:hover{background:rgba(255,215,0,0.2);border-color:#ffd700;}
+.elev-btn.cur{background:rgba(255,215,0,0.15);border-color:#ffd700;color:#fff;}
+.elev-close{margin-top:10px;background:none;border:1px solid rgba(255,255,255,0.2);color:#aaa;padding:6px 16px;border-radius:6px;font-family:inherit;font-size:0.7rem;cursor:pointer;}
+/* Elevator animation overlay */
+#elev-anim{position:fixed;inset:0;z-index:60;display:none;background:rgba(0,0,0,0.9);align-items:center;justify-content:center;flex-direction:column;}
+#elev-anim .ea-floor{font-family:'ZCOOL XiaoWei',serif;font-size:3rem;color:#ffd700;letter-spacing:6px;}
+#elev-anim .ea-hint{font-size:0.75rem;color:#5af;margin-top:10px;letter-spacing:3px;}
+/* Dialogue */
+#dlg-box{position:fixed;bottom:60px;left:50%;transform:translateX(-50%);width:min(90vw,500px);z-index:40;display:none;background:rgba(0,0,0,0.8);backdrop-filter:blur(12px);border:1px solid rgba(255,215,0,0.2);border-radius:10px;padding:14px 18px;}
+#dlg-name{font-size:0.75rem;color:#ffd700;letter-spacing:2px;margin-bottom:6px;}
+#dlg-text{font-size:0.82rem;color:#eee;line-height:1.6;min-height:40px;}
+#dlg-opts{margin-top:10px;}
+.dlg-opt{display:block;width:100%;text-align:left;margin:4px 0;padding:8px 12px;background:rgba(255,215,0,0.06);border:1px solid rgba(255,215,0,0.15);border-radius:6px;color:#ffd700;font-family:inherit;font-size:0.75rem;cursor:pointer;letter-spacing:1px;}
+.dlg-opt:hover{background:rgba(255,215,0,0.15);}
+/* NPC label */
+.npc-label{position:fixed;z-index:22;pointer-events:none;text-align:center;transform:translate(-50%,-100%);}
+.npc-label .nl-name{background:rgba(0,0,0,0.6);color:#ffd700;padding:2px 10px;border-radius:6px;font-size:0.72rem;letter-spacing:1px;white-space:nowrap;}
+.npc-label .nl-tag{font-size:0.58rem;color:#5af;}
+#interact-prompt{position:fixed;z-index:25;display:none;transform:translate(-50%,-100%);}
+#interact-prompt .ip-box{background:linear-gradient(135deg,#ffd700,#ffaa00);color:#1a1a2e;padding:6px 14px;border-radius:8px;font-size:0.75rem;font-weight:700;letter-spacing:2px;animation:bob 1s ease-in-out infinite;cursor:pointer;}
+@keyframes bob{0%,100%{transform:translateY(0);}50%{transform:translateY(-5px);}}
+.notif{position:fixed;top:50px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,0.7);backdrop-filter:blur(8px);border:1px solid rgba(255,215,0,0.3);padding:8px 20px;border-radius:6px;font-size:0.8rem;letter-spacing:2px;z-index:60;color:#ffd700;animation:nIn 0.3s ease,nOut 0.3s ease 2.5s forwards;}
+@keyframes nIn{from{opacity:0;transform:translateX(-50%) translateY(-10px);}}
+@keyframes nOut{to{opacity:0;transform:translateX(-50%) translateY(-10px);}}
+/* Inventory */
+#inv-bar{position:fixed;bottom:40px;right:12px;z-index:25;display:flex;gap:6px;}
+.inv-slot{width:40px;height:40px;background:rgba(0,0,0,0.5);border:1px solid rgba(255,215,0,0.2);border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:1.2rem;}
+/* Mobile */
+.m-pad{position:fixed;bottom:40px;left:24px;z-index:25;display:none;pointer-events:auto;}
+.joy-base{width:120px;height:120px;border-radius:50%;background:rgba(0,0,0,0.25);border:2px solid rgba(255,215,0,0.2);position:relative;touch-action:none;}
+.joy-stick{width:50px;height:50px;border-radius:50%;background:rgba(255,215,0,0.35);border:2px solid rgba(255,215,0,0.5);position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);pointer-events:none;}
+.m-act{position:fixed;bottom:70px;right:24px;z-index:25;display:none;pointer-events:auto;}
+.m-act button{width:48px;height:48px;border-radius:50%;background:rgba(255,215,0,0.25);border:2px solid #ffd700;color:#ffd700;font-size:0.55rem;font-weight:700;cursor:pointer;font-family:inherit;}
+@media(max-width:768px){.m-pad,.m-act{display:block;}}
+/* Mini-game overlay */
+#minigame{position:fixed;inset:0;z-index:55;display:none;background:rgba(0,0,0,0.85);align-items:center;justify-content:center;flex-direction:column;}
+#mg-title{font-family:'ZCOOL XiaoWei',serif;font-size:1.2rem;color:#ffd700;letter-spacing:4px;margin-bottom:16px;}
+#mg-content{background:rgba(255,255,255,0.05);border:1px solid rgba(255,215,0,0.2);border-radius:10px;padding:20px;min-width:300px;text-align:center;}
+#mg-close{margin-top:14px;background:none;border:1px solid rgba(255,255,255,0.2);color:#aaa;padding:6px 16px;border-radius:6px;font-family:inherit;font-size:0.7rem;cursor:pointer;}
+</style>
+</head>
+<body>
+<div id="loading"><h1>东方明珠</h1><p>内 部 探 索</p><div class="loader"></div></div>
+<div id="ui">
+  <div class="top-bar">
+    <div class="loc-badge">
+      <button class="back" onclick="location.href='../../../cities/shanghai/index.html'">← 上海</button>
+      <div><h2>东方明珠</h2><div class="sn" id="cur-floor">1F 大厅</div></div>
+    </div>
+    <div class="quest-box" id="quest-box" style="display:none;">
+      <div class="qt" id="quest-title">📋 当前任务</div>
+      <div class="qd" id="quest-desc"></div>
+    </div>
+  </div>
+  <div class="hint-bar">WASD移动 · 空格交互 · 鼠标拖拽视角</div>
+</div>
+<div id="npc-labels"></div>
+<div id="interact-prompt" onclick="doInteract()"><div class="ip-box">空格 对话</div></div>
+<div id="inv-bar"></div>
+<div id="elev-panel">
+  <h3>🛗 电梯</h3>
+  <button class="elev-btn" onclick="goFloor(0)">1F 大厅</button>
+  <button class="elev-btn" onclick="goFloor(1)">259m 透明观光廊</button>
+  <button class="elev-btn" onclick="goFloor(2)">263m 观光层</button>
+  <button class="elev-btn" onclick="goFloor(3)">267m 旋转餐厅</button>
+  <button class="elev-close" onclick="closeElev()">取消</button>
+</div>
+<div id="elev-anim"><div class="ea-floor" id="ea-floor">1F</div><div class="ea-hint">电梯运行中...</div></div>
+<div id="dlg-box"><div id="dlg-name"></div><div id="dlg-text"></div><div id="dlg-opts"></div></div>
+<div id="minigame"><div id="mg-title"></div><div id="mg-content"></div><button id="mg-close" onclick="closeMG()">关闭</button></div>
+<div class="m-pad"><div class="joy-base" id="joy-base"><div class="joy-stick" id="joy-stick"></div></div></div>
+<div class="m-act"><button onclick="doInteract()">交互</button></div>
+<script>
+(function(){try{var c=document.createElement('canvas');if(!(c.getContext('webgl')||c.getContext('experimental-webgl')))throw 0;}catch(e){document.getElementById('loading').innerHTML='<h1 style="color:#ffd700;font-size:1.2rem;">⚠️ 不支持WebGL</h1>';throw new Error('No WebGL');}})();
+</script>
+<script>
+// ============================================================
+// SCENE SETUP
+// ============================================================
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(55, innerWidth/innerHeight, 0.1, 300);
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+document.body.insertBefore(renderer.domElement, document.getElementById('ui'));
+addEventListener('resize', () => { camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight); });
+
+scene.add(new THREE.AmbientLight(0xddeeff, 0.6));
+const sun = new THREE.DirectionalLight(0xfff8e8, 0.9);
+sun.position.set(10, 20, 10); sun.castShadow=true;
+sun.shadow.mapSize.set(1024,1024); scene.add(sun);
+
+// ============================================================
+// FLOOR DEFINITIONS
+// ============================================================
+const FLOORS = [
+  {id:0, name:'1F 大厅', y:0, radius:12, ceilH:5, color:0xf0ece4, floorColor:0xd4c8b0},
+  {id:1, name:'259m 透明观光廊', y:50, radius:8, ceilH:3.5, color:0xe8f0f8, floorColor:0xaaccdd},
+  {id:2, name:'263m 观光层', y:60, radius:9, ceilH:4, color:0xf0f0f8, floorColor:0xc0c0c8},
+  {id:3, name:'267m 旋转餐厅', y:70, radius:8, ceilH:3.5, color:0xf8f0e8, floorColor:0xd8c8a8}
+];
+let curFloor = 0;
+const floorGroups = [];
+
+// ============================================================
+// BUILD FLOORS
+// ============================================================
+function buildFloor1() {
+  const g = new THREE.Group();
+  const f = FLOORS[0];
+  // Floor
+  var floor = new THREE.Mesh(new THREE.CircleGeometry(f.radius, 32), new THREE.MeshLambertMaterial({color:f.floorColor}));
+  floor.rotation.x = -Math.PI/2; floor.position.set(0, f.y, 0); floor.receiveShadow=true; g.add(floor);
+  // Ceiling
+  var ceil = new THREE.Mesh(new THREE.CircleGeometry(f.radius, 32), new THREE.MeshLambertMaterial({color:0xe8e4dc, side:THREE.DoubleSide}));
+  ceil.rotation.x = -Math.PI/2; ceil.position.set(0, f.y+f.ceilH, 0); g.add(ceil);
+  // Walls (cylinder)
+  var wallGeo = new THREE.CylinderGeometry(f.radius, f.radius, f.ceilH, 32, 1, true);
+  var wallMat = new THREE.MeshLambertMaterial({color:f.color, side:THREE.DoubleSide});
+  var wall = new THREE.Mesh(wallGeo, wallMat); wall.position.set(0, f.y+f.ceilH/2, 0); g.add(wall);
+  // Pillars
+  for(var i=0; i<8; i++) {
+    var a = i*Math.PI*2/8;
+    var px = Math.cos(a)*(f.radius-1), pz = Math.sin(a)*(f.radius-1);
+    var pil = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.3, f.ceilH, 8), new THREE.MeshLambertMaterial({color:0xc8b898}));
+    pil.position.set(px, f.y+f.ceilH/2, pz); pil.castShadow=true; g.add(pil);
+  }
+  // Ticket counter
+  var counter = new THREE.Mesh(new THREE.BoxGeometry(3, 1.2, 1), new THREE.MeshLambertMaterial({color:0x8b4513}));
+  counter.position.set(-4, f.y+0.6, -3); counter.castShadow=true; g.add(counter);
+  var sign = new THREE.Mesh(new THREE.BoxGeometry(2, 0.6, 0.1), new THREE.MeshLambertMaterial({color:0xcc3333}));
+  sign.position.set(-4, f.y+1.8, -3.5); g.add(sign);
+  // Gift shop shelves
+  for(var s=0; s<3; s++) {
+    var shelf = new THREE.Mesh(new THREE.BoxGeometry(1.5, 2, 0.6), new THREE.MeshLambertMaterial({color:0xa08060}));
+    shelf.position.set(4+s*2, f.y+1, 4); shelf.castShadow=true; g.add(shelf);
+    // Items on shelf
+    for(var j=0; j<3; j++) {
+      var item = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.3, 0.3), new THREE.MeshLambertMaterial({color:[0xff6b6b,0x6bff6b,0x6b6bff][j]}));
+      item.position.set(4+s*2+(j-1)*0.4, f.y+2.2, 4); g.add(item);
+    }
+  }
+  // Elevator door
+  var elevFrame = new THREE.Mesh(new THREE.BoxGeometry(2.2, 3, 0.3), new THREE.MeshLambertMaterial({color:0x888888}));
+  elevFrame.position.set(0, f.y+1.5, -f.radius+0.5); g.add(elevFrame);
+  var elevDoor = new THREE.Mesh(new THREE.BoxGeometry(1.8, 2.8, 0.1), new THREE.MeshLambertMaterial({color:0xcccccc, emissive:0x222222}));
+  elevDoor.position.set(0, f.y+1.4, -f.radius+0.7); g.add(elevDoor);
+  // Elevator button (glowing)
+  var btn = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 8), new THREE.MeshLambertMaterial({color:0xffd700, emissive:0xffa500, emissiveIntensity:0.5}));
+  btn.position.set(1.3, f.y+1.2, -f.radius+0.7); g.add(btn);
+  // Benches
+  [-6, 6].forEach(bx => {
+    var bench = new THREE.Mesh(new THREE.BoxGeometry(2, 0.5, 0.8), new THREE.MeshLambertMaterial({color:0x6a4a2a}));
+    bench.position.set(bx, f.y+0.25, 0); g.add(bench);
+  });
+  g.userData.elevPos = new THREE.Vector3(0, f.y, -f.radius+2);
+  return g;
+}
+
+function buildFloor259() {
+  const g = new THREE.Group();
+  const f = FLOORS[1];
+  // Transparent glass floor
+  var floor = new THREE.Mesh(new THREE.CircleGeometry(f.radius, 32), new THREE.MeshLambertMaterial({color:0x88bbdd, transparent:true, opacity:0.3}));
+  floor.rotation.x = -Math.PI/2; floor.position.set(0, f.y, 0); g.add(floor);
+  // Glass grid lines on floor
+  for(var i=-f.radius; i<=f.radius; i+=2) {
+    var line = new THREE.Mesh(new THREE.BoxGeometry(f.radius*2, 0.02, 0.05), new THREE.MeshBasicMaterial({color:0xaaddff, transparent:true, opacity:0.5}));
+    line.position.set(0, f.y+0.01, i); g.add(line);
+    var line2 = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.02, f.radius*2), new THREE.MeshBasicMaterial({color:0xaaddff, transparent:true, opacity:0.5}));
+    line2.position.set(i, f.y+0.01, 0); g.add(line2);
+  }
+  // Ceiling
+  var ceil = new THREE.Mesh(new THREE.CircleGeometry(f.radius, 32), new THREE.MeshLambertMaterial({color:0xd0d8e0, side:THREE.DoubleSide}));
+  ceil.rotation.x = -Math.PI/2; ceil.position.set(0, f.y+f.ceilH, 0); g.add(ceil);
+  // Glass walls
+  var wallGeo = new THREE.CylinderGeometry(f.radius, f.radius, f.ceilH, 32, 1, true);
+  var wallMat = new THREE.MeshLambertMaterial({color:0x88bbdd, transparent:true, opacity:0.15, side:THREE.DoubleSide});
+  var wall = new THREE.Mesh(wallGeo, wallMat); wall.position.set(0, f.y+f.ceilH/2, 0); g.add(wall);
+  // Railing
+  var railGeo = new THREE.TorusGeometry(f.radius-0.5, 0.05, 8, 32);
+  var rail = new THREE.Mesh(railGeo, new THREE.MeshLambertMaterial({color:0xcccccc}));
+  rail.rotation.x = Math.PI/2; rail.position.set(0, f.y+1.1, 0); g.add(rail);
+  // Elevator
+  var elevFrame = new THREE.Mesh(new THREE.BoxGeometry(2.2, 3, 0.3), new THREE.MeshLambertMaterial({color:0x888888}));
+  elevFrame.position.set(0, f.y+1.5, -f.radius+0.5); g.add(elevFrame);
+  g.userData.elevPos = new THREE.Vector3(0, f.y, -f.radius+2);
+  return g;
+}
+
+function buildFloor263() {
+  const g = new THREE.Group();
+  const f = FLOORS[2];
+  // Floor
+  var floor = new THREE.Mesh(new THREE.CircleGeometry(f.radius, 32), new THREE.MeshLambertMaterial({color:f.floorColor}));
+  floor.rotation.x = -Math.PI/2; floor.position.set(0, f.y, 0); floor.receiveShadow=true; g.add(floor);
+  // Ceiling
+  var ceil = new THREE.Mesh(new THREE.CircleGeometry(f.radius, 32), new THREE.MeshLambertMaterial({color:0xe0e0e8, side:THREE.DoubleSide}));
+  ceil.rotation.x = -Math.PI/2; ceil.position.set(0, f.y+f.ceilH, 0); g.add(ceil);
+  // Glass walls
+  var wallGeo = new THREE.CylinderGeometry(f.radius, f.radius, f.ceilH, 32, 1, true);
+  var wallMat = new THREE.MeshLambertMaterial({color:0x88aacc, transparent:true, opacity:0.2, side:THREE.DoubleSide});
+  var wall = new THREE.Mesh(wallGeo, wallMat); wall.position.set(0, f.y+f.ceilH/2, 0); g.add(wall);
+  // Telescopes
+  [0, Math.PI/2, Math.PI, Math.PI*1.5].forEach(a => {
+    var tx = Math.cos(a)*(f.radius-1.5), tz = Math.sin(a)*(f.radius-1.5);
+    var stand = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 1.2, 8), new THREE.MeshLambertMaterial({color:0x555555}));
+    stand.position.set(tx, f.y+0.6, tz); g.add(stand);
+    var scope = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.08, 0.5, 8), new THREE.MeshLambertMaterial({color:0x333333}));
+    scope.position.set(tx, f.y+1.3, tz); scope.rotation.z = Math.PI/6; g.add(scope);
+  });
+  // Info boards
+  [Math.PI/4, Math.PI*3/4, Math.PI*5/4, Math.PI*7/4].forEach(a => {
+    var bx = Math.cos(a)*(f.radius-1), bz = Math.sin(a)*(f.radius-1);
+    var board = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1, 0.1), new THREE.MeshLambertMaterial({color:0x2244aa}));
+    board.position.set(bx, f.y+1.5, bz); board.lookAt(0, f.y+1.5, 0); g.add(board);
+  });
+  // Elevator
+  var elevFrame = new THREE.Mesh(new THREE.BoxGeometry(2.2, 3, 0.3), new THREE.MeshLambertMaterial({color:0x888888}));
+  elevFrame.position.set(0, f.y+1.5, -f.radius+0.5); g.add(elevFrame);
+  g.userData.elevPos = new THREE.Vector3(0, f.y, -f.radius+2);
+  return g;
+}
+
+function buildFloor267() {
+  const g = new THREE.Group();
+  const f = FLOORS[3];
+  // Floor
+  var floor = new THREE.Mesh(new THREE.CircleGeometry(f.radius, 32), new THREE.MeshLambertMaterial({color:f.floorColor}));
+  floor.rotation.x = -Math.PI/2; floor.position.set(0, f.y, 0); floor.receiveShadow=true; g.add(floor);
+  // Ceiling
+  var ceil = new THREE.Mesh(new THREE.CircleGeometry(f.radius, 32), new THREE.MeshLambertMaterial({color:0xe8e0d0, side:THREE.DoubleSide}));
+  ceil.rotation.x = -Math.PI/2; ceil.position.set(0, f.y+f.ceilH, 0); g.add(ceil);
+  // Glass walls
+  var wallGeo = new THREE.CylinderGeometry(f.radius, f.radius, f.ceilH, 32, 1, true);
+  var wallMat = new THREE.MeshLambertMaterial({color:0xaa8866, transparent:true, opacity:0.15, side:THREE.DoubleSide});
+  var wall = new THREE.Mesh(wallGeo, wallMat); wall.position.set(0, f.y+f.ceilH/2, 0); g.add(wall);
+  // Tables
+  var tableMat = new THREE.MeshLambertMaterial({color:0xf0e8d8});
+  var chairMat = new THREE.MeshLambertMaterial({color:0x8b4513});
+  for(var i=0; i<6; i++) {
+    var a = i*Math.PI*2/6;
+    var tx = Math.cos(a)*4, tz = Math.sin(a)*4;
+    // Table
+    var tTop = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 0.08, 12), tableMat);
+    tTop.position.set(tx, f.y+0.8, tz); g.add(tTop);
+    var tLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.8, 6), chairMat);
+    tLeg.position.set(tx, f.y+0.4, tz); g.add(tLeg);
+    // 2 chairs per table
+    [-0.8, 0.8].forEach(off => {
+      var cx = tx + Math.cos(a+Math.PI/2)*off;
+      var cz = tz + Math.sin(a+Math.PI/2)*off;
+      var seat = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.06, 0.4), chairMat);
+      seat.position.set(cx, f.y+0.45, cz); g.add(seat);
+      var back = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.5, 0.06), chairMat);
+      back.position.set(cx-Math.cos(a)*0.2, f.y+0.7, cz-Math.sin(a)*0.2); g.add(back);
+    });
+  }
+  // Bar counter
+  var bar = new THREE.Mesh(new THREE.BoxGeometry(4, 1.1, 0.8), new THREE.MeshLambertMaterial({color:0x6a3a1a}));
+  bar.position.set(0, f.y+0.55, -2); bar.castShadow=true; g.add(bar);
+  // Bottles on bar
+  for(var b=0; b<5; b++) {
+    var bottle = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 0.4, 6), new THREE.MeshLambertMaterial({color:[0x44aa44,0xaa4444,0x4444aa,0xaaaa44,0xaa44aa][b]}));
+    bottle.position.set(-1.5+b*0.7, f.y+1.3, -2); g.add(bottle);
+  }
+  // Elevator
+  var elevFrame = new THREE.Mesh(new THREE.BoxGeometry(2.2, 3, 0.3), new THREE.MeshLambertMaterial({color:0x888888}));
+  elevFrame.position.set(0, f.y+1.5, -f.radius+0.5); g.add(elevFrame);
+  g.userData.elevPos = new THREE.Vector3(0, f.y, -f.radius+2);
+  return g;
+}
+
+// City skyline (visible from upper floors)
+function buildSkyline() {
+  const g = new THREE.Group();
+  for(var i=0; i<60; i++) {
+    var a = Math.random()*Math.PI*2;
+    var dist = 40+Math.random()*60;
+    var bx = Math.cos(a)*dist, bz = Math.sin(a)*dist;
+    var bh = 5+Math.random()*30;
+    var bw = 2+Math.random()*4;
+    var gray = 0.3+Math.random()*0.3;
+    var col = new THREE.Color(gray, gray, gray+0.05);
+    var bld = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bw), new THREE.MeshLambertMaterial({color:col}));
+    bld.position.set(bx, bh/2, bz); g.add(bld);
+    // Windows (emissive dots)
+    if(bh>15) {
+      for(var wy=3; wy<bh-1; wy+=3) {
+        var win = new THREE.Mesh(new THREE.BoxGeometry(bw*0.8, 0.5, 0.1), new THREE.MeshLambertMaterial({color:0xffdd88, emissive:0xffaa44, emissiveIntensity:0.3}));
+        win.position.set(bx, wy, bz+bw/2+0.05); g.add(win);
+      }
+    }
+  }
+  return g;
+}
+
+// Sky
+const skyGeo = new THREE.SphereGeometry(180, 32, 32);
+const skyMat = new THREE.ShaderMaterial({
+  side: THREE.BackSide,
+  vertexShader:'varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
+  fragmentShader:'varying vec3 vP;void main(){float h=normalize(vP).y;vec3 top=vec3(0.25,0.4,0.7);vec3 bot=vec3(0.55,0.65,0.8);vec3 c=mix(bot,top,max(0.0,h));gl_FragColor=vec4(c,1.0);}'
+});
+scene.add(new THREE.Mesh(skyGeo, skyMat));
+
+// Build all
+const fg1 = buildFloor1(); scene.add(fg1); floorGroups.push(fg1);
+const fg259 = buildFloor259(); scene.add(fg259); floorGroups.push(fg259);
+const fg263 = buildFloor263(); scene.add(fg263); floorGroups.push(fg263);
+const fg267 = buildFloor267(); scene.add(fg267); floorGroups.push(fg267);
+const skyline = buildSkyline(); scene.add(skyline);
+
+// Show only current floor
+function showFloor(idx) {
+  floorGroups.forEach((fg,i) => fg.visible = (i===idx));
+  curFloor = idx;
+  document.getElementById('cur-floor').textContent = FLOORS[idx].name;
+  // Move player to floor
+  player.position.set(0, FLOORS[idx].y, 0);
+  // Update NPC visibility
+  npcs.forEach(n => { n.group.visible = (n.floor===idx); });
+}
+// ============================================================
+// CHARACTER BUILDER
+// ============================================================
+function mkChar(opts) {
+  const g = new THREE.Group();
+  const s = opts.scale||1;
+  const skinM = new THREE.MeshLambertMaterial({color:opts.skin||0xf4c89a});
+  const hairM = new THREE.MeshLambertMaterial({color:opts.hair||0x3a2a1a});
+  const shirtM = new THREE.MeshLambertMaterial({color:opts.shirt||0xe67e22});
+  const pantsM = new THREE.MeshLambertMaterial({color:opts.pants||0x34495e});
+  const shoeM = new THREE.MeshLambertMaterial({color:opts.shoes||0x2c3e50});
+  var head = new THREE.Mesh(new THREE.SphereGeometry(0.35*s,12,12), skinM);
+  head.position.set(0,2.1*s,0); head.castShadow=true; g.add(head);
+  var hairGeo = new THREE.SphereGeometry(0.37*s,12,12,0,Math.PI*2,0,Math.PI*0.55);
+  var hairMesh = new THREE.Mesh(hairGeo, hairM); hairMesh.position.set(0,2.15*s,0); g.add(hairMesh);
+  var eyeM = new THREE.MeshLambertMaterial({color:0x222222});
+  [-0.12,0.12].forEach(ex => { var e=new THREE.Mesh(new THREE.SphereGeometry(0.05*s,6,6),eyeM); e.position.set(ex*s,2.08*s,0.3*s); g.add(e); });
+  var body = new THREE.Mesh(new THREE.BoxGeometry(0.6*s,0.8*s,0.35*s), shirtM);
+  body.position.set(0,1.4*s,0); body.castShadow=true; g.add(body);
+  var armG = new THREE.CylinderGeometry(0.08*s,0.07*s,0.7*s,8);
+  var lA=new THREE.Mesh(armG,skinM); lA.position.set(-0.4*s,1.2*s,0); g.add(lA);
+  var rA=new THREE.Mesh(armG,skinM); rA.position.set(0.4*s,1.2*s,0); g.add(rA);
+  var uAG = new THREE.CylinderGeometry(0.09*s,0.08*s,0.35*s,8);
+  var lUA=new THREE.Mesh(uAG,shirtM); lUA.position.set(-0.4*s,1.55*s,0); g.add(lUA);
+  var rUA=new THREE.Mesh(uAG,shirtM); rUA.position.set(0.4*s,1.55*s,0); g.add(rUA);
+  var legG = new THREE.CylinderGeometry(0.1*s,0.08*s,0.7*s,8);
+  var lL=new THREE.Mesh(legG,pantsM); lL.position.set(-0.15*s,0.55*s,0); g.add(lL);
+  var rL=new THREE.Mesh(legG,pantsM); rL.position.set(0.15*s,0.55*s,0); g.add(rL);
+  [-0.15,0.15].forEach(sx => { var sh=new THREE.Mesh(new THREE.BoxGeometry(0.14*s,0.1*s,0.22*s),shoeM); sh.position.set(sx*s,0.15*s,0.03*s); g.add(sh); });
+  if(opts.hat==='chef') {
+    var hat=new THREE.Mesh(new THREE.CylinderGeometry(0.25*s,0.3*s,0.5*s,12), new THREE.MeshLambertMaterial({color:0xffffff}));
+    hat.position.set(0,2.55*s,0); g.add(hat);
+  }
+  if(opts.backpack) {
+    var bp=new THREE.Mesh(new THREE.BoxGeometry(0.4*s,0.5*s,0.2*s), new THREE.MeshLambertMaterial({color:opts.shirt}));
+    bp.position.set(0,1.45*s,-0.25*s); g.add(bp);
+  }
+  if(opts.badge) {
+    var badge=new THREE.Mesh(new THREE.BoxGeometry(0.15*s,0.1*s,0.02*s), new THREE.MeshLambertMaterial({color:0xffd700}));
+    badge.position.set(0.2*s,1.6*s,0.18*s); g.add(badge);
+  }
+  var shd=new THREE.Mesh(new THREE.CircleGeometry(0.4*s,16), new THREE.MeshBasicMaterial({color:0,transparent:true,opacity:0.15}));
+  shd.rotation.x=-Math.PI/2; shd.position.set(0,0.01,0); g.add(shd);
+  g.userData={head,body,lA,rA,lUA,rUA,lL,rL,s};
+  return g;
+}
+function walkAnim(c,t,spd){var d=c.userData,s=d.s,sw=Math.sin(t*spd);d.lUA.rotation.x=sw*0.4;d.rUA.rotation.x=-sw*0.4;d.lA.rotation.x=sw*0.3;d.rA.rotation.x=-sw*0.3;d.lL.rotation.x=-sw*0.5;d.rL.rotation.x=sw*0.5;var b=Math.abs(Math.sin(t*spd*2))*0.06*s;d.body.position.y=1.4*s+b;d.head.position.y=2.1*s+b;}
+function idleAnim(c,t){var d=c.userData,s=d.s,b=Math.sin(t*2)*0.02*s;d.body.position.y=1.4*s+b;d.head.position.y=2.1*s+b;d.lL.rotation.x=0;d.rL.rotation.x=0;d.lUA.rotation.x=Math.sin(t*1.5)*0.04;d.rUA.rotation.x=Math.sin(t*1.5+1)*0.04;}
+
+// Player
+const player = mkChar({scale:1, backpack:true, shirt:0xe67e22, pants:0x34495e});
+player.position.set(0, 0, 3);
+scene.add(player);
+
+// ============================================================
+// NPCs
+// ============================================================
+const NPC_DATA = [
+  {id:'wang', name:'王阿姨', tag:'售票员', floor:0, x:-4, z:-1,
+   shirt:0xcc3333, hair:0x2a1a0a, badge:true,
+   dialog:[
+     {text:'欢迎来到东方明珠！我是售票员王阿姨。这座塔建于1991年，高468米，是上海的标志性建筑。', opts:[
+       {text:'我想买票参观', next:1},
+       {text:'能介绍一下各楼层吗？', next:2}
+     ]},
+     {text:'好的！观光票一张，包含263m观光层和259m透明观光廊。祝您游览愉快！🎫', action:'ticket', opts:[
+       {text:'谢谢！', next:-1}
+     ]},
+     {text:'1楼是大厅和纪念品商店。259m是透明观光廊，脚下是玻璃地板！263m是主观光层，360°俯瞰上海。267m是旋转餐厅，可以边吃边看风景。', opts:[
+       {text:'听起来很棒，买票！', next:1},
+       {text:'我先逛逛', next:-1}
+     ]}
+   ]},
+  {id:'lin', name:'小林', tag:'导游', floor:2, x:3, z:3,
+   shirt:0x2c3e50, hair:0x1a1a1a,
+   dialog:[
+     {text:'嗨！欢迎来到263m观光层！从这里可以看到整个上海的天际线。我来考考你，认识那些地标吗？', opts:[
+       {text:'来吧，考我！', next:1},
+       {text:'先让我看看风景', next:-1}
+     ]},
+     {text:'好！第一题：那栋像开瓶器一样的大楼叫什么？', opts:[
+       {text:'上海环球金融中心', next:2},
+       {text:'金茂大厦', next:3}
+     ]},
+     {text:'答对了！492米的上海环球金融中心，因为顶部的方形开口被称为"开瓶器"。第二题：最高的那栋螺旋形建筑呢？', opts:[
+       {text:'上海中心大厦', next:4},
+       {text:'东方明珠', next:5}
+     ]},
+     {text:'不对哦，金茂大厦是那栋像宝塔一样的。再想想？', opts:[
+       {text:'上海环球金融中心！', next:2}
+     ]},
+     {text:'没错！632米的上海中心大厦，中国第一高楼！你真是上海通！🏆', action:'badge', opts:[
+       {text:'太开心了！', next:-1}
+     ]},
+     {text:'不对啦，东方明珠就是我们脚下这栋！最高的是上海中心大厦。', opts:[
+       {text:'原来如此！', next:4}
+     ]}
+   ]},
+  {id:'zhang', name:'张师傅', tag:'主厨', floor:3, x:0, z:-1,
+   shirt:0xffffff, hair:0x4a3a2a, hat:'chef',
+   dialog:[
+     {text:'欢迎来到267m旋转餐厅！我是主厨张师傅。这里能一边品尝上海本帮菜，一边欣赏360°夜景。想试试菜品配对游戏吗？', opts:[
+       {text:'好啊，来玩！', next:-1, action:'game'},
+       {text:'先看看菜单', next:1}
+     ]},
+     {text:'我们的招牌菜有：红烧肉、清蒸鲈鱼、蟹粉小笼、腌笃鲜、八宝辣酱。每道都是正宗上海味道！', opts:[
+       {text:'来玩配对游戏！', next:-1, action:'game'},
+       {text:'下次再来', next:-1}
+     ]}
+   ]}
+];
+
+const npcs = [];
+NPC_DATA.forEach(nd => {
+  var g = mkChar({scale:1, shirt:nd.shirt, hair:nd.hair, hat:nd.hat, badge:nd.badge});
+  var fy = FLOORS[nd.floor].y;
+  g.position.set(nd.x, fy, nd.z);
+  g.visible = (nd.floor === curFloor);
+  scene.add(g);
+  npcs.push({group:g, data:nd, floor:nd.floor});
+});
+
+// ============================================================
+// DIALOGUE SYSTEM
+// ============================================================
+let dlgActive=false, dlgNpc=null, dlgIdx=0;
+const inventory = [];
+
+function openDlg(npc) {
+  dlgActive=true; dlgNpc=npc; dlgIdx=0;
+  showDlgNode(0);
+}
+function showDlgNode(idx) {
+  var d = dlgNpc.data.dialog[idx];
+  if(!d){closeDlg();return;}
+  dlgIdx=idx;
+  var box=document.getElementById('dlg-box'); box.style.display='block';
+  document.getElementById('dlg-name').textContent=dlgNpc.data.name+' · '+dlgNpc.data.tag;
+  // Typewriter
+  var textEl=document.getElementById('dlg-text'); textEl.textContent='';
+  var ci=0;
+  var tw=setInterval(()=>{if(ci<d.text.length){textEl.textContent+=d.text[ci++];}else clearInterval(tw);},30);
+  // Options
+  var optsEl=document.getElementById('dlg-opts'); optsEl.innerHTML='';
+  setTimeout(()=>{
+    d.opts.forEach(o=>{
+      var btn=document.createElement('button'); btn.className='dlg-opt'; btn.textContent=o.text;
+      btn.onclick=()=>{
+        if(o.action==='ticket'){addItem('🎫','观光票');notify('获得观光票！');}
+        if(o.action==='badge'){addItem('🏆','上海通徽章');notify('获得上海通徽章！');showQuest('🏆 地标问答完成！','恭喜获得上海通徽章');}
+        if(o.action==='game'){closeDlg();startFoodGame();return;}
+        if(o.next===-1)closeDlg(); else showDlgNode(o.next);
+      };
+      optsEl.appendChild(btn);
+    });
+  }, d.text.length*30+200);
+}
+function closeDlg(){dlgActive=false;document.getElementById('dlg-box').style.display='none';}
+
+function addItem(icon,name){
+  inventory.push({icon,name});
+  renderInv();
+  notify('获得: '+icon+' '+name);
+}
+function renderInv(){
+  var el=document.getElementById('inv-bar'); el.innerHTML='';
+  inventory.forEach(it=>{var s=document.createElement('div');s.className='inv-slot';s.textContent=it.icon;s.title=it.name;el.appendChild(s);});
+}
+function showQuest(t,d){
+  var qb=document.getElementById('quest-box');qb.style.display='block';
+  document.getElementById('quest-title').textContent=t;
+  document.getElementById('quest-desc').textContent=d;
+  setTimeout(()=>qb.style.display='none',5000);
+}
+function notify(t){var n=document.createElement('div');n.className='notif';n.textContent=t;document.body.appendChild(n);setTimeout(()=>n.remove(),3000);}
+
+// ============================================================
+// FOOD MATCHING GAME
+// ============================================================
+function startFoodGame(){
+  var mg=document.getElementById('minigame'); mg.style.display='flex';
+  document.getElementById('mg-title').textContent='🍜 上海菜配对';
+  var dishes=[
+    {name:'红烧肉',desc:'浓油赤酱，肥而不腻'},
+    {name:'小笼包',desc:'皮薄汁多，蟹粉鲜香'},
+    {name:'生煎馒头',desc:'底脆馅嫩，一口爆汁'},
+    {name:'腌笃鲜',desc:'咸肉春笋，鲜掉眉毛'}
+  ];
+  var shuffled=dishes.map(d=>d.desc).sort(()=>Math.random()-0.5);
+  var score=0, answered=0;
+  var html='<p style="color:#aaa;font-size:0.75rem;margin-bottom:12px;">把菜名和描述配对吧！</p>';
+  dishes.forEach((d,i)=>{
+    html+='<div style="display:flex;align-items:center;gap:8px;margin:8px 0;">';
+    html+='<span style="color:#ffd700;font-size:0.8rem;width:80px;">'+d.name+'</span>';
+    html+='<select id="mg-sel-'+i+'" style="flex:1;padding:6px;background:#1a1a2e;color:#fff;border:1px solid #ffd700;border-radius:4px;font-family:inherit;">';
+    html+='<option value="">选择描述...</option>';
+    shuffled.forEach(s=>html+='<option value="'+s+'">'+s+'</option>');
+    html+='</select></div>';
+  });
+  html+='<button onclick="checkFood()" style="margin-top:12px;padding:8px 20px;background:#ffd700;color:#1a1a2e;border:none;border-radius:6px;font-family:inherit;font-weight:700;cursor:pointer;">提交答案</button>';
+  html+='<div id="mg-result" style="margin-top:8px;font-size:0.8rem;"></div>';
+  document.getElementById('mg-content').innerHTML=html;
+  window._foodDishes=dishes;
+}
+window.checkFood=function(){
+  var dishes=window._foodDishes, score=0;
+  dishes.forEach((d,i)=>{
+    var sel=document.getElementById('mg-sel-'+i);
+    if(sel.value===d.desc)score++;
+  });
+  var res=document.getElementById('mg-result');
+  if(score===dishes.length){
+    res.innerHTML='<span style="color:#ffd700;">🎉 全部正确！你是上海美食家！</span>';
+    addItem('🍜','美食家徽章');
+  } else {
+    res.innerHTML='<span style="color:#ff6b6b;">答对 '+score+'/'+dishes.length+'，再试试？</span>';
+  }
+};
+function closeMG(){document.getElementById('minigame').style.display='none';}
+
+// ============================================================
+// ELEVATOR SYSTEM
+// ============================================================
+let elevOpen=false, elevAnimating=false;
+
+function openElev(){
+  if(elevAnimating)return;
+  elevOpen=true;
+  var panel=document.getElementById('elev-panel'); panel.style.display='block';
+  // Highlight current floor
+  panel.querySelectorAll('.elev-btn').forEach((b,i)=>{b.classList.toggle('cur',i===curFloor);});
+}
+function closeElev(){elevOpen=false;document.getElementById('elev-panel').style.display='none';}
+
+window.goFloor=function(idx){
+  if(idx===curFloor){closeElev();return;}
+  closeElev();
+  elevAnimating=true;
+  var animEl=document.getElementById('elev-anim'); animEl.style.display='flex';
+  var floorEl=document.getElementById('ea-floor');
+  var fromY=FLOORS[curFloor].y, toY=FLOORS[idx].y;
+  var fromName=FLOORS[curFloor].name, toName=FLOORS[idx].name;
+  // Animate floor numbers
+  var steps=30, step=0;
+  var iv=setInterval(()=>{
+    step++;
+    var t=step/steps;
+    var curY=fromY+(toY-fromY)*t;
+    if(curY<1)floorEl.textContent='1F';
+    else floorEl.textContent=Math.round(curY)+'m';
+    if(step>=steps){
+      clearInterval(iv);
+      floorEl.textContent=toName;
+      setTimeout(()=>{
+        animEl.style.display='none';
+        showFloor(idx);
+        elevAnimating=false;
+      },600);
+    }
+  },60);
+};
+window.closeElev=closeElev;
+
+// ============================================================
+// INPUT
+// ============================================================
+const keys={};
+let camAngleY=0, isDrag=false, lastMX=0, nearNpc=null, nearElev=false;
+
+addEventListener('keydown',e=>{keys[e.key]=true;if(e.key===' '||e.key==='Enter'){e.preventDefault();doInteract();}if(e.key==='Escape'){closeDlg();closeElev();closeMG();}});
+addEventListener('keyup',e=>{keys[e.key]=false;});
+renderer.domElement.addEventListener('mousedown',e=>{isDrag=true;lastMX=e.clientX;});
+addEventListener('mousemove',e=>{if(isDrag){camAngleY+=(e.clientX-lastMX)*0.005;lastMX=e.clientX;}});
+addEventListener('mouseup',()=>isDrag=false);
+var touchSX=0;
+renderer.domElement.addEventListener('touchstart',e=>{if(e.touches.length===1)touchSX=e.touches[0].clientX;});
+renderer.domElement.addEventListener('touchmove',e=>{if(e.touches.length===1){camAngleY+=(e.touches[0].clientX-touchSX)*0.005;touchSX=e.touches[0].clientX;}});
+// Joystick
+var joyBase=document.getElementById('joy-base'),joyStick=document.getElementById('joy-stick');
+var joyX=0,joyY=0,joyActive=false,joyTouchId=null;
+if(joyBase){
+  joyBase.addEventListener('touchstart',function(e){e.preventDefault();var t=e.changedTouches[0];joyTouchId=t.identifier;joyActive=true;updateJoy(t);});
+  joyBase.addEventListener('touchmove',function(e){e.preventDefault();for(var i=0;i<e.changedTouches.length;i++){if(e.changedTouches[i].identifier===joyTouchId)updateJoy(e.changedTouches[i]);}});
+  joyBase.addEventListener('touchend',function(e){for(var i=0;i<e.changedTouches.length;i++){if(e.changedTouches[i].identifier===joyTouchId){joyActive=false;joyX=0;joyY=0;joyTouchId=null;joyStick.style.transform='translate(-50%,-50%)';break;}}});
+  joyBase.addEventListener('touchcancel',function(){joyActive=false;joyX=0;joyY=0;joyTouchId=null;joyStick.style.transform='translate(-50%,-50%)';});
+}
+function updateJoy(touch){var rect=joyBase.getBoundingClientRect();var cx=rect.left+rect.width/2,cy=rect.top+rect.height/2;var dx=touch.clientX-cx,dy=touch.clientY-cy;var dist=Math.sqrt(dx*dx+dy*dy);var maxR=rect.width/2-25;if(dist>maxR){dx=dx/dist*maxR;dy=dy/dist*maxR;}joyX=dx/maxR;joyY=dy/maxR;joyStick.style.transform='translate(calc(-50% + '+dx+'px), calc(-50% + '+dy+'px))';}
+
+window.doInteract=function(){
+  if(dlgActive||elevOpen||elevAnimating)return;
+  if(nearNpc){openDlg(nearNpc);return;}
+  if(nearElev){openElev();return;}
+};
+
+// ============================================================
+// GAME LOOP
+// ============================================================
+const clock = new THREE.Clock();
+function animate(){
+  requestAnimationFrame(animate);
+  var dt=clock.getDelta(), time=clock.getElapsedTime();
+  if(dlgActive||elevOpen||elevAnimating){
+    renderer.render(scene,camera);return;
+  }
+  // Movement
+  var dx=0,dz=0;
+  if(keys.ArrowUp||keys.w)dz=-1;
+  if(keys.ArrowDown||keys.s)dz=1;
+  if(keys.ArrowLeft||keys.a)dx=-1;
+  if(keys.ArrowRight||keys.d)dx=1;
+  if(joyActive){dx=joyX;dz=joyY;}
+  var camDir=new THREE.Vector3(-Math.sin(camAngleY),0,-Math.cos(camAngleY));
+  var camRight=new THREE.Vector3(Math.cos(camAngleY),0,-Math.sin(camAngleY));
+  var moveDir=new THREE.Vector3();
+  moveDir.addScaledVector(camDir,dz);moveDir.addScaledVector(camRight,dx);
+  var moving=moveDir.length()>0;
+  var fy=FLOORS[curFloor].y, fr=FLOORS[curFloor].radius-1;
+  if(moving){
+    moveDir.normalize();
+    player.position.x+=moveDir.x*0.1;player.position.z+=moveDir.z*0.1;
+    // Clamp to floor circle
+    var dist=Math.sqrt(player.position.x**2+player.position.z**2);
+    if(dist>fr){player.position.x*=fr/dist;player.position.z*=fr/dist;}
+    player.position.y=fy;
+    player.rotation.y=Math.atan2(moveDir.x,moveDir.z);
+    walkAnim(player,time,10);
+  } else { idleAnim(player,time); }
+
+  // Camera
+  var cx=player.position.x+Math.sin(camAngleY)*5;
+  var cz=player.position.z+Math.cos(camAngleY)*5;
+  camera.position.lerp(new THREE.Vector3(cx,fy+2.5,cz),0.06);
+  camera.lookAt(player.position.x,fy+1.2,player.position.z);
+
+  // NPC proximity + idle anim
+  nearNpc=null; nearElev=false;
+  var ipEl=document.getElementById('interact-prompt'); ipEl.style.display='none';
+  npcs.forEach(n=>{
+    if(n.floor!==curFloor)return;
+    idleAnim(n.group,time);
+    // Face player
+    var dx2=player.position.x-n.group.position.x, dz2=player.position.z-n.group.position.z;
+    n.group.rotation.y=Math.atan2(dx2,dz2);
+    var d=Math.sqrt(dx2*dx2+dz2*dz2);
+    if(d<2.5){
+      nearNpc=n;
+      var pos=new THREE.Vector3(n.group.position.x,fy+3,n.group.position.z).project(camera);
+      if(pos.z<1){
+        var sx=(pos.x*0.5+0.5)*innerWidth, sy=(-pos.y*0.5+0.5)*innerHeight;
+        ipEl.style.display='block';ipEl.style.left=sx+'px';ipEl.style.top=(sy-10)+'px';
+      }
+    }
+  });
+  // Elevator proximity
+  var ep=floorGroups[curFloor].userData.elevPos;
+  if(ep){
+    var ed=player.position.distanceTo(ep);
+    if(ed<2.5&&!nearNpc){
+      nearElev=true;
+      var epos=new THREE.Vector3(ep.x,fy+3.5,ep.z).project(camera);
+      if(epos.z<1){
+        var esx=(epos.x*0.5+0.5)*innerWidth, esy=(-epos.y*0.5+0.5)*innerHeight;
+        ipEl.style.display='block';ipEl.style.left=esx+'px';ipEl.style.top=(esy-10)+'px';
+        ipEl.querySelector('.ip-box').textContent='空格 乘电梯';
+      }
+    }
+  }
+  if(nearNpc)ipEl.querySelector('.ip-box').textContent='空格 对话';
+
+  // NPC labels
+  var nlEl=document.getElementById('npc-labels'); nlEl.innerHTML='';
+  npcs.forEach(n=>{
+    if(n.floor!==curFloor)return;
+    var pos=new THREE.Vector3(n.group.position.x,FLOORS[n.floor].y+2.8,n.group.position.z).project(camera);
+    if(pos.z>1)return;
+    var sx=(pos.x*0.5+0.5)*innerWidth, sy=(-pos.y*0.5+0.5)*innerHeight;
+    var div=document.createElement('div');div.className='npc-label';
+    div.style.left=sx+'px';div.style.top=sy+'px';
+    div.innerHTML='<div class="nl-name">'+n.data.name+'</div><div class="nl-tag">'+n.data.tag+'</div>';
+    nlEl.appendChild(div);
+  });
+
+  renderer.render(scene,camera);
+}
+animate();
+showFloor(0);
+setTimeout(()=>document.getElementById('loading').classList.add('hide'),800);
+
+</script>
+</body>
+</html>

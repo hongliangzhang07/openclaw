@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>安徽 · 3D文旅探索</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;600&family=ZCOOL+XiaoWei&display=swap" rel="stylesheet">
+<script src="js/three.min.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+body{overflow:hidden;background:#000;font-family:'Noto Serif SC',serif;color:#faf8f5;}
+#loading{position:fixed;inset:0;background:linear-gradient(135deg,#2a3a2a,#1a2a1a);z-index:1000;display:flex;align-items:center;justify-content:center;flex-direction:column;transition:opacity 1s;}
+#loading.hide{opacity:0;pointer-events:none;}
+#loading h1{font-family:'ZCOOL XiaoWei',serif;font-size:2.2rem;letter-spacing:10px;background:linear-gradient(90deg,#7aaa5a,#aad47a);-webkit-background-clip:text;-webkit-text-fill-color:transparent;}
+#loading p{color:#7a9a6a;letter-spacing:6px;font-size:0.82rem;margin:6px 0 24px;}
+.loader{width:36px;height:36px;border-radius:50%;border:3px solid rgba(122,170,90,0.2);border-top-color:#7aaa5a;animation:spin 1s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg);}}
+canvas{display:block;}
+#ui{position:fixed;inset:0;z-index:20;pointer-events:none;}
+#ui>*{pointer-events:auto;}
+.top-bar{position:absolute;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:center;}
+.loc-badge{background:rgba(0,0,0,0.6);backdrop-filter:blur(12px);border:1px solid rgba(122,170,90,0.3);border-radius:8px;padding:8px 16px;display:flex;align-items:center;gap:10px;}
+.loc-badge .back{background:none;border:1px solid rgba(122,170,90,0.3);color:#7aaa5a;padding:4px 10px;border-radius:6px;font-family:inherit;font-size:0.72rem;cursor:pointer;}
+.loc-badge h2{font-family:'ZCOOL XiaoWei',serif;font-size:1rem;letter-spacing:4px;color:#aad47a;}
+.loc-badge .sn{font-size:0.68rem;color:#7a9a6a;letter-spacing:2px;}
+.hint-bar{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);font-size:0.7rem;color:#7a9a6a;letter-spacing:2px;background:rgba(0,0,0,0.5);padding:5px 14px;border-radius:10px;}
+.poi-label{position:fixed;z-index:22;pointer-events:none;text-align:center;transform:translate(-50%,-100%);}
+.poi-label .pl-name{background:rgba(0,0,0,0.65);color:#aad47a;padding:3px 12px;border-radius:8px;font-size:0.78rem;letter-spacing:2px;backdrop-filter:blur(4px);white-space:nowrap;}
+.poi-label .pl-tag{font-size:0.6rem;color:#7a9a6a;}
+#enter-prompt{position:fixed;z-index:25;display:none;pointer-events:auto;cursor:pointer;transform:translate(-50%,-100%);}
+#enter-prompt .ep-box{background:linear-gradient(135deg,#7aaa5a,#5a8a3a);color:#fff;padding:8px 18px;border-radius:10px;font-size:0.82rem;font-weight:700;letter-spacing:2px;box-shadow:0 4px 16px rgba(0,0,0,0.3);animation:bob 1s ease-in-out infinite;}
+@keyframes bob{0%,100%{transform:translateY(0);}50%{transform:translateY(-6px);}}
+.notif{position:fixed;top:50px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,0.65);backdrop-filter:blur(8px);border:1px solid rgba(122,170,90,0.3);padding:8px 20px;border-radius:6px;font-size:0.8rem;letter-spacing:2px;z-index:60;color:#aad47a;animation:nIn 0.3s ease,nOut 0.3s ease 2.5s forwards;}
+@keyframes nIn{from{opacity:0;transform:translateX(-50%) translateY(-10px);}}
+@keyframes nOut{to{opacity:0;transform:translateX(-50%) translateY(-10px);}}
+.m-pad{position:fixed;bottom:40px;left:24px;z-index:25;display:none;pointer-events:auto;}
+.m-ring{width:100px;height:100px;border-radius:50%;background:rgba(0,0,0,0.3);border:2px solid rgba(122,170,90,0.2);position:relative;}
+.mb{position:absolute;width:30px;height:30px;border-radius:50%;background:rgba(122,170,90,0.15);border:1px solid rgba(122,170,90,0.25);display:flex;align-items:center;justify-content:center;font-size:0.8rem;color:#7aaa5a;user-select:none;}
+.mb:active{background:rgba(122,170,90,0.35);}
+.mb.u{top:2px;left:50%;transform:translateX(-50%);}
+.mb.d{bottom:2px;left:50%;transform:translateX(-50%);}
+.mb.l{left:2px;top:50%;transform:translateY(-50%);}
+.mb.r{right:2px;top:50%;transform:translateY(-50%);}
+.m-act{position:fixed;bottom:70px;right:24px;z-index:25;display:none;pointer-events:auto;}
+.m-act button{width:48px;height:48px;border-radius:50%;background:rgba(122,170,90,0.25);border:2px solid #7aaa5a;color:#7aaa5a;font-size:0.6rem;font-weight:700;cursor:pointer;font-family:inherit;}
+@media(max-width:768px){.m-pad,.m-act{display:block;}}
+</style>
+</head>
+<body>
+<div id="loading"><h1>徽风皖韵</h1><p>安 徽 · 3D 探 索</p><div class="loader"></div></div>
+<div id="ui">
+  <div class="top-bar">
+    <div class="loc-badge">
+      <button class="back" onclick="location.href='china-3d.html'">← 中国</button>
+      <div><h2>安徽</h2><div class="sn" id="cur-area">徽风皖韵</div></div>
+    </div>
+  </div>
+  <div class="hint-bar">WASD移动 · 鼠标拖拽视角 · 走近景点按空格进入</div>
+</div>
+<div id="poi-labels"></div>
+<div id="enter-prompt" onclick="enterPOI()"><div class="ep-box">空格 进入</div></div>
+<div class="m-pad"><div class="m-ring"><div class="mb u" data-d="up">↑</div><div class="mb d" data-d="down">↓</div><div class="mb l" data-d="left">←</div><div class="mb r" data-d="right">→</div></div></div>
+<div class="m-act"><button onclick="enterPOI()">进入</button></div>
+<script>
+(function(){try{var c=document.createElement('canvas');if(!(c.getContext('webgl')||c.getContext('experimental-webgl')))throw 0;}catch(e){document.getElementById('loading').innerHTML='<h1 style="color:#7aaa5a;font-size:1.2rem;">⚠️ 不支持WebGL</h1>';throw new Error('No WebGL');}})();
+</script>
+<script>
+// ============================================================
+// SCENE
+// ============================================================
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x99aa88, 0.005);
+const camera = new THREE.PerspectiveCamera(50, innerWidth/innerHeight, 0.1, 500);
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
+document.body.insertBefore(renderer.domElement, document.getElementById('ui'));
+addEventListener('resize', () => { camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight); });
+
+// Sky — misty mountain style
+const skyMat = new THREE.ShaderMaterial({
+  side: THREE.BackSide,
+  vertexShader:'varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
+  fragmentShader:'varying vec3 vP;void main(){float h=normalize(vP).y;vec3 top=vec3(0.55,0.65,0.55);vec3 mid=vec3(0.75,0.8,0.72);vec3 bot=vec3(0.85,0.88,0.82);vec3 c=h>0.2?mix(mid,top,(h-0.2)/0.8):mix(bot,mid,max(0.0,h)/0.2);gl_FragColor=vec4(c,1.0);}'
+});
+scene.add(new THREE.Mesh(new THREE.SphereGeometry(200,32,32), skyMat));
+
+scene.add(new THREE.AmbientLight(0xddeedd, 0.55));
+const sun = new THREE.DirectionalLight(0xfff8e0, 0.9);
+sun.position.set(20, 35, 15); sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048);
+sun.shadow.camera.left=-60;sun.shadow.camera.right=60;sun.shadow.camera.top=60;sun.shadow.camera.bottom=-60;
+scene.add(sun);
+
+// Ground — green hilly terrain
+const groundGeo = new THREE.PlaneGeometry(120, 100, 50, 50);
+groundGeo.rotateX(-Math.PI/2);
+var verts = groundGeo.attributes.position;
+for(var i=0; i<verts.count; i++) {
+  var x=verts.getX(i), z=verts.getZ(i);
+  var h = Math.sin(x*0.06)*Math.cos(z*0.06)*2 + Math.sin(x*0.03+z*0.04)*1.5;
+  if(x>10&&z<-10) h += ((x-10)/30)*5 + ((-10-z)/30)*3; // 黄山方向更高
+  verts.setY(i, h);
+}
+groundGeo.computeVertexNormals();
+const ground = new THREE.Mesh(groundGeo, new THREE.MeshLambertMaterial({color:0x6a8a4a}));
+ground.receiveShadow = true; scene.add(ground);
+
+// Water bodies
+var rivers = [
+  {x:-10, z:5, w:2, d:40, name:'新安江'},
+  {x:5, z:-20, w:30, d:2, name:'长江支流'}
+];
+rivers.forEach(r=>{
+  var water = new THREE.Mesh(new THREE.PlaneGeometry(r.w, r.d), new THREE.MeshLambertMaterial({color:0x5a9aba, transparent:true, opacity:0.6}));
+  water.rotation.x=-Math.PI/2; water.position.set(r.x, 0.1, r.z); scene.add(water);
+});
+
+// ============================================================
+// POI DATA
+// ============================================================
+const POIS = [
+  {id:'huangshan', name:'黄山', tag:'天下第一奇山', x:20, z:-15, url:'huangshan.html', h:10, color:0x8a7a5a},
+  {id:'hongcun', name:'宏村', tag:'画里乡村', x:-15, z:10, url:null, h:5, color:0xf0e8d8},
+  {id:'jiuhua', name:'九华山', tag:'佛教圣地', x:-25, z:-15, url:null, h:8, color:0xdaa520},
+  {id:'huangmei', name:'黄梅戏故里', tag:'戏曲之乡', x:0, z:20, url:null, h:4, color:0xcc3333},
+  {id:'huizhou', name:'徽州古城', tag:'千年古城', x:-20, z:-5, url:null, h:5, color:0xa08060},
+  {id:'tianzhu', name:'天柱山', tag:'皖山皖水', x:15, z:15, url:null, h:7, color:0x7a8a6a}
+];
+
+// Roads
+function mkRoad(a,b){
+  var dx=b.x-a.x,dz=b.z-a.z,len=Math.sqrt(dx*dx+dz*dz);
+  var r=new THREE.Mesh(new THREE.PlaneGeometry(0.8,len),new THREE.MeshLambertMaterial({color:0x8a7a6a,transparent:true,opacity:0.5}));
+  r.rotation.x=-Math.PI/2;r.rotation.z=-Math.atan2(dx,dz);
+  r.position.set((a.x+b.x)/2,0.12,(a.z+b.z)/2);r.receiveShadow=true;scene.add(r);
+}
+var rts=[[0,1],[0,2],[0,5],[1,4],[2,4],[3,5],[1,3]];
+rts.forEach(([a,b])=>mkRoad(POIS[a],POIS[b]));
+
+// ============================================================
+// LANDMARKS
+// ============================================================
+function buildHuangshan(x,z){
+  var g=new THREE.Group();
+  var rockMat=new THREE.MeshLambertMaterial({color:0x8a7a5a});
+  var pineMat=new THREE.MeshLambertMaterial({color:0x2a5a2a});
+  // Main peaks
+  [{dx:0,dz:0,h:10,r:3},{dx:-3,dz:2,h:7,r:2.5},{dx:3,dz:-2,h:8,r:2.2},{dx:-1,dz:-3,h:6,r:2},{dx:4,dz:2,h:5,r:1.8}].forEach(p=>{
+    var peak=new THREE.Mesh(new THREE.ConeGeometry(p.r,p.h,6),rockMat);
+    peak.position.set(x+p.dx,p.h/2,z+p.dz);peak.castShadow=true;g.add(peak);
+    // Snow/mist cap
+    if(p.h>7){
+      var cap=new THREE.Mesh(new THREE.ConeGeometry(p.r*0.4,1.5,6),new THREE.MeshLambertMaterial({color:0xeeeedd,transparent:true,opacity:0.6}));
+      cap.position.set(x+p.dx,p.h-0.5,z+p.dz);g.add(cap);
+    }
+  });
+  // Pine trees on slopes
+  [[-2,1,4],[2,0,5],[0,-2,3],[-4,0,3],[3,3,2]].forEach(([px,pz,py])=>{
+    var trunk=new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.1,1.5,5),new THREE.MeshLambertMaterial({color:0x5a4a3a}));
+    trunk.position.set(x+px,py+0.75,z+pz);g.add(trunk);
+    // Flat pine crown (黄山松特征：扁平)
+    var crown=new THREE.Mesh(new THREE.CylinderGeometry(0.8,0.6,0.3,8),pineMat);
+    crown.position.set(x+px,py+1.7,z+pz);crown.castShadow=true;g.add(crown);
+    var crown2=new THREE.Mesh(new THREE.CylinderGeometry(0.5,0.4,0.2,8),pineMat);
+    crown2.position.set(x+px,py+2,z+pz);g.add(crown2);
+  });
+  // Cloud sea
+  var cloud=new THREE.Mesh(new THREE.PlaneGeometry(12,12),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0.25}));
+  cloud.rotation.x=-Math.PI/2;cloud.position.set(x,4,z);g.add(cloud);
+  g.userData.cloud=cloud;
+  return g;
+}
+
+function buildHongcun(x,z){
+  var g=new THREE.Group();
+  // Moon pond
+  var pond=new THREE.Mesh(new THREE.CircleGeometry(2,16),new THREE.MeshLambertMaterial({color:0x5a9aba,transparent:true,opacity:0.6}));
+  pond.rotation.x=-Math.PI/2;pond.position.set(x,0.05,z);g.add(pond);
+  // Hui-style houses
+  for(var i=0;i<5;i++){
+    var hx=x-4+i*2,hz=z+3;
+    var wall=new THREE.Mesh(new THREE.BoxGeometry(1.5,2.5,1.5),new THREE.MeshLambertMaterial({color:0xf0e8d8}));
+    wall.position.set(hx,1.25,hz);wall.castShadow=true;g.add(wall);
+    // 马头墙 (horse-head wall, signature of Hui architecture)
+    var maWall=new THREE.Mesh(new THREE.BoxGeometry(0.15,3.2,1.5),new THREE.MeshLambertMaterial({color:0xf0e8d8}));
+    maWall.position.set(hx-0.8,1.6,hz);g.add(maWall);
+    var maTop=new THREE.Mesh(new THREE.BoxGeometry(0.3,0.15,1.7),new THREE.MeshLambertMaterial({color:0x3a3a3a}));
+    maTop.position.set(hx-0.8,3.25,hz);g.add(maTop);
+    // Black roof
+    var roof=new THREE.Mesh(new THREE.BoxGeometry(1.8,0.12,1.8),new THREE.MeshLambertMaterial({color:0x3a3a3a}));
+    roof.position.set(hx,2.55,hz);g.add(roof);
+  }
+  return g;
+}
+
+function buildJiuhua(x,z){
+  var g=new THREE.Group();
+  // Mountain
+  var mt=new THREE.Mesh(new THREE.ConeGeometry(4,8,6),new THREE.MeshLambertMaterial({color:0x6a7a5a}));
+  mt.position.set(x,4,z);mt.castShadow=true;g.add(mt);
+  // Temple
+  var temple=new THREE.Mesh(new THREE.BoxGeometry(2,2,1.5),new THREE.MeshLambertMaterial({color:0xdaa520}));
+  temple.position.set(x,6.5,z+2);g.add(temple);
+  var tRoof=new THREE.Mesh(new THREE.ConeGeometry(1.8,1,4),new THREE.MeshLambertMaterial({color:0x8a3a1a}));
+  tRoof.position.set(x,7.8,z+2);tRoof.rotation.y=Math.PI/4;g.add(tRoof);
+  // Buddha statue
+  var buddha=new THREE.Mesh(new THREE.SphereGeometry(0.5,8,8),new THREE.MeshLambertMaterial({color:0xdaa520,emissive:0xaa8800,emissiveIntensity:0.2}));
+  buddha.position.set(x,7,z+2.8);g.add(buddha);
+  return g;
+}
+
+function buildHuangmei(x,z){
+  var g=new THREE.Group();
+  // Stage
+  var stage=new THREE.Mesh(new THREE.BoxGeometry(4,0.6,3),new THREE.MeshLambertMaterial({color:0x8a4a2a}));
+  stage.position.set(x,0.3,z);g.add(stage);
+  // Pillars + roof
+  [[-1.5,1.5],[1.5,1.5],[-1.5,-1.5],[1.5,-1.5]].forEach(([px,pz])=>{
+    var pil=new THREE.Mesh(new THREE.CylinderGeometry(0.1,0.1,3,8),new THREE.MeshLambertMaterial({color:0xcc3333}));
+    pil.position.set(x+px,2.1,z+pz);g.add(pil);
+  });
+  var roof=new THREE.Mesh(new THREE.ConeGeometry(3.5,1.5,4),new THREE.MeshLambertMaterial({color:0x4a3a2a}));
+  roof.position.set(x,4.3,z);roof.rotation.y=Math.PI/4;g.add(roof);
+  // Lanterns
+  [-1,1].forEach(lx=>{
+    var lan=new THREE.Mesh(new THREE.SphereGeometry(0.2,8,8),new THREE.MeshLambertMaterial({color:0xe74c3c,emissive:0x991111,emissiveIntensity:0.3}));
+    lan.position.set(x+lx,3.2,z+1.6);g.add(lan);
+  });
+  return g;
+}
+
+function buildHuizhou(x,z){
+  var g=new THREE.Group();
+  // 牌坊 Memorial archway
+  var pilMat=new THREE.MeshLambertMaterial({color:0xa08060});
+  [[-1.5,0],[1.5,0]].forEach(([px,pz])=>{
+    var pil=new THREE.Mesh(new THREE.BoxGeometry(0.4,5,0.4),pilMat);
+    pil.position.set(x+px,2.5,z+pz);pil.castShadow=true;g.add(pil);
+  });
+  var beam=new THREE.Mesh(new THREE.BoxGeometry(3.5,0.3,0.5),pilMat);
+  beam.position.set(x,4.5,z);g.add(beam);
+  var beam2=new THREE.Mesh(new THREE.BoxGeometry(3,0.25,0.45),pilMat);
+  beam2.position.set(x,3.8,z);g.add(beam2);
+  var topRoof=new THREE.Mesh(new THREE.BoxGeometry(4,0.2,0.8),new THREE.MeshLambertMaterial({color:0x4a3a2a}));
+  topRoof.position.set(x,4.8,z);g.add(topRoof);
+  // Side buildings
+  [-4,4].forEach(bx=>{
+    var bld=new THREE.Mesh(new THREE.BoxGeometry(2,2.5,2),new THREE.MeshLambertMaterial({color:0xf0e8d8}));
+    bld.position.set(x+bx,1.25,z);bld.castShadow=true;g.add(bld);
+    var bRoof=new THREE.Mesh(new THREE.BoxGeometry(2.3,0.12,2.3),new THREE.MeshLambertMaterial({color:0x3a3a3a}));
+    bRoof.position.set(x+bx,2.55,z);g.add(bRoof);
+  });
+  return g;
+}
+
+function buildTianzhu(x,z){
+  var g=new THREE.Group();
+  // Pillar-like peaks
+  [{dx:0,dz:0,h:7,r:1.5},{dx:-2,dz:1,h:5,r:1.2},{dx:2,dz:-1,h:6,r:1.3},{dx:1,dz:2,h:4,r:1}].forEach(p=>{
+    var peak=new THREE.Mesh(new THREE.CylinderGeometry(p.r*0.6,p.r,p.h,6),new THREE.MeshLambertMaterial({color:0x7a8a6a}));
+    peak.position.set(x+p.dx,p.h/2,z+p.dz);peak.castShadow=true;g.add(peak);
+  });
+  // Trees
+  [[-3,2],[3,0],[0,3]].forEach(([tx,tz])=>{
+    var trunk=new THREE.Mesh(new THREE.CylinderGeometry(0.08,0.12,2,5),new THREE.MeshLambertMaterial({color:0x5a4a3a}));
+    trunk.position.set(x+tx,1,z+tz);g.add(trunk);
+    var crown=new THREE.Mesh(new THREE.SphereGeometry(0.8,6,6),new THREE.MeshLambertMaterial({color:0x3a6a3a}));
+    crown.position.set(x+tx,2.3,z+tz);crown.castShadow=true;g.add(crown);
+  });
+  return g;
+}
+
+// Build all
+var hsGroup;
+var builders={huangshan:buildHuangshan,hongcun:buildHongcun,jiuhua:buildJiuhua,huangmei:buildHuangmei,huizhou:buildHuizhou,tianzhu:buildTianzhu};
+const poiGroups=[];
+POIS.forEach(poi=>{
+  var g=builders[poi.id](poi.x,poi.z);
+  scene.add(g);
+  if(poi.id==='huangshan')hsGroup=g;
+  var ring=new THREE.Mesh(new THREE.RingGeometry(3,3.4,32),new THREE.MeshBasicMaterial({color:poi.url?0x7aaa5a:0x888888,transparent:true,opacity:0.3,side:THREE.DoubleSide}));
+  ring.rotation.x=-Math.PI/2;ring.position.set(poi.x,0.05,poi.z);scene.add(ring);
+  poiGroups.push({data:poi,ring,group:g});
+});
+
+// Scattered trees
+for(var i=0;i<60;i++){
+  var tx=(Math.random()-0.5)*100,tz=(Math.random()-0.5)*80;
+  var skip=false;POIS.forEach(p=>{if(Math.sqrt((tx-p.x)**2+(tz-p.z)**2)<6)skip=true;});
+  if(skip)continue;
+  var trunk=new THREE.Mesh(new THREE.CylinderGeometry(0.08,0.12,2,5),new THREE.MeshLambertMaterial({color:0x5a4a3a}));
+  trunk.position.set(tx,1,tz);scene.add(trunk);
+  var crown=new THREE.Mesh(new THREE.SphereGeometry(0.6+Math.random()*0.4,6,6),new THREE.MeshLambertMaterial({color:new THREE.Color(0.2+Math.random()*0.15,0.4+Math.random()*0.2,0.15+Math.random()*0.1)}));
+  crown.position.set(tx,2.3+Math.random()*0.5,tz);crown.castShadow=true;scene.add(crown);
+}
+
+// Background mountains
+for(var i=0;i<12;i++){
+  var mx=(Math.random()-0.5)*120,mz=-40-Math.random()*20;
+  var mh=5+Math.random()*8;
+  var mt=new THREE.Mesh(new THREE.ConeGeometry(3+Math.random()*3,mh,5),new THREE.MeshLambertMaterial({color:new THREE.Color(0.35+Math.random()*0.1,0.45+Math.random()*0.1,0.3+Math.random()*0.1)}));
+  mt.position.set(mx,mh/2,mz);mt.castShadow=true;scene.add(mt);
+}
+// ============================================================
+// PLAYER
+// ============================================================
+function mkChar(opts){
+  var g=new THREE.Group(),s=opts.scale||1;
+  var skinM=new THREE.MeshLambertMaterial({color:opts.skin||0xf4c89a});
+  var hairM=new THREE.MeshLambertMaterial({color:opts.hair||0x3a2a1a});
+  var shirtM=new THREE.MeshLambertMaterial({color:opts.shirt||0x5a8a3a});
+  var pantsM=new THREE.MeshLambertMaterial({color:opts.pants||0x4a5a3a});
+  var shoeM=new THREE.MeshLambertMaterial({color:opts.shoes||0x3a3a2a});
+  var head=new THREE.Mesh(new THREE.SphereGeometry(0.35*s,12,12),skinM);head.position.set(0,2.1*s,0);head.castShadow=true;g.add(head);
+  var hair=new THREE.Mesh(new THREE.SphereGeometry(0.37*s,12,12,0,Math.PI*2,0,Math.PI*0.55),hairM);hair.position.set(0,2.15*s,0);g.add(hair);
+  [-0.12,0.12].forEach(ex=>{var e=new THREE.Mesh(new THREE.SphereGeometry(0.05*s,6,6),new THREE.MeshLambertMaterial({color:0x222222}));e.position.set(ex*s,2.08*s,0.3*s);g.add(e);});
+  var body=new THREE.Mesh(new THREE.BoxGeometry(0.6*s,0.8*s,0.35*s),shirtM);body.position.set(0,1.4*s,0);body.castShadow=true;g.add(body);
+  var armG=new THREE.CylinderGeometry(0.08*s,0.07*s,0.7*s,8);
+  var lA=new THREE.Mesh(armG,skinM);lA.position.set(-0.4*s,1.2*s,0);g.add(lA);
+  var rA=new THREE.Mesh(armG,skinM);rA.position.set(0.4*s,1.2*s,0);g.add(rA);
+  var uAG=new THREE.CylinderGeometry(0.09*s,0.08*s,0.35*s,8);
+  var lUA=new THREE.Mesh(uAG,shirtM);lUA.position.set(-0.4*s,1.55*s,0);g.add(lUA);
+  var rUA=new THREE.Mesh(uAG,shirtM);rUA.position.set(0.4*s,1.55*s,0);g.add(rUA);
+  var legG=new THREE.CylinderGeometry(0.1*s,0.08*s,0.7*s,8);
+  var lL=new THREE.Mesh(legG,pantsM);lL.position.set(-0.15*s,0.55*s,0);g.add(lL);
+  var rL=new THREE.Mesh(legG,pantsM);rL.position.set(0.15*s,0.55*s,0);g.add(rL);
+  [-0.15,0.15].forEach(sx=>{var sh=new THREE.Mesh(new THREE.BoxGeometry(0.14*s,0.1*s,0.22*s),shoeM);sh.position.set(sx*s,0.15*s,0.03*s);g.add(sh);});
+  if(opts.backpack){var bp=new THREE.Mesh(new THREE.BoxGeometry(0.4*s,0.5*s,0.2*s),new THREE.MeshLambertMaterial({color:0x8a6a3a}));bp.position.set(0,1.45*s,-0.25*s);g.add(bp);}
+  var shd=new THREE.Mesh(new THREE.CircleGeometry(0.4*s,16),new THREE.MeshBasicMaterial({color:0,transparent:true,opacity:0.15}));shd.rotation.x=-Math.PI/2;shd.position.set(0,0.01,0);g.add(shd);
+  g.userData={head,body,lA,rA,lUA,rUA,lL,rL,s};return g;
+}
+function walkA(c,t,spd){var d=c.userData,s=d.s,sw=Math.sin(t*spd);d.lUA.rotation.x=sw*0.4;d.rUA.rotation.x=-sw*0.4;d.lA.rotation.x=sw*0.3;d.rA.rotation.x=-sw*0.3;d.lL.rotation.x=-sw*0.5;d.rL.rotation.x=sw*0.5;var b=Math.abs(Math.sin(t*spd*2))*0.06*s;d.body.position.y=1.4*s+b;d.head.position.y=2.1*s+b;}
+function idleA(c,t){var d=c.userData,s=d.s,b=Math.sin(t*2)*0.02*s;d.body.position.y=1.4*s+b;d.head.position.y=2.1*s+b;d.lL.rotation.x=0;d.rL.rotation.x=0;}
+
+var player=mkChar({scale:1,backpack:true,shirt:0x5a8a3a,pants:0x4a5a3a});
+player.position.set(0,0,5);scene.add(player);
+
+// ============================================================
+// INPUT
+// ============================================================
+var keys={},camAngleY=0,nearPoi=null,isDrag=false,lastMX=0;
+addEventListener('keydown',e=>{keys[e.key]=true;if(e.key===' '||e.key==='Enter'){e.preventDefault();enterPOI();}});
+addEventListener('keyup',e=>{keys[e.key]=false;});
+renderer.domElement.addEventListener('mousedown',e=>{isDrag=true;lastMX=e.clientX;});
+addEventListener('mousemove',e=>{if(isDrag){camAngleY+=(e.clientX-lastMX)*0.005;lastMX=e.clientX;}});
+addEventListener('mouseup',()=>isDrag=false);
+var touchSX=0;
+renderer.domElement.addEventListener('touchstart',e=>{if(e.touches.length===1)touchSX=e.touches[0].clientX;});
+renderer.domElement.addEventListener('touchmove',e=>{if(e.touches.length===1){camAngleY+=(e.touches[0].clientX-touchSX)*0.005;touchSX=e.touches[0].clientX;}});
+document.querySelectorAll('.mb').forEach(b=>{var d=b.dataset.d,k={up:'ju',down:'jd',left:'jl',right:'jr'}[d];b.addEventListener('touchstart',e=>{e.preventDefault();keys[k]=true;});b.addEventListener('touchend',e=>{e.preventDefault();keys[k]=false;});});
+
+window.enterPOI=function(){
+  if(nearPoi&&nearPoi.url)location.href=nearPoi.url;
+  else if(nearPoi)notify('🚧 '+nearPoi.name+' 即将开放，敬请期待！');
+};
+function notify(t){var n=document.createElement('div');n.className='notif';n.textContent=t;document.body.appendChild(n);setTimeout(()=>n.remove(),3000);}
+
+// ============================================================
+// GAME LOOP
+// ============================================================
+var clock=new THREE.Clock();
+function animate(){
+  requestAnimationFrame(animate);
+  var dt=clock.getDelta(),time=clock.getElapsedTime();
+  var dx=0,dz=0;
+  if(keys.ArrowUp||keys.w||keys.ju)dz=-1;
+  if(keys.ArrowDown||keys.s||keys.jd)dz=1;
+  if(keys.ArrowLeft||keys.a||keys.jl)dx=-1;
+  if(keys.ArrowRight||keys.d||keys.jr)dx=1;
+  var camDir=new THREE.Vector3(-Math.sin(camAngleY),0,-Math.cos(camAngleY));
+  var camRight=new THREE.Vector3(Math.cos(camAngleY),0,-Math.sin(camAngleY));
+  var moveDir=new THREE.Vector3();
+  moveDir.addScaledVector(camDir,dz);moveDir.addScaledVector(camRight,dx);
+  var moving=moveDir.length()>0;
+  if(moving){
+    moveDir.normalize();
+    player.position.x+=moveDir.x*0.16;player.position.z+=moveDir.z*0.16;
+    player.position.x=Math.max(-50,Math.min(40,player.position.x));
+    player.position.z=Math.max(-40,Math.min(35,player.position.z));
+    player.rotation.y=Math.atan2(moveDir.x,moveDir.z);
+    walkA(player,time,10);
+  } else idleA(player,time);
+  // Terrain height
+  var rc=new THREE.Raycaster(new THREE.Vector3(player.position.x,20,player.position.z),new THREE.Vector3(0,-1,0));
+  var hits=rc.intersectObject(ground);
+  if(hits.length>0)player.position.y=hits[0].point.y;
+  // Camera
+  var cx=player.position.x+Math.sin(camAngleY)*12;
+  var cz=player.position.z+Math.cos(camAngleY)*12;
+  camera.position.lerp(new THREE.Vector3(cx,player.position.y+7,cz),0.05);
+  camera.lookAt(player.position.x,player.position.y+1.5,player.position.z);
+  // Cloud animation on huangshan
+  if(hsGroup&&hsGroup.userData.cloud){
+    hsGroup.userData.cloud.material.opacity=0.15+Math.sin(time*0.5)*0.1;
+    hsGroup.userData.cloud.position.y=4+Math.sin(time*0.3)*0.5;
+  }
+  // POI proximity
+  nearPoi=null;
+  var epEl=document.getElementById('enter-prompt');epEl.style.display='none';
+  var areaEl=document.getElementById('cur-area');
+  poiGroups.forEach(({data,ring})=>{
+    var dist=Math.sqrt((player.position.x-data.x)**2+(player.position.z-data.z)**2);
+    ring.material.opacity=data.url?0.25+Math.sin(time*3)*0.15:0.12;
+    if(dist<5){
+      nearPoi=data;areaEl.textContent=data.name+' · '+data.tag;
+      var pos=new THREE.Vector3(data.x,data.h+1.5,data.z).project(camera);
+      if(pos.z<1){
+        var sx=(pos.x*0.5+0.5)*innerWidth,sy=(-pos.y*0.5+0.5)*innerHeight;
+        epEl.style.display='block';epEl.style.left=sx+'px';epEl.style.top=(sy-10)+'px';
+        epEl.querySelector('.ep-box').textContent=data.url?'空格 进入'+data.name:'🚧 即将开放';
+      }
+    }
+  });
+  if(!nearPoi)areaEl.textContent='徽风皖韵';
+  // Labels
+  var lEl=document.getElementById('poi-labels');lEl.innerHTML='';
+  poiGroups.forEach(({data})=>{
+    var dist=Math.sqrt((player.position.x-data.x)**2+(player.position.z-data.z)**2);
+    if(dist>28)return;
+    var pos=new THREE.Vector3(data.x,data.h+0.5,data.z).project(camera);
+    if(pos.z>1)return;
+    var sx=(pos.x*0.5+0.5)*innerWidth,sy=(-pos.y*0.5+0.5)*innerHeight;
+    var div=document.createElement('div');div.className='poi-label';div.style.left=sx+'px';div.style.top=sy+'px';
+    div.innerHTML='<div class="pl-name">'+data.name+'</div><div class="pl-tag">'+data.tag+'</div>';
+    lEl.appendChild(div);
+  });
+  renderer.render(scene,camera);
+}
+animate();
+setTimeout(()=>document.getElementById('loading').classList.add('hide'),800);
+
+</script>
+</body>
+</html>

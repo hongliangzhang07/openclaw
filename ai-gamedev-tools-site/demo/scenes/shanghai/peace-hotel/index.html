@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>和平饭店 · Art Deco 大堂</title>
+<script src="../../../assets/js/three.min.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+body{overflow:hidden;background:#000;font-family:'Noto Serif SC',serif;color:#faf8f5;touch-action:none;}
+canvas{display:block;touch-action:none;}
+#loading{position:fixed;inset:0;background:linear-gradient(135deg,#1a1a2a,#2a1a1a);z-index:1000;display:flex;align-items:center;justify-content:center;flex-direction:column;transition:opacity 1s;}
+#loading.hide{opacity:0;pointer-events:none;}
+#loading h1{font-size:1.8rem;letter-spacing:8px;color:#ffd700;}
+#loading p{color:#c9a44a;letter-spacing:4px;font-size:0.8rem;margin:6px 0 20px;}
+.loader{width:30px;height:30px;border:2px solid rgba(255,215,0,0.2);border-top-color:#ffd700;border-radius:50%;animation:spin 1s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg);}}
+.top-bar{position:fixed;top:0;left:0;right:0;padding:8px 12px;z-index:20;display:flex;align-items:center;}
+.loc-badge{display:flex;align-items:center;gap:8px;background:rgba(0,0,0,0.6);padding:6px 12px;border-radius:8px;}
+.loc-badge h2{font-size:0.9rem;color:#ffd700;margin:0;}
+.loc-badge .sn{font-size:0.65rem;color:#c9a44a;}
+.back{background:rgba(255,215,0,0.15);border:1px solid rgba(255,215,0,0.3);color:#ffd700;padding:4px 10px;border-radius:6px;cursor:pointer;font-size:0.7rem;}
+.hint-bar{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);font-size:0.7rem;color:#c9a44a;letter-spacing:2px;background:rgba(0,0,0,0.5);padding:5px 14px;border-radius:10px;}
+.m-pad{position:fixed;bottom:40px;left:24px;z-index:25;display:none;pointer-events:auto;}
+.joy-base{width:120px;height:120px;border-radius:50%;background:rgba(0,0,0,0.25);border:2px solid rgba(255,215,0,0.2);position:relative;touch-action:none;}
+.joy-stick{width:50px;height:50px;border-radius:50%;background:rgba(255,215,0,0.35);border:2px solid rgba(255,215,0,0.5);position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);pointer-events:none;}
+.m-act{position:fixed;bottom:50px;right:20px;z-index:25;display:none;pointer-events:auto;}
+.m-act button{width:52px;height:52px;border-radius:50%;background:rgba(255,215,0,0.2);border:2px solid rgba(255,215,0,0.4);color:#ffd700;font-size:0.6rem;font-weight:700;cursor:pointer;font-family:inherit;}
+.m-act button:active{background:rgba(255,215,0,0.5);transform:scale(0.95);}
+@media(max-width:768px){.m-pad,.m-act{display:block !important;}.hint-bar{display:none;}}
+.notif{position:fixed;top:50px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,0.7);padding:8px 20px;border-radius:6px;font-size:0.8rem;z-index:60;color:#ffd700;animation:nIn 0.3s ease,nOut 0.3s ease 2.5s forwards;}
+@keyframes nIn{from{opacity:0;transform:translateX(-50%) translateY(-10px);}}
+@keyframes nOut{to{opacity:0;transform:translateX(-50%) translateY(-10px);}}
+#dlg-box{display:none;position:fixed;bottom:60px;left:50%;transform:translateX(-50%);width:90%;max-width:500px;background:rgba(10,10,20,0.92);border:1px solid rgba(255,215,0,0.3);border-radius:12px;padding:14px;z-index:30;}
+#dlg-name{color:#ffd700;font-size:13px;margin-bottom:6px;}
+#dlg-text{color:#eee;font-size:13px;line-height:1.6;}
+#dlg-opts{margin-top:8px;}
+#dlg-opts button{display:block;width:100%;margin:3px 0;padding:6px;background:rgba(255,215,0,0.1);border:1px solid rgba(255,215,0,0.2);color:#ffd700;border-radius:4px;cursor:pointer;font-size:12px;text-align:left;}
+#dlg-opts button:hover{background:rgba(255,215,0,0.2);}
+</style>
+</head>
+<body>
+<div id="loading"><h1>和平饭店</h1><p>Art Deco · 百年传奇</p><div class="loader"></div></div>
+<div class="top-bar">
+  <div class="loc-badge">
+    <button class="back" onclick="location.href='../../../cities/shanghai/index.html'">← 上海</button>
+    <div><h2>和平饭店</h2><div class="sn" id="cur-area">Art Deco 大堂</div></div>
+  </div>
+</div>
+<div class="hint-bar">WASD移动 · 空格交互 · 鼠标拖拽视角</div>
+<div class="m-pad"><div class="joy-base" id="joy-base"><div class="joy-stick" id="joy-stick"></div></div></div>
+<div class="m-act"><button onclick="interact()">💬<br>交互</button></div>
+<div id="dlg-box"><div id="dlg-name"></div><div id="dlg-text"></div><div id="dlg-opts"></div></div>
+<script>
+// ============================================================
+// SCENE SETUP
+// ============================================================
+var scene = new THREE.Scene();
+scene.background = new THREE.Color(0x1a1a22);
+var camera = new THREE.PerspectiveCamera(55, innerWidth/innerHeight, 0.1, 200);
+camera.position.set(0, 3, 8);
+var renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 0.9;
+document.body.insertBefore(renderer.domElement, document.querySelector('.top-bar'));
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+
+// Lights — warm Art Deco ambiance
+scene.add(new THREE.AmbientLight(0xffeedd, 0.3));
+var mainLight = new THREE.PointLight(0xffcc77, 1.5, 30);
+mainLight.position.set(0, 6, 0); mainLight.castShadow = true; scene.add(mainLight);
+// Wall sconces
+[[-6,3,0],[6,3,0],[0,3,-8],[0,3,8],[-4,3,-6],[4,3,-6],[-4,3,6],[4,3,6]].forEach(function(p){
+  var l = new THREE.PointLight(0xffaa44, 0.4, 8);
+  l.position.set(p[0],p[1],p[2]); scene.add(l);
+  var bulb = new THREE.Mesh(new THREE.SphereGeometry(0.08,8,8), new THREE.MeshBasicMaterial({color:0xffdd88}));
+  bulb.position.copy(l.position); scene.add(bulb);
+});
+
+// ============================================================
+// FLOOR — 大理石地板 棋盘格
+// ============================================================
+var floorSize = 20;
+for(var fx=-floorSize/2; fx<floorSize/2; fx+=1){
+  for(var fz=-floorSize/2; fz<floorSize/2; fz+=1){
+    var isDark = (fx+fz)%2===0;
+    var tile = new THREE.Mesh(
+      new THREE.PlaneGeometry(1,1),
+      new THREE.MeshStandardMaterial({color: isDark ? 0x1a1a1a : 0xddd8c8, roughness:0.3, metalness:0.1})
+    );
+    tile.rotation.x = -Math.PI/2;
+    tile.position.set(fx+0.5, 0, fz+0.5);
+    tile.receiveShadow = true;
+    scene.add(tile);
+  }
+}
+
+// ============================================================
+// WALLS — Art Deco 风格
+// ============================================================
+var wallH = 8, wallMat = new THREE.MeshStandardMaterial({color:0x2a2520, roughness:0.6});
+var goldTrim = new THREE.MeshStandardMaterial({color:0xc9a44a, metalness:0.8, roughness:0.2});
+// 四面墙
+[{x:0,z:-10,rx:0,w:20},{x:0,z:10,rx:Math.PI,w:20},{x:-10,z:0,rx:Math.PI/2,w:20},{x:10,z:0,rx:-Math.PI/2,w:20}].forEach(function(w){
+  var wall = new THREE.Mesh(new THREE.PlaneGeometry(w.w, wallH), wallMat);
+  wall.position.set(w.x, wallH/2, w.z);
+  wall.rotation.y = w.rx;
+  scene.add(wall);
+  // Gold trim lines
+  for(var ty=1; ty<wallH; ty+=2){
+    var trim = new THREE.Mesh(new THREE.PlaneGeometry(w.w, 0.05), goldTrim);
+    trim.position.set(w.x, ty, w.z);
+    trim.rotation.y = w.rx;
+    if(w.rx===0) trim.position.z += 0.01;
+    else if(w.rx===Math.PI) trim.position.z -= 0.01;
+    else if(w.rx===Math.PI/2) trim.position.x += 0.01;
+    else trim.position.x -= 0.01;
+    scene.add(trim);
+  }
+});
+
+// Ceiling
+var ceiling = new THREE.Mesh(new THREE.PlaneGeometry(20,20), new THREE.MeshStandardMaterial({color:0x222222, roughness:0.8}));
+ceiling.rotation.x = Math.PI/2; ceiling.position.y = wallH; scene.add(ceiling);
+
+// ============================================================
+// CHANDELIER — 中央大吊灯
+// ============================================================
+(function(){
+  var g = new THREE.Group();
+  // 主体
+  var chain = new THREE.Mesh(new THREE.CylinderGeometry(0.03,0.03,2), goldTrim);
+  chain.position.y = 7; g.add(chain);
+  var base = new THREE.Mesh(new THREE.CylinderGeometry(0.8,0.5,0.3,12), goldTrim);
+  base.position.y = 6; g.add(base);
+  // 灯臂和灯泡
+  for(var i=0;i<8;i++){
+    var angle = (i/8)*Math.PI*2;
+    var arm = new THREE.Mesh(new THREE.CylinderGeometry(0.02,0.02,1.2), goldTrim);
+    arm.rotation.z = Math.PI/2;
+    arm.position.set(Math.cos(angle)*0.8, 5.8, Math.sin(angle)*0.8);
+    arm.rotation.y = -angle;
+    g.add(arm);
+    var bulb = new THREE.Mesh(new THREE.SphereGeometry(0.1,8,8), new THREE.MeshBasicMaterial({color:0xffeecc}));
+    bulb.position.set(Math.cos(angle)*1.4, 5.7, Math.sin(angle)*1.4);
+    g.add(bulb);
+    // Crystal drops
+    for(var j=0;j<3;j++){
+      var crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.04), new THREE.MeshStandardMaterial({color:0xffffff,transparent:true,opacity:0.6,metalness:0.9,roughness:0.1}));
+      crystal.position.set(Math.cos(angle)*(1.0+j*0.2), 5.5-j*0.15, Math.sin(angle)*(1.0+j*0.2));
+      g.add(crystal);
+    }
+  }
+  scene.add(g);
+})();
+// ============================================================
+// FURNITURE — Art Deco 家具
+// ============================================================
+// 前台
+(function(){
+  var g = new THREE.Group();
+  var desk = new THREE.Mesh(new THREE.BoxGeometry(4, 1.1, 1.2), new THREE.MeshStandardMaterial({color:0x3a2a1a, roughness:0.4}));
+  desk.position.set(0, 0.55, -8); desk.castShadow=true; g.add(desk);
+  // 大理石台面
+  var top = new THREE.Mesh(new THREE.BoxGeometry(4.1, 0.08, 1.3), new THREE.MeshStandardMaterial({color:0xddd8c8, roughness:0.2, metalness:0.1}));
+  top.position.set(0, 1.12, -8); g.add(top);
+  // Gold trim
+  var ft = new THREE.Mesh(new THREE.BoxGeometry(4.05, 0.06, 0.05), goldTrim);
+  ft.position.set(0, 0.8, -7.38); g.add(ft);
+  // Bell
+  var bell = new THREE.Mesh(new THREE.SphereGeometry(0.08,8,6), goldTrim);
+  bell.position.set(1.2, 1.2, -8); g.add(bell);
+  scene.add(g);
+})();
+
+// 沙发区
+(function(){
+  var sofaMat = new THREE.MeshStandardMaterial({color:0x8b0000, roughness:0.7});
+  var legMat = new THREE.MeshStandardMaterial({color:0x3a2a1a});
+  function mkSofa(x,z,ry){
+    var g = new THREE.Group();
+    var seat = new THREE.Mesh(new THREE.BoxGeometry(2,0.4,0.8), sofaMat);
+    seat.position.y=0.4; g.add(seat);
+    var back = new THREE.Mesh(new THREE.BoxGeometry(2,0.6,0.15), sofaMat);
+    back.position.set(0,0.7,-0.35); g.add(back);
+    [-0.8,0.8].forEach(function(lx){
+      var arm = new THREE.Mesh(new THREE.BoxGeometry(0.15,0.5,0.8), sofaMat);
+      arm.position.set(lx,0.5,0); g.add(arm);
+    });
+    // Legs
+    [[-0.8,-0.3],[0.8,-0.3],[-0.8,0.3],[0.8,0.3]].forEach(function(p){
+      var leg = new THREE.Mesh(new THREE.CylinderGeometry(0.03,0.03,0.2), legMat);
+      leg.position.set(p[0],0.1,p[1]); g.add(leg);
+    });
+    g.position.set(x,0,z); g.rotation.y=ry;
+    g.castShadow=true; scene.add(g);
+  }
+  mkSofa(-5,0,Math.PI/2);
+  mkSofa(-5,2,Math.PI/2);
+  mkSofa(5,0,-Math.PI/2);
+  mkSofa(5,2,-Math.PI/2);
+  // 茶几
+  [[-5,1],[5,1]].forEach(function(p){
+    var table = new THREE.Mesh(new THREE.CylinderGeometry(0.4,0.4,0.45,8), new THREE.MeshStandardMaterial({color:0x3a2a1a,roughness:0.3}));
+    table.position.set(p[0],0.225,p[1]); table.castShadow=true; scene.add(table);
+    var tTop = new THREE.Mesh(new THREE.CylinderGeometry(0.45,0.45,0.03,8), new THREE.MeshStandardMaterial({color:0xddd8c8,roughness:0.2}));
+    tTop.position.set(p[0],0.46,p[1]); scene.add(tTop);
+  });
+})();
+
+// Art Deco 柱子
+[-7,7].forEach(function(x){
+  [-5,5].forEach(function(z){
+    var col = new THREE.Mesh(new THREE.CylinderGeometry(0.25,0.3,wallH,8), new THREE.MeshStandardMaterial({color:0x2a2520,roughness:0.5}));
+    col.position.set(x,wallH/2,z); col.castShadow=true; scene.add(col);
+    // Gold band
+    var band = new THREE.Mesh(new THREE.CylinderGeometry(0.32,0.32,0.1,8), goldTrim);
+    band.position.set(x,wallH-0.5,z); scene.add(band);
+    var band2 = new THREE.Mesh(new THREE.CylinderGeometry(0.32,0.32,0.1,8), goldTrim);
+    band2.position.set(x,0.3,z); scene.add(band2);
+  });
+});
+
+// 钢琴（爵士酒吧区）
+(function(){
+  var g = new THREE.Group();
+  var body = new THREE.Mesh(new THREE.BoxGeometry(2,0.9,1.2), new THREE.MeshStandardMaterial({color:0x111111,roughness:0.3}));
+  body.position.y=0.45; g.add(body);
+  var lid = new THREE.Mesh(new THREE.BoxGeometry(2,0.05,1.2), new THREE.MeshStandardMaterial({color:0x111111,roughness:0.2}));
+  lid.position.set(0,0.92,0); lid.rotation.x=-0.3; g.add(lid);
+  // Keys
+  var keys = new THREE.Mesh(new THREE.BoxGeometry(1.8,0.03,0.2), new THREE.MeshStandardMaterial({color:0xfffff0}));
+  keys.position.set(0,0.91,0.55); g.add(keys);
+  // Bench
+  var bench = new THREE.Mesh(new THREE.BoxGeometry(1,0.35,0.4), new THREE.MeshStandardMaterial({color:0x3a2a1a}));
+  bench.position.set(0,0.175,1); g.add(bench);
+  g.position.set(6,0,-6); g.rotation.y=Math.PI/4;
+  scene.add(g);
+})();
+
+// ============================================================
+// NPC CHARACTERS
+// ============================================================
+function mkSimpleChar(x,z,skinC,hairC,shirtC,pantsC,s){
+  var g=new THREE.Group();
+  // Head
+  var head=new THREE.Mesh(new THREE.SphereGeometry(0.22*s,8,8),new THREE.MeshLambertMaterial({color:skinC}));
+  head.position.y=1.7*s; g.add(head);
+  // Hair
+  var hair=new THREE.Mesh(new THREE.SphereGeometry(0.23*s,8,8),new THREE.MeshLambertMaterial({color:hairC}));
+  hair.position.y=1.78*s; hair.scale.set(1,0.6,1); g.add(hair);
+  // Body
+  var body=new THREE.Mesh(new THREE.BoxGeometry(0.35*s,0.5*s,0.2*s),new THREE.MeshLambertMaterial({color:shirtC}));
+  body.position.y=1.3*s; g.add(body);
+  // Legs
+  [-0.08,0.08].forEach(function(ox){
+    var leg=new THREE.Mesh(new THREE.BoxGeometry(0.12*s,0.5*s,0.12*s),new THREE.MeshLambertMaterial({color:pantsC}));
+    leg.position.set(ox*s,0.7*s,0); g.add(leg);
+  });
+  g.position.set(x,0,z);
+  g.castShadow=true;
+  scene.add(g);
+  return g;
+}
+
+var NPCS = [
+  {name:'王经理', role:'前台经理', x:0, z:-7.5, skin:0xf5c5a3, hair:0x222222, shirt:0x1a1a3a, pants:0x1a1a2a, scale:1,
+   dialogue:[
+     {text:'欢迎光临和平饭店！这里始建于1929年，是远东最著名的Art Deco建筑之一。', opts:[
+       {text:'这里有什么历史故事？', next:1},
+       {text:'我想订房间', next:2},
+       {text:'谢谢，我随便看看', next:-1}
+     ]},
+     {text:'1929年，犹太富商沙逊爵士斥资630万两白银建造了这座华懋饭店。当年蒋介石宋美龄、卓别林、萧伯纳都曾下榻于此。', opts:[
+       {text:'太厉害了！', next:-1}
+     ]},
+     {text:'我们有江景套房，每晚8888元起。窗外就是外滩和陆家嘴天际线。要预订吗？', opts:[
+       {text:'太贵了...', next:3},
+       {text:'好的，我要订！', next:4}
+     ]},
+     {text:'哈哈，确实不便宜。不过您可以去九楼的露台酒吧坐坐，点杯鸡尾酒看夜景，性价比更高。', opts:[{text:'好主意！', next:-1}]},
+     {text:'好的！已为您预留了8楼的江景套房。祝您入住愉快！', opts:[{text:'谢谢！', next:-1}]}
+   ]},
+  {name:'老克勒', role:'爵士钢琴师', x:6.5, z:-5, skin:0xdeb887, hair:0x888888, shirt:0xffffff, pants:0x111111, scale:1,
+   dialogue:[
+     {text:'*弹着钢琴* 欢迎来到和平饭店老年爵士酒吧。我们乐队从1980年就开始在这里演出了，四十多年了。', opts:[
+       {text:'能弹一首吗？', next:1},
+       {text:'爵士乐在上海的历史？', next:2},
+       {text:'欣赏一下', next:-1}
+     ]},
+     {text:'*弹起《夜来香》* 这首是李香兰的经典。上世纪三四十年代，上海是远东的爵士之都，百乐门舞厅夜夜笙歌...', opts:[{text:'太好听了！', next:-1}]},
+     {text:'1920年代，爵士乐随着外国水手传入上海。百乐门、仙乐斯、大都会...那时候南京路上到处是舞厅。和平饭店的爵士酒吧是现在上海最后的老派爵士据点了。', opts:[{text:'了不起', next:-1}]}
+   ]},
+  {name:'张阿姨', role:'老上海住客', x:-5, z:1, skin:0xf5c5a3, hair:0x333333, shirt:0xcc3366, pants:0x222222, scale:0.9,
+   dialogue:[
+     {text:'侬好！我是老上海人，每年都要来和平饭店喝个下午茶。这里的英式下午茶是上海最正宗的。', opts:[
+       {text:'推荐什么？', next:1},
+       {text:'上海话怎么说"你好"？', next:2},
+       {text:'再见', next:-1}
+     ]},
+     {text:'一定要试试他们的司康饼配德文郡奶油，还有玫瑰花茶。坐在大堂里，看着Art Deco的装饰，感觉回到了老上海。', opts:[{text:'听着就馋了', next:-1}]},
+     {text:'上海话"你好"就是"侬好"(nong hao)。"谢谢"是"谢谢侬"。"再见"是"再会"。学几句上海话，在这里更有味道！', opts:[{text:'侬好！学会了', next:-1}]}
+   ]}
+];
+
+NPCS.forEach(function(n){
+  n.mesh = mkSimpleChar(n.x, n.z, n.skin, n.hair, n.shirt, n.pants, n.scale);
+});
+// ============================================================
+// PLAYER
+// ============================================================
+var player = mkSimpleChar(0, 5, 0xf5c5a3, 0x553311, 0xddaa33, 0x334455, 1);
+
+// ============================================================
+// INPUT & DIALOGUE
+// ============================================================
+var keys={}, camAngleY=0, isDrag=false, lastMX=0;
+addEventListener('keydown',function(e){keys[e.key]=true;if(e.key===' '){e.preventDefault();interact();}});
+addEventListener('keyup',function(e){keys[e.key]=false;});
+renderer.domElement.addEventListener('mousedown',function(e){isDrag=true;lastMX=e.clientX;});
+addEventListener('mousemove',function(e){if(isDrag){camAngleY+=(e.clientX-lastMX)*0.005;lastMX=e.clientX;}});
+addEventListener('mouseup',function(){isDrag=false;});
+// Touch controls
+var touchSX=0;
+renderer.domElement.addEventListener('touchstart',function(e){if(e.touches.length===1)touchSX=e.touches[0].clientX;});
+renderer.domElement.addEventListener('touchmove',function(e){if(e.touches.length===1){camAngleY+=(e.touches[0].clientX-touchSX)*0.005;touchSX=e.touches[0].clientX;}});
+// Joystick
+var joyBase=document.getElementById('joy-base'),joyStick=document.getElementById('joy-stick');
+var joyX=0,joyY=0,joyActive=false,joyTouchId=null;
+if(joyBase){
+  joyBase.addEventListener('touchstart',function(e){e.preventDefault();var t=e.changedTouches[0];joyTouchId=t.identifier;joyActive=true;updateJoy(t);});
+  joyBase.addEventListener('touchmove',function(e){e.preventDefault();for(var i=0;i<e.changedTouches.length;i++){if(e.changedTouches[i].identifier===joyTouchId)updateJoy(e.changedTouches[i]);}});
+  joyBase.addEventListener('touchend',function(e){for(var i=0;i<e.changedTouches.length;i++){if(e.changedTouches[i].identifier===joyTouchId){joyActive=false;joyX=0;joyY=0;joyTouchId=null;joyStick.style.transform='translate(-50%,-50%)';break;}}});
+  joyBase.addEventListener('touchcancel',function(){joyActive=false;joyX=0;joyY=0;joyTouchId=null;joyStick.style.transform='translate(-50%,-50%)';});
+}
+function updateJoy(touch){var rect=joyBase.getBoundingClientRect();var cx=rect.left+rect.width/2,cy=rect.top+rect.height/2;var dx=touch.clientX-cx,dy=touch.clientY-cy;var dist=Math.sqrt(dx*dx+dy*dy);var maxR=rect.width/2-25;if(dist>maxR){dx=dx/dist*maxR;dy=dy/dist*maxR;}joyX=dx/maxR;joyY=dy/maxR;joyStick.style.transform='translate(calc(-50% + '+dx+'px), calc(-50% + '+dy+'px))';}
+
+var curDlg=null, curNpc=null, dlgIdx=0;
+function showDlg(npc, idx){
+  var d=npc.dialogue[idx];
+  if(!d){closeDlg();return;}
+  curNpc=npc; dlgIdx=idx;
+  document.getElementById('dlg-name').textContent=npc.name+' · '+npc.role;
+  document.getElementById('dlg-text').textContent=d.text;
+  var optsEl=document.getElementById('dlg-opts');
+  optsEl.innerHTML='';
+  d.opts.forEach(function(o){
+    var btn=document.createElement('button');
+    btn.textContent=o.text;
+    btn.onclick=function(){
+      if(o.next===-1)closeDlg();
+      else showDlg(npc,o.next);
+    };
+    optsEl.appendChild(btn);
+  });
+  document.getElementById('dlg-box').style.display='block';
+}
+function closeDlg(){
+  document.getElementById('dlg-box').style.display='none';
+  curNpc=null;
+}
+function interact(){
+  if(curNpc){closeDlg();return;}
+  var nearNpc=null, minD=3;
+  NPCS.forEach(function(n){
+    var d=Math.sqrt(Math.pow(player.position.x-n.x,2)+Math.pow(player.position.z-n.z,2));
+    if(d<minD){minD=d;nearNpc=n;}
+  });
+  if(nearNpc)showDlg(nearNpc,0);
+}
+function notify(t){var n=document.createElement('div');n.className='notif';n.textContent=t;document.body.appendChild(n);setTimeout(function(){n.remove();},3000);}
+
+// ============================================================
+// MINI-GAMES & INTERACTIONS
+// ============================================================
+var gameUI = document.createElement('div');
+gameUI.id='game-ui';
+gameUI.style.cssText='display:none;position:fixed;inset:0;background:rgba(0,0,0,0.85);z-index:50;display:none;flex-direction:column;align-items:center;justify-content:center;';
+document.body.appendChild(gameUI);
+
+var score=0, inventory=[];
+var invEl=document.createElement('div');
+invEl.style.cssText='position:fixed;top:8px;right:10px;background:rgba(0,0,0,0.6);padding:6px 12px;border-radius:8px;font-size:12px;z-index:20;border:1px solid rgba(255,215,0,0.3);';
+invEl.innerHTML='🎵 <span id="score-val">0</span>分 | 🎒 <span id="inv-val">空</span>';
+document.body.appendChild(invEl);
+function updateInvUI(){
+  document.getElementById('score-val').textContent=score;
+  document.getElementById('inv-val').textContent=inventory.length?inventory.join(' '):'空';
+}
+
+// --- 1. 爵士节奏游戏 ---
+var jazzNotes=['🎵','🎶','🎷','🎺','🎹'];
+var jazzSeq=[], jazzInput=[], jazzRound=0;
+function startJazzGame(){
+  jazzRound=0; jazzSeq=[]; nextJazzRound();
+}
+function nextJazzRound(){
+  jazzRound++;
+  jazzSeq.push(jazzNotes[Math.floor(Math.random()*jazzNotes.length)]);
+  jazzInput=[];
+  var html='<div style="color:#ffd700;font-size:18px;margin-bottom:12px;">🎷 爵士节奏挑战 · 第'+jazzRound+'轮</div>';
+  html+='<div style="color:#fff;font-size:14px;margin-bottom:16px;">记住这个旋律：</div>';
+  html+='<div style="font-size:32px;letter-spacing:12px;margin-bottom:20px;">'+jazzSeq.join(' ')+'</div>';
+  html+='<div style="color:#aaa;font-size:12px;">3秒后开始输入...</div>';
+  gameUI.innerHTML=html;
+  gameUI.style.display='flex';
+  setTimeout(function(){showJazzInput();},3000);
+}
+function showJazzInput(){
+  var html='<div style="color:#ffd700;font-size:16px;margin-bottom:12px;">按顺序点击音符！('+jazzInput.length+'/'+jazzSeq.length+')</div>';
+  html+='<div style="display:flex;gap:12px;margin-bottom:16px;">';
+  jazzNotes.forEach(function(n){
+    html+='<button onclick="jazzTap(\''+n+'\')" style="width:60px;height:60px;font-size:28px;background:rgba(255,215,0,0.15);border:2px solid rgba(255,215,0,0.3);border-radius:12px;cursor:pointer;">'+n+'</button>';
+  });
+  html+='</div>';
+  gameUI.innerHTML=html;
+}
+window.jazzTap=function(note){
+  jazzInput.push(note);
+  if(note!==jazzSeq[jazzInput.length-1]){
+    score+=jazzRound*10;
+    updateInvUI();
+    gameUI.innerHTML='<div style="color:#ff4444;font-size:18px;">❌ 节奏错了！</div><div style="color:#ffd700;font-size:14px;margin:8px;">得分: +'+(jazzRound*10)+'分 (共'+jazzRound+'轮)</div><button onclick="closeGame()" style="margin-top:12px;padding:8px 20px;background:#ffd700;color:#333;border:none;border-radius:6px;cursor:pointer;">返回</button>';
+    return;
+  }
+  if(jazzInput.length===jazzSeq.length){
+    if(jazzRound>=5){
+      score+=100;
+      if(!inventory.includes('🎷'))inventory.push('🎷');
+      updateInvUI();
+      gameUI.innerHTML='<div style="color:#00ff88;font-size:18px;">🎉 完美演奏！5轮全过！</div><div style="color:#ffd700;font-size:14px;margin:8px;">+100分 · 获得 🎷 爵士徽章</div><button onclick="closeGame()" style="margin-top:12px;padding:8px 20px;background:#ffd700;color:#333;border:none;border-radius:6px;cursor:pointer;">返回</button>';
+    } else {
+      setTimeout(function(){nextJazzRound();},800);
+    }
+  } else {
+    showJazzInput();
+  }
+};
+
+// --- 2. 下午茶点单 ---
+var teaMenu=[
+  {name:'碧螺春',price:88,emoji:'🍵'},{name:'大吉岭红茶',price:128,emoji:'☕'},
+  {name:'司康饼配奶油',price:68,emoji:'🧁'},{name:'法式马卡龙',price:98,emoji:'🍬'},
+  {name:'上海小笼包',price:58,emoji:'🥟'},{name:'玫瑰花茶',price:78,emoji:'🌹'}
+];
+function startTeaOrder(){
+  var html='<div style="color:#ffd700;font-size:18px;margin-bottom:12px;">☕ 和平饭店下午茶</div>';
+  html+='<div style="color:#aaa;font-size:12px;margin-bottom:12px;">选择您的下午茶套餐</div>';
+  var total=0;
+  teaMenu.forEach(function(item){
+    html+='<button onclick="orderTea(\''+item.name+'\','+item.price+',\''+item.emoji+'\')" style="display:block;width:280px;margin:4px auto;padding:8px 14px;background:rgba(255,215,0,0.1);border:1px solid rgba(255,215,0,0.2);color:#fff;border-radius:6px;cursor:pointer;font-size:13px;text-align:left;">'+item.emoji+' '+item.name+' <span style="float:right;color:#ffd700;">¥'+item.price+'</span></button>';
+  });
+  html+='<button onclick="closeGame()" style="display:block;margin:12px auto 0;padding:8px 20px;background:#5a3a3a;border:none;color:#fff;border-radius:6px;cursor:pointer;font-size:12px;">离开</button>';
+  gameUI.innerHTML=html;
+  gameUI.style.display='flex';
+}
+window.orderTea=function(name,price,emoji){
+  score+=20;
+  if(!inventory.includes(emoji))inventory.push(emoji);
+  updateInvUI();
+  gameUI.innerHTML='<div style="font-size:48px;margin-bottom:12px;">'+emoji+'</div><div style="color:#ffd700;font-size:16px;">'+name+' 来了！</div><div style="color:#aaa;font-size:13px;margin:8px;">服务员优雅地端上了您的'+name+'。<br>窗外是外滩的万国建筑群，黄浦江上船只穿梭。<br>这一刻，时光仿佛回到了1930年代的老上海。</div><div style="color:#88ff88;font-size:12px;margin:8px;">+20分 · 获得 '+emoji+'</div><button onclick="closeGame()" style="margin-top:12px;padding:8px 20px;background:#ffd700;color:#333;border:none;border-radius:6px;cursor:pointer;">品茶完毕</button>';
+};
+
+// --- 3. 上海历史问答 ---
+var quizData=[
+  {q:'和平饭店原名叫什么？',a:['华懋饭店','国际饭店','锦江饭店'],correct:0},
+  {q:'和平饭店建于哪一年？',a:['1919','1929','1939'],correct:1},
+  {q:'外滩曾被称为什么？',a:['十里洋场','百乐门','大世界'],correct:0},
+  {q:'上海话"谢谢"怎么说？',a:['谢谢侬','多谢啦','感恩哦'],correct:0},
+  {q:'黄浦江的源头在哪里？',a:['太湖','淀山湖','千岛湖'],correct:1},
+  {q:'上海开埠是哪一年？',a:['1843','1860','1912'],correct:0},
+  {q:'外滩的钟楼叫什么？',a:['海关大楼','汇丰大楼','和平饭店'],correct:0},
+  {q:'上海第一条地铁开通于？',a:['1993','1995','1999'],correct:0},
+];
+var quizIdx=0,quizCorrect=0;
+function startQuiz(){
+  quizIdx=0;quizCorrect=0;showQuizQ();
+}
+function showQuizQ(){
+  if(quizIdx>=5){
+    var bonus=quizCorrect*20;
+    score+=bonus;
+    if(quizCorrect>=4&&!inventory.includes('📜'))inventory.push('📜');
+    updateInvUI();
+    gameUI.innerHTML='<div style="color:#ffd700;font-size:18px;">📝 问答结束！</div><div style="color:#fff;font-size:14px;margin:8px;">答对 '+quizCorrect+'/5 题</div><div style="color:#88ff88;font-size:13px;">+'+bonus+'分'+(quizCorrect>=4?' · 获得 📜 上海通徽章':'')+'</div><button onclick="closeGame()" style="margin-top:12px;padding:8px 20px;background:#ffd700;color:#333;border:none;border-radius:6px;cursor:pointer;">返回</button>';
+    return;
+  }
+  var q=quizData[quizIdx];
+  var html='<div style="color:#ffd700;font-size:14px;margin-bottom:6px;">📝 上海知识问答 ('+(quizIdx+1)+'/5)</div>';
+  html+='<div style="color:#fff;font-size:16px;margin-bottom:14px;">'+q.q+'</div>';
+  q.a.forEach(function(a,i){
+    html+='<button onclick="quizAns('+i+','+q.correct+')" style="display:block;width:260px;margin:4px auto;padding:8px 14px;background:rgba(255,215,0,0.1);border:1px solid rgba(255,215,0,0.2);color:#fff;border-radius:6px;cursor:pointer;font-size:13px;">'+a+'</button>';
+  });
+  gameUI.innerHTML=html;
+  gameUI.style.display='flex';
+}
+window.quizAns=function(idx,correct){
+  quizIdx++;
+  if(idx===correct){quizCorrect++;notify('✅ 正确！');}
+  else notify('❌ 错误，答案是: '+quizData[quizIdx-1].a[correct]);
+  setTimeout(showQuizQ,800);
+};
+
+window.closeGame=function(){gameUI.style.display='none';};
+
+// Update NPC dialogues to trigger games
+NPCS[1].dialogue[1]={text:'*弹起《夜来香》* 要不要来挑战爵士节奏游戏？记住音符序列，考验你的音乐记忆力！', opts:[
+  {text:'🎷 开始挑战！', next:-1, action:'jazz'},
+  {text:'下次吧', next:-1}
+]};
+NPCS[2].dialogue[1]={text:'推荐我们的下午茶套餐！碧螺春、司康饼、马卡龙...坐在Art Deco大堂里品茶，感受老上海的优雅。', opts:[
+  {text:'☕ 看看菜单', next:-1, action:'tea'},
+  {text:'不了谢谢', next:-1}
+]};
+NPCS[0].dialogue.push({text:'要不要测试一下你对上海的了解？5道题，答对4题以上有特别奖励！', opts:[
+  {text:'📝 开始答题！', next:-1, action:'quiz'},
+  {text:'下次吧', next:-1}
+]});
+NPCS[0].dialogue[0].opts.push({text:'来个知识问答', next:5});
+
+// Override showDlg to handle actions
+var _origShowDlg=showDlg;
+showDlg=function(npc,idx){
+  var d=npc.dialogue[idx]; if(!d){closeDlg();return;}
+  curNpc=npc;
+  document.getElementById('dlg-name').textContent=npc.name+' · '+npc.role;
+  document.getElementById('dlg-text').textContent=d.text;
+  var optsEl=document.getElementById('dlg-opts'); optsEl.innerHTML='';
+  d.opts.forEach(function(o){
+    var btn=document.createElement('button'); btn.textContent=o.text;
+    btn.onclick=function(){
+      if(o.action==='jazz'){closeDlg();startJazzGame();}
+      else if(o.action==='tea'){closeDlg();startTeaOrder();}
+      else if(o.action==='quiz'){closeDlg();startQuiz();}
+      else if(o.next===-1)closeDlg();
+      else showDlg(npc,o.next);
+    };
+    optsEl.appendChild(btn);
+  });
+  document.getElementById('dlg-box').style.display='block';
+};
+
+// ============================================================
+// GAME LOOP
+// ============================================================
+var clock=new THREE.Clock();
+document.getElementById('loading').classList.add('hide');
+
+function animate(){
+  requestAnimationFrame(animate);
+  var dt=clock.getDelta(), time=clock.getElapsedTime();
+  
+  // Movement
+  var dx=0,dz=0;
+  if(keys.ArrowUp||keys.w)dz=-1;
+  if(keys.ArrowDown||keys.s)dz=1;
+  if(keys.ArrowLeft||keys.a)dx=-1;
+  if(keys.ArrowRight||keys.d)dx=1;
+  if(joyActive){dx=joyX;dz=joyY;}
+  var camDir=new THREE.Vector3(-Math.sin(camAngleY),0,-Math.cos(camAngleY));
+  var camRight=new THREE.Vector3(Math.cos(camAngleY),0,-Math.sin(camAngleY));
+  var moveDir=new THREE.Vector3();
+  moveDir.addScaledVector(camDir,dz);moveDir.addScaledVector(camRight,dx);
+  var moving=moveDir.length()>0;
+  if(moving){
+    moveDir.normalize();
+    var nx=player.position.x+moveDir.x*0.06;
+    var nz=player.position.z+moveDir.z*0.06;
+    // Wall collision
+    nx=Math.max(-9.5,Math.min(9.5,nx));
+    nz=Math.max(-9.5,Math.min(9.5,nz));
+    // Front desk collision
+    if(nz<-7&&Math.abs(nx)<2.5)nz=-7;
+    player.position.x=nx;
+    player.position.z=nz;
+    player.rotation.y=Math.atan2(moveDir.x,moveDir.z);
+  }
+  
+  // NPC proximity hints
+  var areaEl=document.getElementById('cur-area');
+  var nearAny=false;
+  NPCS.forEach(function(n){
+    var d=Math.sqrt(Math.pow(player.position.x-n.x,2)+Math.pow(player.position.z-n.z,2));
+    if(d<3){areaEl.textContent=n.name+' · '+n.role;nearAny=true;}
+    // NPC idle animation
+    var bob=Math.sin(time*2+n.x)*0.02;
+    n.mesh.position.y=bob;
+  });
+  if(!nearAny)areaEl.textContent='Art Deco 大堂';
+  
+  // Chandelier sway
+  mainLight.intensity=1.3+Math.sin(time*1.5)*0.2;
+  
+  // Camera
+  var cx=player.position.x+Math.sin(camAngleY)*5;
+  var cz=player.position.z+Math.cos(camAngleY)*5;
+  camera.position.lerp(new THREE.Vector3(cx,3,cz),0.05);
+  camera.lookAt(player.position.x,1.5,player.position.z);
+  
+  renderer.render(scene,camera);
+}
+animate();
+</script>
+</body>
+</html>

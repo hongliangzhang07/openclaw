@@ -1,0 +1,15 @@
+{
+  "apps": [{
+    "name": "xiangshan-game",
+    "script": "src/index.js",
+    "cwd": "/root/.openclaw/workspace/xiangshan-game/server",
+    "env": {
+      "NODE_ENV": "production",
+      "PORT": "3001",
+      "HUNYUAN_API_KEY": "sk-pvLbgMCKaSutGNcwyhgJRJjy9iZeqftlCFdCKvF2wJ7ymR7L"
+    },
+    "instances": 1,
+    "autorestart": true,
+    "max_memory_restart": "256M"
+  }]
+}

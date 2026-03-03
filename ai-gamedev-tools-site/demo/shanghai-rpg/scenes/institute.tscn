@@ -1,0 +1,273 @@
+[gd_scene load_steps=13 format=3 uid="uid://institute000001"]
+
+[ext_resource type="PackedScene" uid="uid://player0000000001" path="res://scenes/player.tscn" id="1_player"]
+[ext_resource type="Script" path="res://scripts/npc.gd" id="2_npc"]
+[ext_resource type="Texture2D" path="res://assets/sprites/fangbo.png" id="3_fangbo"]
+[ext_resource type="Script" path="res://scripts/scene_transition.gd" id="4_transition"]
+[ext_resource type="PackedScene" uid="uid://hud000000000001" path="res://scenes/hud.tscn" id="5_hud"]
+[ext_resource type="Script" path="res://scripts/institute.gd" id="6_inst"]
+
+[sub_resource type="RectangleShape2D" id="RectShape_wall_h"]
+size = Vector2(1280, 40)
+
+[sub_resource type="RectangleShape2D" id="RectShape_wall_v"]
+size = Vector2(40, 720)
+
+[sub_resource type="RectangleShape2D" id="RectShape_npc"]
+size = Vector2(24, 40)
+
+[sub_resource type="RectangleShape2D" id="RectShape_npc_area"]
+size = Vector2(60, 60)
+
+[sub_resource type="RectangleShape2D" id="RectShape_transition"]
+size = Vector2(40, 120)
+
+[sub_resource type="RectangleShape2D" id="RectShape_transition_down"]
+size = Vector2(120, 40)
+
+[node name="Institute" type="Node2D"]
+script = ExtResource("6_inst")
+
+[node name="Background" type="ColorRect" parent="."]
+offset_right = 1280.0
+offset_bottom = 720.0
+color = Color(0.12, 0.1, 0.18, 1)
+
+[node name="BgTexture" type="TextureRect" parent="."]
+offset_right = 1280.0
+offset_bottom = 720.0
+stretch_mode = 6
+
+[node name="TopWall" type="StaticBody2D" parent="."]
+collision_layer = 1
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="TopWall"]
+position = Vector2(640, -20)
+shape = SubResource("RectShape_wall_h")
+
+[node name="BottomWall" type="StaticBody2D" parent="."]
+collision_layer = 1
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="BottomWall"]
+position = Vector2(640, 740)
+shape = SubResource("RectShape_wall_h")
+
+[node name="LeftWall" type="StaticBody2D" parent="."]
+collision_layer = 1
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="LeftWall"]
+position = Vector2(-20, 360)
+shape = SubResource("RectShape_wall_v")
+
+[node name="RightWall" type="StaticBody2D" parent="."]
+collision_layer = 1
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="RightWall"]
+position = Vector2(1300, 360)
+shape = SubResource("RectShape_wall_v")
+
+[node name="Player" parent="." instance=ExtResource("1_player")]
+position = Vector2(100, 400)
+
+[node name="Fangbo" type="CharacterBody2D" parent="."]
+position = Vector2(640, 300)
+collision_layer = 4
+collision_mask = 1
+script = ExtResource("2_npc")
+npc_id = "fangbo"
+npc_name = "方伯教授"
+npc_color = Color(0.75, 0.75, 0.85, 1)
+portrait_path = "res://assets/portraits/fangbo.png"
+
+[node name="Sprite2D" type="Sprite2D" parent="Fangbo"]
+texture = ExtResource("3_fangbo")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Fangbo"]
+shape = SubResource("RectShape_npc")
+
+[node name="InteractionArea" type="Area2D" parent="Fangbo"]
+collision_layer = 4
+collision_mask = 2
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Fangbo/InteractionArea"]
+shape = SubResource("RectShape_npc_area")
+
+[node name="Assistant" type="CharacterBody2D" parent="."]
+position = Vector2(900, 250)
+collision_layer = 4
+collision_mask = 1
+script = ExtResource("2_npc")
+npc_id = "assistant"
+npc_name = "助手小周"
+npc_color = Color(0.6, 0.7, 0.85, 1)
+
+[node name="Sprite2D" type="Sprite2D" parent="Assistant"]
+
+[node name="Body" type="ColorRect" parent="Assistant"]
+offset_left = -10.0
+offset_top = -18.0
+offset_right = 10.0
+offset_bottom = 18.0
+color = Color(0.45, 0.5, 0.65, 1)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Assistant"]
+shape = SubResource("RectShape_npc")
+
+[node name="InteractionArea" type="Area2D" parent="Assistant"]
+collision_layer = 4
+collision_mask = 2
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Assistant/InteractionArea"]
+shape = SubResource("RectShape_npc_area")
+
+[node name="NameTag" type="Label" parent="Assistant"]
+offset_left = -30.0
+offset_top = -35.0
+offset_right = 30.0
+offset_bottom = -20.0
+text = "助手小周"
+horizontal_alignment = 1
+
+[node name="Guard" type="CharacterBody2D" parent="."]
+position = Vector2(200, 500)
+collision_layer = 4
+collision_mask = 1
+script = ExtResource("2_npc")
+npc_id = "guard"
+npc_name = "门卫老张"
+npc_color = Color(0.65, 0.6, 0.55, 1)
+
+[node name="Sprite2D" type="Sprite2D" parent="Guard"]
+
+[node name="Body" type="ColorRect" parent="Guard"]
+offset_left = -10.0
+offset_top = -18.0
+offset_right = 10.0
+offset_bottom = 18.0
+color = Color(0.5, 0.45, 0.4, 1)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Guard"]
+shape = SubResource("RectShape_npc")
+
+[node name="InteractionArea" type="Area2D" parent="Guard"]
+collision_layer = 4
+collision_mask = 2
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Guard/InteractionArea"]
+shape = SubResource("RectShape_npc_area")
+
+[node name="NameTag" type="Label" parent="Guard"]
+offset_left = -30.0
+offset_top = -35.0
+offset_right = 30.0
+offset_bottom = -20.0
+text = "门卫老张"
+horizontal_alignment = 1
+
+[node name="ArtifactTable" type="CharacterBody2D" parent="."]
+position = Vector2(450, 450)
+collision_layer = 4
+collision_mask = 1
+script = ExtResource("2_npc")
+npc_id = "artifact_table"
+npc_name = "文物展示桌"
+npc_color = Color(0.8, 0.7, 0.5, 1)
+
+[node name="Sprite2D" type="Sprite2D" parent="ArtifactTable"]
+
+[node name="Body" type="ColorRect" parent="ArtifactTable"]
+offset_left = -30.0
+offset_top = -15.0
+offset_right = 30.0
+offset_bottom = 15.0
+color = Color(0.5, 0.4, 0.25, 1)
+
+[node name="Item1" type="ColorRect" parent="ArtifactTable"]
+offset_left = -20.0
+offset_top = -10.0
+offset_right = -10.0
+offset_bottom = 0.0
+color = Color(0.6, 0.5, 0.3, 0.9)
+
+[node name="Item2" type="ColorRect" parent="ArtifactTable"]
+offset_left = -5.0
+offset_top = -10.0
+offset_right = 5.0
+offset_bottom = 0.0
+color = Color(0.3, 0.7, 0.5, 0.9)
+
+[node name="Item3" type="ColorRect" parent="ArtifactTable"]
+offset_left = 10.0
+offset_top = -10.0
+offset_right = 20.0
+offset_bottom = 0.0
+color = Color(0.4, 0.5, 0.7, 0.9)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="ArtifactTable"]
+shape = SubResource("RectShape_npc")
+
+[node name="InteractionArea" type="Area2D" parent="ArtifactTable"]
+collision_layer = 4
+collision_mask = 2
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="ArtifactTable/InteractionArea"]
+shape = SubResource("RectShape_npc_area")
+
+[node name="NameTag" type="Label" parent="ArtifactTable"]
+offset_left = -40.0
+offset_top = -32.0
+offset_right = 40.0
+offset_bottom = -17.0
+text = "文物展示桌"
+horizontal_alignment = 1
+
+[node name="ToBundStreet" type="Area2D" parent="."]
+position = Vector2(30, 400)
+script = ExtResource("4_transition")
+target_scene = "res://scenes/bund_street.tscn"
+target_position = Vector2(1180, 400)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="ToBundStreet"]
+shape = SubResource("RectShape_transition")
+
+[node name="ToSecretLab" type="Area2D" parent="."]
+position = Vector2(640, 700)
+script = ExtResource("4_transition")
+target_scene = "res://scenes/secret_lab.tscn"
+target_position = Vector2(640, 100)
+gate_flag = "artifact_solved"
+gate_message = "先帮方伯教授鉴定文物再进入实验室。"
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="ToSecretLab"]
+shape = SubResource("RectShape_transition_down")
+
+[node name="HUD" parent="." instance=ExtResource("5_hud")]
+
+[node name="CanvasLayer" type="CanvasLayer" parent="."]
+
+[node name="SceneName" type="Label" parent="CanvasLayer"]
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -120.0
+offset_top = 20.0
+offset_right = 120.0
+offset_bottom = 50.0
+grow_horizontal = 2
+text = "远东物理研究所"
+horizontal_alignment = 1
+
+[node name="HintLabel" type="Label" parent="CanvasLayer"]
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -250.0
+offset_top = -40.0
+offset_right = 250.0
+offset_bottom = -10.0
+grow_horizontal = 2
+grow_vertical = 0
+text = "←外滩大街  ↓秘密实验室"
+horizontal_alignment = 1

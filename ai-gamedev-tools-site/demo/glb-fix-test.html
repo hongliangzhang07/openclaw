@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GLB Fix Test</title>
+<style>body{margin:0;background:#000}canvas{display:block}#info{position:fixed;top:10px;left:10px;color:#fff;font:14px monospace;background:rgba(0,0,0,0.7);padding:10px;z-index:10}</style>
+</head>
+<body>
+<div id="info">Loading with fixes...</div>
+<script src="js/three.min.js"></script>
+<script src="js/GLTFLoader.js"></script>
+<script>
+var info = document.getElementById('info');
+function log(msg) { info.innerHTML += '<br>' + msg; }
+
+var scene = new THREE.Scene();
+scene.background = new THREE.Color(0x888888);
+var camera = new THREE.PerspectiveCamera(50, innerWidth/innerHeight, 0.1, 500);
+camera.position.set(0, 30, 60);
+camera.lookAt(0, 10, 0);
+
+var renderer = new THREE.WebGLRenderer({antialias: true});
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.outputEncoding = THREE.sRGBEncoding;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.1;
+document.body.appendChild(renderer.domElement);
+
+// Lights
+scene.add(new THREE.AmbientLight(0xffffff, 0.6));
+var sun = new THREE.DirectionalLight(0xffffff, 1.0);
+sun.position.set(10, 20, 10);
+scene.add(sun);
+
+// Environment map
+var pmrem = new THREE.PMREMGenerator(renderer);
+var envScene = new THREE.Scene();
+envScene.background = new THREE.Color(0xccddee);
+envScene.add(new THREE.AmbientLight(0xffffff, 1.0));
+var dl = new THREE.DirectionalLight(0xfff5e0, 1.5);
+dl.position.set(5, 10, 7);
+envScene.add(dl);
+var envRT = pmrem.fromScene(envScene, 0, 0.1, 100);
+scene.environment = envRT.texture;
+pmrem.dispose();
+log('EnvMap: set');
+
+var loader = new THREE.GLTFLoader();
+var models = [
+  {url: 'models/buildings/bund_customs.glb', name: 'bund_customs'},
+  {url: 'models/buildings/pearl_tower.glb', name: 'pearl_tower'}
+];
+
+var xOffset = 0;
+models.forEach(function(m) {
+  var x = xOffset;
+  xOffset += 25;
+  log('Loading ' + m.name + '...');
+  loader.load(m.url, function(gltf) {
+    var model = gltf.scene;
+    var box = new THREE.Box3().setFromObject(model);
+    var size = new THREE.Vector3();
+    box.getSize(size);
+    var scale = 30 / Math.max(size.x, size.y, size.z);
+    model.scale.set(scale, scale, scale);
+    box.setFromObject(model);
+    model.position.y = -box.min.y;
+    model.position.x = x;
+    scene.add(model);
+    model.traverse(function(child) {
+      if (child.isMesh && child.material) {
+        var mat = child.material;
+        log(m.name + ': metal=' + (mat.metalness !== undefined ? mat.metalness.toFixed(2) : 'N/A') +
+          ' rough=' + (mat.roughness !== undefined ? mat.roughness.toFixed(2) : 'N/A') +
+          ' map=' + (mat.map ? 'yes' : 'no') +
+          ' envMap=' + (mat.envMap ? 'yes' : (scene.environment ? 'scene.env' : 'no')));
+      }
+    });
+    log(m.name + ' done!');
+  }, undefined, function(err) {
+    log('ERROR ' + m.name + ': ' + err.message);
+  });
+});
+
+log('outputEncoding: ' + renderer.outputEncoding + ' (sRGB=3001)');
+
+function animate() {
+  requestAnimationFrame(animate);
+  renderer.render(scene, camera);
+}
+animate();
+</script>
+</body>
+</html>

@@ -1,0 +1,779 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>墨画奇缘 — 上海水墨互动故事</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--ink:#1a1a1a;--paper:#f5f0e8;--red:#c23a2b;--gray:#6b6b6b;--light:#d4cfc4}
+@keyframes inkSpread{0%{clip-path:circle(0% at 50% 50%);opacity:0}50%{opacity:1}100%{clip-path:circle(75% at 50% 50%);opacity:1}}
+@keyframes fadeIn{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
+@keyframes brushStroke{0%{width:0;opacity:0.7}100%{width:100%;opacity:1}}
+@keyframes pulse{0%,100%{opacity:0.6}50%{opacity:1}}
+@keyframes inkDrip{0%{transform:scaleY(0);opacity:0}60%{transform:scaleY(1);opacity:0.8}100%{transform:scaleY(1.1);opacity:0}}
+body{
+  font-family:'Noto Serif SC','Songti SC','SimSun','STSong',serif;
+  background-color:var(--paper);
+  color:var(--ink);
+  min-height:100vh;
+  overflow-x:hidden;
+  position:relative;
+}
+body::before{
+  content:'';position:fixed;top:0;left:0;width:100%;height:100%;
+  background:repeating-linear-gradient(0deg,transparent,transparent 3px,rgba(0,0,0,0.015) 3px,rgba(0,0,0,0.015) 4px),
+  repeating-linear-gradient(90deg,transparent,transparent 5px,rgba(0,0,0,0.01) 5px,rgba(0,0,0,0.01) 6px);
+  pointer-events:none;z-index:0;
+}
+body::after{
+  content:'';position:fixed;top:0;left:0;width:100%;height:100%;
+  background:radial-gradient(ellipse at 30% 20%,rgba(180,160,130,0.15),transparent 60%),
+  radial-gradient(ellipse at 70% 80%,rgba(160,140,110,0.1),transparent 50%);
+  pointer-events:none;z-index:0;
+}
+#game-container{
+  max-width:800px;margin:0 auto;padding:20px;position:relative;z-index:1;min-height:100vh;
+  display:flex;flex-direction:column;
+}
+#title-screen{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  min-height:100vh;text-align:center;animation:fadeIn 2s ease;
+}
+#title-screen h1{
+  font-size:3em;color:var(--ink);margin-bottom:10px;letter-spacing:0.3em;
+  text-shadow:2px 2px 4px rgba(0,0,0,0.1);
+}
+#title-screen .subtitle{font-size:1.1em;color:var(--gray);margin-bottom:40px;letter-spacing:0.2em}
+.ink-divider{
+  width:200px;height:2px;background:linear-gradient(90deg,transparent,var(--ink),transparent);
+  margin:20px auto;position:relative;
+}
+.ink-divider::after{
+  content:'墨';position:absolute;top:-12px;left:50%;transform:translateX(-50%);
+  background:var(--paper);padding:0 10px;color:var(--red);font-size:0.9em;
+}
+.btn{
+  display:inline-block;padding:12px 36px;border:1px solid var(--ink);
+  background:transparent;color:var(--ink);font-size:1em;cursor:pointer;
+  font-family:inherit;letter-spacing:0.15em;transition:all 0.3s;
+  position:relative;overflow:hidden;margin:8px;
+}
+.btn::before{
+  content:'';position:absolute;top:0;left:-100%;width:100%;height:100%;
+  background:var(--ink);transition:left 0.3s;z-index:-1;
+}
+.btn:hover::before{left:0}
+.btn:hover{color:var(--paper)}
+.btn-red{border-color:var(--red)}
+.btn-red::before{background:var(--red)}
+#story-panel{display:none;flex:1;padding:20px 0}
+#scene-title{
+  font-size:1.5em;color:var(--red);margin-bottom:15px;letter-spacing:0.2em;
+  border-left:3px solid var(--red);padding-left:12px;
+}
+#story-text{
+  line-height:2;font-size:1.05em;color:var(--ink);min-height:200px;
+  padding:20px;background:rgba(255,255,255,0.3);border-radius:2px;
+  border:1px solid rgba(0,0,0,0.05);margin-bottom:20px;
+}
+#choices{margin:20px 0;display:flex;flex-direction:column;gap:10px}
+.choice-btn{
+  padding:14px 20px;border:1px solid var(--light);background:rgba(255,255,255,0.5);
+  color:var(--ink);font-size:0.95em;cursor:pointer;font-family:inherit;
+  text-align:left;transition:all 0.3s;line-height:1.6;
+  animation:fadeIn 0.5s ease backwards;
+}
+.choice-btn:nth-child(1){animation-delay:0.3s}
+.choice-btn:nth-child(2){animation-delay:0.5s}
+.choice-btn:nth-child(3){animation-delay:0.7s}
+.choice-btn:nth-child(4){animation-delay:0.9s}
+.choice-btn:hover{border-color:var(--red);background:rgba(194,58,43,0.05);padding-left:28px}
+#inventory-bar{
+  position:fixed;top:0;left:0;right:0;z-index:100;
+  background:rgba(245,240,232,0.95);border-bottom:1px solid var(--light);
+  padding:8px 20px;display:none;align-items:center;justify-content:space-between;
+  backdrop-filter:blur(4px);font-size:0.85em;
+}
+#inventory-items{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.inv-item{
+  background:var(--ink);color:var(--paper);padding:3px 10px;border-radius:2px;
+  font-size:0.85em;animation:fadeIn 0.5s ease;
+}
+#toolbar{display:flex;gap:8px;align-items:center}
+#toolbar button{
+  background:none;border:1px solid var(--gray);color:var(--gray);
+  padding:4px 12px;cursor:pointer;font-family:inherit;font-size:0.8em;
+  transition:all 0.2s;
+}
+#toolbar button:hover{border-color:var(--ink);color:var(--ink)}
+#transition-overlay{
+  position:fixed;top:0;left:0;width:100%;height:100%;
+  background:var(--ink);z-index:200;pointer-events:none;
+  opacity:0;transition:opacity 0.6s;
+}
+#transition-overlay.active{opacity:1}
+#transition-overlay .ink-circle{
+  position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+  width:200vmax;height:200vmax;border-radius:50%;
+  background:radial-gradient(circle,var(--ink) 0%,transparent 70%);
+  animation:inkSpread 1.2s ease forwards;
+}
+.ending-screen{text-align:center;padding:60px 20px}
+.ending-screen h2{font-size:2em;color:var(--red);margin-bottom:20px;letter-spacing:0.3em}
+.ending-screen p{line-height:2;margin-bottom:30px;color:var(--gray)}
+#bgm-toggle{
+  position:fixed;bottom:20px;right:20px;z-index:100;
+  width:40px;height:40px;border-radius:50%;border:1px solid var(--gray);
+  background:rgba(245,240,232,0.9);cursor:pointer;font-size:1.2em;
+  display:flex;align-items:center;justify-content:center;
+  transition:all 0.3s;
+}
+#bgm-toggle:hover{border-color:var(--red)}
+#save-toast{
+  position:fixed;bottom:70px;right:20px;z-index:100;
+  background:var(--ink);color:var(--paper);padding:8px 16px;
+  font-size:0.85em;border-radius:2px;opacity:0;transition:opacity 0.3s;
+  pointer-events:none;
+}
+#save-toast.show{opacity:1}
+/* 场景图片优化 */
+#scene-image{position:relative;width:100%;margin:0 0 16px 0;text-align:center;border-radius:8px;background:linear-gradient(135deg,rgba(0,0,0,0.03),transparent)}
+#scene-image img{display:block;width:100%;height:auto;max-height:40vh;object-fit:cover;border-radius:6px;box-shadow:0 4px 20px rgba(0,0,0,0.25);transition:all 0.3s ease}
+#scene-image img:hover{transform:scale(1.01);box-shadow:0 6px 30px rgba(0,0,0,0.35)}
+#scene-image.loading::before{content:'加载中...';display:block;padding:60px 20px;color:rgba(26,26,26,0.25);font-size:0.9em}
+#scene-image.error::after{content:'🖼️ 图片加载失败';display:block;padding:40px 20px;color:rgba(26,26,26,0.2);font-size:0.85em}
+#scene-image{animation:fadeIn 0.5s ease}
+#story-text{max-height:35vh;overflow-y:auto;scroll-behavior:smooth}
+#story-text::-webkit-scrollbar{width:5px}
+#story-text::-webkit-scrollbar-track{background:rgba(0,0,0,0.05);border-radius:3px}
+#story-text::-webkit-scrollbar-thumb{background:rgba(194,58,43,0.3);border-radius:3px}
+#story-text::-webkit-scrollbar-thumb:hover{background:rgba(194,58,43,0.5)}
+@media(max-width:768px){#scene-image img{max-height:35vh}#story-text{max-height:30vh}}
+@media(max-width:600px){
+  #game-container{padding:10px}
+  #title-screen h1{font-size:2em}
+  #story-text{padding:14px;font-size:0.95em;max-height:25vh}
+  .btn{padding:10px 24px;font-size:0.9em}
+  .choice-btn{padding:12px 14px;font-size:0.9em}
+  #inventory-bar{padding:6px 10px;font-size:0.8em}
+  #scene-title{font-size:1.2em}
+  #scene-image img{max-height:30vh}
+}
+@media(max-height:600px) and (orientation:landscape){#scene-image img{max-height:50vh}#story-text{max-height:35vh}}
+</style>
+</head>
+<body>
+<div id="transition-overlay"></div>
+<div id="inventory-bar">
+  <div id="inventory-items"></div>
+  <div id="toolbar">
+    <button onclick="saveGame()">存档</button>
+    <button onclick="loadGame()">读档</button>
+    <button onclick="restartGame()">重来</button>
+  </div>
+</div>
+<button id="bgm-toggle" onclick="toggleBGM()">♪</button>
+<div id="save-toast">已存档</div>
+<div id="game-container">
+  <div id="title-screen">
+    <h1>墨画奇缘</h1>
+    <div class="subtitle">一段关于水墨与代码的上海奇遇</div>
+    <div class="ink-divider"></div>
+    <div style="margin-top:30px">
+      <button class="btn" onclick="startGame()">开始故事</button>
+      <button class="btn" onclick="loadGame()" id="continue-btn" style="display:none">继续游戏</button>
+    </div>
+  </div>
+  <div id="story-panel">
+    <div id="scene-title"></div>
+    <div id="story-text"></div>
+    <div id="choices"></div>
+  </div>
+</div>
+<script>
+// ===== Game Engine =====
+const state = {inventory:[],visited:[],currentNode:'',flags:{}};
+let typingTimer=null, bgmPlaying=false, audioCtx=null, bgmInterval=null;
+
+function showToast(msg){
+  const t=document.getElementById('save-toast');t.textContent=msg;
+  t.classList.add('show');setTimeout(()=>t.classList.remove('show'),1500);
+}
+function saveGame(){
+  localStorage.setItem('shanghai_story_save',JSON.stringify({...state,currentNode:state.currentNode}));
+  showToast('已存档');
+}
+function loadGame(){
+  const d=localStorage.getItem('shanghai_story_save');
+  if(!d){showToast('无存档');return}
+  const s=JSON.parse(d);
+  Object.assign(state,s);renderNode(state.currentNode);
+  document.getElementById('title-screen').style.display='none';
+  document.getElementById('story-panel').style.display='block';
+  document.getElementById('inventory-bar').style.display='flex';
+  updateInventory();
+}
+function restartGame(){
+  state.inventory=[];state.visited=[];state.currentNode='';state.flags={};
+  localStorage.removeItem('shanghai_story_save');location.reload();
+}
+function startGame(){
+  document.getElementById('title-screen').style.display='none';
+  document.getElementById('story-panel').style.display='block';
+  document.getElementById('inventory-bar').style.display='flex';
+  goTo('node_01');initBGM();
+}
+function addItem(item){if(!state.inventory.includes(item)){state.inventory.push(item);updateInventory()}}
+function hasItem(item){return state.inventory.includes(item)}
+function setFlag(k,v){state.flags[k]=v}
+function getFlag(k){return state.flags[k]}
+function updateInventory(){
+  const el=document.getElementById('inventory-items');
+  el.innerHTML=state.inventory.length?state.inventory.map(i=>'<span class="inv-item">'+i+'</span>').join(''):'<span style="color:var(--gray)">暂无物品</span>';
+}
+function typeText(el,text,cb){
+  if(typingTimer)clearInterval(typingTimer);
+  el.innerHTML='';
+  var pages=text.split('\n\n').filter(function(p){return p.trim()});
+  if(pages.length<=1){typeSingle(el,text,cb);return}
+  var pageIdx=0;
+  function showPage(){
+    if(pageIdx>=pages.length){if(cb)cb();return}
+    var pg=pages[pageIdx];el.innerHTML='';var i=0;
+    typingTimer=setInterval(function(){
+      if(i<pg.length){
+        if(pg[i]==='<'){var end=pg.indexOf('>',i);el.innerHTML+=pg.substring(i,end+1);i=end+1}
+        else if(pg[i]==='\n'){el.innerHTML+='<br>';i++}
+        else{el.innerHTML+=pg[i];i++}
+        el.scrollTop=el.scrollHeight;
+      }else{
+        clearInterval(typingTimer);typingTimer=null;
+        pageIdx++;
+        if(pageIdx<pages.length){
+          var cont=document.createElement('button');cont.className='choice-btn';cont.textContent='▼ 继续';
+          cont.style.cssText='margin:10px auto;display:block;opacity:0.6;font-size:0.85em;padding:6px 20px';
+          cont.onclick=function(){cont.remove();showPage()};
+          var choicesEl=document.getElementById('choices');
+          choicesEl.innerHTML='';choicesEl.appendChild(cont);
+        }else{if(cb)cb()}
+      }
+    },35);
+  }
+  showPage();
+}
+function typeSingle(el,text,cb){
+  if(typingTimer)clearInterval(typingTimer);
+  el.innerHTML='';var i=0;
+  typingTimer=setInterval(function(){
+    if(i<text.length){
+      if(text[i]==='<'){var end=text.indexOf('>',i);el.innerHTML+=text.substring(i,end+1);i=end+1}
+      else{el.innerHTML+=text[i];i++}
+      el.scrollTop=el.scrollHeight;
+    }else{clearInterval(typingTimer);typingTimer=null;if(cb)cb()}
+  },35);
+}
+function transition(cb){
+  const ov=document.getElementById('transition-overlay');
+  ov.style.opacity='1';
+  setTimeout(()=>{if(cb)cb();setTimeout(()=>{ov.style.opacity='0'},100)},600);
+}
+function goTo(nodeId){
+  transition(()=>renderNode(nodeId));
+}
+var NODE_IMAGES={node_01:'sh_protagonist',node_02:'sh_scroll',node_03:'sh_old_painter',node_04:'sh_huangpu_river',node_05:'sh_inkworld',node_06:'sh_scroll',node_07:'sh_old_painter',node_08:'sh_old_painter',node_09:'sh_nanjing_road',node_09b:'sh_nanjing_road',node_10:'sh_inkworld',node_11:'sh_ink_girl',node_12:'sh_teahouse',node_13:'sh_teahouse',node_14:'sh_inkworld',node_15:'sh_inkworld',node_15b:'sh_inkworld',node_16:'sh_suwan',node_17:'sh_ink_girl',node_18:'sh_teahouse',node_19:'sh_teahouse',node_20:'sh_teahouse',node_21:'sh_collapse',node_22:'sh_suwan',node_23:'sh_yuyuan',node_24:'sh_longtang',node_25:'sh_suwan',node_26:'sh_ink_girl',node_27:'sh_suwan',node_28:'sh_teahouse',node_29:'sh_teahouse',node_30:'sh_teahouse',node_31:'sh_inkmt',node_32:'sh_inkmt',node_33:'sh_inkmt',node_34:'sh_collapse',node_35:'sh_inkmt',node_36:'sh_inkworld',node_37:'sh_suwan',node_38:'sh_inkmt',node_39:'sh_inkmt',node_39b:'sh_code_ink',node_40:'sh_ending',node_40b:'sh_ending',good:'sh_ending','true':'sh_ending'};
+var NODE_VIDEOS={node_01:'sh_bund_night_video',node_04:'sh_bund_night_video',node_05:'sh_ink_spread_video',node_09:'sh_longtang_video',node_10:'sh_inkworld_video',node_11:'sh_ink_girl_video',node_14:'sh_ink_girl_video',node_19:'sh_collapse_video',node_21:'sh_collapse_video',node_23:'sh_yuyuan_video',node_24:'sh_longtang_video',node_25:'sh_longtang_video',node_28:'sh_bund_night_video',node_30:'sh_code_merge_video',node_34:'sh_collapse_video',node_39b:'sh_code_merge_video',node_40:'sh_ending_video',node_40b:'sh_ending_video',good:'sh_ending_video','true':'sh_ending_video'};
+var _imgCache={};
+function preloadImages(){var seen={};for(var k in NODE_IMAGES){var v=NODE_IMAGES[k];if(!seen[v]){seen[v]=1;var img=new Image();img.src='images/'+v+'.png';_imgCache[v]=img}}}
+function showNodeImage(nodeId){
+  var el=document.getElementById('scene-image');
+  if(!el){el=document.createElement('div');el.id='scene-image';el.style.cssText='text-align:center;margin:0 -20px 12px;overflow:hidden;max-height:280px;position:relative';var sp=document.getElementById('story-text');sp.parentNode.insertBefore(el,sp)}
+  var vid=NODE_VIDEOS[nodeId];
+  if(vid){el.innerHTML='<video src="images/'+vid+'.mp4" autoplay loop muted playsinline style="width:100%;display:block;object-fit:cover;max-height:280px;filter:sepia(0.2) contrast(0.95)"></video><div style="position:absolute;bottom:0;left:0;right:0;height:60px;background:linear-gradient(transparent,var(--paper));pointer-events:none"></div>';el.style.display='block';return}
+  var img=NODE_IMAGES[nodeId];
+  if(img){el.innerHTML='<img src="images/'+img+'.png" style="width:100%;display:block;object-fit:cover;max-height:280px;opacity:0;transition:opacity 0.8s ease;filter:sepia(0.2) contrast(0.95)" onload="this.style.opacity=1" alt=""><div style="position:absolute;bottom:0;left:0;right:0;height:60px;background:linear-gradient(transparent,var(--paper));pointer-events:none"></div>';el.style.display='block'}
+  else{el.innerHTML='';el.style.display='none'}
+}
+preloadImages();
+function renderNode(nodeId){
+  const node=STORY[nodeId];if(!node){console.error('Missing node:',nodeId);return}
+  state.currentNode=nodeId;
+  if(!state.visited.includes(nodeId))state.visited.push(nodeId);
+  if(node.item)addItem(node.item);
+  if(node.flag)setFlag(node.flag[0],node.flag[1]);
+  showNodeImage(nodeId);
+  if(node.ending){showEnding(node.ending);return}
+  document.getElementById('scene-title').textContent=node.title||'';
+  const storyEl=document.getElementById('story-text');
+  const choicesEl=document.getElementById('choices');
+  choicesEl.innerHTML='';
+  typeText(storyEl,node.text,()=>{
+    let choices=node.choices||[];
+    if(typeof node.dynamicChoices==='function')choices=node.dynamicChoices();
+    choices.forEach((c,idx)=>{
+      if(c.condition&&!c.condition())return;
+      const btn=document.createElement('button');
+      btn.className='choice-btn';btn.textContent=c.text;
+      btn.style.animationDelay=(0.3+idx*0.2)+'s';
+      btn.onclick=()=>goTo(c.next);
+      choicesEl.appendChild(btn);
+    });
+  });
+  updateInventory();
+}
+// ===== Web Audio BGM =====
+function initBGM(){
+  try{
+    audioCtx=new(window.AudioContext||window.webkitAudioContext)();
+    startBGM();bgmPlaying=true;
+    document.getElementById('bgm-toggle').textContent='♪';
+  }catch(e){}
+}
+function pentatonic(base,idx){
+  const scale=[0,2,4,7,9,12,14,16,19,21];
+  return base*Math.pow(2,scale[idx%scale.length]/12);
+}
+function playNote(freq,startTime,dur,vol){
+  if(!audioCtx)return;
+  const osc=audioCtx.createOscillator();
+  const gain=audioCtx.createGain();
+  const filter=audioCtx.createBiquadFilter();
+  osc.type='sine';osc.frequency.value=freq;
+  filter.type='lowpass';filter.frequency.value=800;
+  gain.gain.setValueAtTime(0,startTime);
+  gain.gain.linearRampToValueAtTime(vol||0.06,startTime+0.05);
+  gain.gain.exponentialRampToValueAtTime(0.001,startTime+dur);
+  osc.connect(filter);filter.connect(gain);gain.connect(audioCtx.destination);
+  osc.start(startTime);osc.stop(startTime+dur);
+}
+function playMelody(){
+  if(!audioCtx||!bgmPlaying)return;
+  const now=audioCtx.currentTime;
+  const baseFreq=261.63;
+  const melody=[0,2,4,7,4,2,0,9,7,4,2,4,7,9,7,4];
+  const durations=[0.5,0.5,1,0.5,0.5,1,0.5,0.5,1,0.5,0.5,0.5,0.5,1,0.5,1];
+  let t=now+0.1;
+  melody.forEach((n,i)=>{
+    playNote(pentatonic(baseFreq,n),t,durations[i]*0.9,0.05);
+    t+=durations[i]*0.45;
+  });
+  // ambient drone
+  const drone=audioCtx.createOscillator();
+  const dGain=audioCtx.createGain();
+  drone.type='sine';drone.frequency.value=baseFreq/2;
+  dGain.gain.setValueAtTime(0.015,now);
+  dGain.gain.linearRampToValueAtTime(0.008,now+6);
+  drone.connect(dGain);dGain.connect(audioCtx.destination);
+  drone.start(now);drone.stop(now+6);
+}
+function startBGM(){playMelody();bgmInterval=setInterval(()=>{if(bgmPlaying)playMelody()},6500)}
+function toggleBGM(){
+  if(!audioCtx)initBGM();
+  bgmPlaying=!bgmPlaying;
+  document.getElementById('bgm-toggle').textContent=bgmPlaying?'♪':'♪̸';
+  if(bgmPlaying&&!bgmInterval)startBGM();
+  if(!bgmPlaying&&bgmInterval){clearInterval(bgmInterval);bgmInterval=null}
+}
+// check save on load
+if(localStorage.getItem('shanghai_story_save')){document.getElementById('continue-btn').style.display='inline-block'}
+
+// ===== ENDINGS =====
+const endings={
+good:{
+  title:'良善结局·墨海归舟',
+  text:'源石的光芒穿透墨渊的黑暗，在林墨掌心绽放出六百年未见的辉煌。老赵的泪水滴落在船板上，化作点点墨花。墨河两岸，枯萎的水墨松柏重新舒展枝叶，褪色的山峦一层层染回浓淡相宜的墨色。林墨站在船头，望着远方渐渐清晰的墨源山轮廓，心中涌起一股从未有过的笃定——他不再只是一个疲惫的程序员，他是两个世界之间的桥梁。苏婉的身影出现在岸边，白衣胜雪，墨发如瀑，她微微颔首，眼中是四十年等待后终于看到希望的光。陈老的嘱托、老赵的信任、张教授的智慧，所有人的期望都汇聚在这一刻。源石虽只是碎片，却足以为墨界续命数十载。这不是终点，而是新的开始——林墨知道，只要人间还有一个人愿意用真心去创造，墨界就永远不会消亡。他将源石高高举起，墨色的天空裂开一道金光，照亮了整个水墨世界。',
+  poem:'碎石犹能续墨天，一舟归处万山妍。\n人间但有真心在，笔底江山再百年。'
+},
+true:{
+  title:'真结局·墨心觉醒',
+  text:'源石的力量如潮水般涌入林墨的身体，六百年的记忆在他脑海中奔涌——沈墨仙临终前最后一笔落下时的决绝，苏婉在空无一人的墨界中独自守望的漫长岁月，一代代墨缘之人前赴后继的勇气。他看见了墨界最初的模样：山河壮丽，万物有灵，每一滴墨都承载着人类最纯粹的创造之魂。他也看见了崩塌的根源——不是技术的进步，而是人心的荒芜。当人们不再仰望星空，不再为落日动容，不再用双手创造独一无二的美，墨界便开始凋零。林墨睁开眼睛，瞳孔中映着源石的金光与墨界的苍茫。他不再是旁观者，他的血脉已与墨界相连，每一次心跳都在向这个世界输送意墨。他举起双手，墨色的能量从指尖喷涌而出，沿着墨河逆流而上，直抵墨源山巅。枯竭的墨泉重新涌动，瀑布倾泻而下，整个墨界在他的力量中重获新生。苏婉站在他身旁，第一次露出了真正的笑容。从此，林墨成为了两界永恒的守护者——白天写代码，夜晚入墨界，用理性与感性交织的力量，守护着人类最珍贵的东西：创造的灵魂。',
+  poem:'六百年来墨未干，一朝觉醒两心连。\n代码笔墨本同源，守得人间造化天。'
+}
+};
+function showEnding(type){
+  var e=endings[type];if(!e)return;
+  var panel=document.getElementById('story-panel');
+  panel.innerHTML='<div class="ending-screen"><h2>'+e.title+'</h2><div id="story-text" style="line-height:2;font-size:1.05em;color:var(--ink);padding:20px;background:rgba(255,255,255,0.3);border:1px solid rgba(0,0,0,0.05);margin-bottom:20px;text-align:left"></div><pre style="font-family:inherit;white-space:pre-wrap;color:var(--red);font-size:1.1em;line-height:2;margin:30px 0">'+e.poem+'</pre><button class="btn btn-red" onclick="restartGame()">重新开始</button></div>';
+  typeText(document.getElementById('story-text'),e.text);
+}
+
+// ===== STORY DATA =====
+const STORY = {
+// ---- 第一章：外滩奇遇 ----
+node_01:{
+  title:'第一章·外滩黄昏',
+  text:'二〇二四年深秋，上海外滩的黄昏笼罩在一层淡淡的雾气之中。程序员林墨刚刚结束了连续三天的加班，拖着疲惫的身躯沿着外滩步道漫无目的地走着。黄浦江对岸的陆家嘴灯火初上，东方明珠塔的灯光在雾中若隐若现，像是另一个世界的信号灯。他揉了揉酸涩的眼睛，忽然注意到步道旁的石栏上搭着一幅卷轴。那卷轴看起来古旧得不像是这个时代的东西——泛黄的宣纸边缘微微卷曲，散发着淡淡的墨香。周围来来往往的行人似乎都没有注意到它的存在，仿佛只有林墨一个人能看见。他犹豫了一下，伸手触碰了卷轴的边缘，指尖传来一阵微凉。',
+  choices:[
+    {text:'展开卷轴仔细查看',next:'node_02'},
+    {text:'环顾四周，寻找卷轴的主人',next:'node_03'},
+    {text:'拍照发朋友圈，问问有没有人认识',next:'node_04'}
+  ]
+},
+node_02:{
+  title:'展开卷轴',
+  text:'林墨小心翼翼地展开卷轴，眼前的画面让他屏住了呼吸。这是一幅水墨山水画，画中描绘的竟然是外滩——但不是现代的外滩，而是一个似古非古、似今非今的奇异世界。画中的黄浦江水墨色翻涌，江面上漂浮着发光的莲花，两岸的建筑既有万国建筑群的轮廓，又融合了飞檐翘角的古典元素。最让林墨震惊的是，画面的右上角有一道裂痕，裂痕中渗出淡淡的黑色墨汁，像是画中的世界正在从那里开始崩塌。他凑近观察那道裂痕，忽然感到一阵眩晕，周围的声音渐渐远去，黄浦江的汽笛声变成了遥远的回响。卷轴上的墨迹开始流动，像活了一样。',
+  item:'神秘卷轴',
+  choices:[
+    {text:'继续凝视画面，试图看清更多细节',next:'node_05'},
+    {text:'赶紧合上卷轴，这太诡异了',next:'node_06'}
+  ]
+},
+node_03:{
+  title:'寻找主人',
+  text:'林墨警觉地环顾四周，试图找到卷轴的主人。外滩步道上游人如织，有拍照的情侣，有慢跑的老人，有推着婴儿车的年轻父母。没有人看起来像是丢了一幅古画的样子。他注意到不远处的长椅上坐着一位穿着灰色长衫的老者，正悠然地品着保温杯里的茶。老者的打扮在这个时代显得格格不入，但他的神态却异常从容，仿佛整个外滩都是他的私家花园。老者似乎感觉到了林墨的目光，微微抬头，露出一个意味深长的微笑。他的眼神清澈而深邃，像是一潭看不见底的墨池。"年轻人，"老者开口了，声音不大却清晰地穿过了周围的喧嚣，"你看到了那幅画？"',
+  choices:[
+    {text:'"是的，这是您的画吗？"',next:'node_07'},
+    {text:'"您是谁？怎么知道我看到了画？"',next:'node_08'}
+  ]
+},
+node_04:{
+  title:'发朋友圈',
+  text:'林墨掏出手机，习惯性地想拍照发朋友圈。然而当他打开相机对准卷轴时，屏幕上却什么都没有显示——取景框里只有空荡荡的石栏，卷轴仿佛不存在一样。他换了个角度，又试了几次，结果都一样。更奇怪的是，他的手机信号突然变得极不稳定，屏幕上的时间显示开始跳动，一会儿显示18:32，一会儿又变成了一个他看不懂的符号。林墨感到一阵不安，但程序员的好奇心驱使他继续探究。他把手机收起来，决定用自己的眼睛来观察这个不寻常的卷轴。就在这时，一阵江风吹过，卷轴的一角被风掀起，露出了背面的一行小字："持画者，入画来。"',
+  choices:[
+    {text:'展开卷轴仔细研究',next:'node_02'},
+    {text:'带着卷轴去找附近的古玩店鉴定',next:'node_09'}
+  ]
+},
+node_05:{
+  title:'凝视深渊',
+  text:'林墨忍不住凑得更近，试图看清画中世界的每一个细节。那道裂痕似乎在缓慢扩大，墨色的液体从裂缝中渗出，在画面上蔓延开来，吞噬着画中精美的建筑和山水。他看到画中有一个模糊的人影站在江边，似乎正朝着他的方向望过来。那人影穿着一袭白衣，长发随风飘动，面容在墨色中若隐若现。忽然间，林墨感到脚下一空，整个人像是被一只无形的手拽住，猛地向前倾倒。他下意识地闭上眼睛，耳边响起了水墨流淌的声音——沙沙的，像是毛笔在宣纸上游走。当他再次睁开眼睛时，发现自己已经站在了一条青石板铺就的街道上，空气中弥漫着墨香和桂花的清甜。远处的天空不是蓝色的，而是宣纸般的淡黄色，上面飘着墨色的云。',
+  flag:['entered_painting',true],
+  choices:[
+    {text:'沿着青石板路向前走',next:'node_10'},
+    {text:'回头寻找来时的入口',next:'node_11'}
+  ]
+},
+node_06:{
+  title:'犹豫不决',
+  text:'林墨本能地合上了卷轴，心跳加速。他是一个理性的程序员，相信科学和逻辑，不相信什么怪力乱神。但刚才看到的一切太过真实——流动的墨迹、崩塌的画面、那种被吸引的眩晕感。他把卷轴夹在腋下，快步走向最近的咖啡店，想找个明亮的地方冷静一下。然而走了没几步，他发现卷轴在微微发热，像是有生命一样在他的臂弯里轻轻颤动。更诡异的是，他注意到自己的影子在路灯下变得不太正常——影子的边缘开始模糊，像是水墨在宣纸上晕染开来。一个念头闪过他的脑海：也许这幅画选择了他，而不是他碰巧发现了这幅画。他停下脚步，深吸一口气，重新审视手中的卷轴。',
+  item:'神秘卷轴',
+  choices:[
+    {text:'鼓起勇气，重新展开卷轴',next:'node_05'},
+    {text:'去附近的老茶馆坐坐，理清思路',next:'node_12'}
+  ]
+},
+node_07:{
+  title:'与老者对话',
+  text:'老者轻轻摇了摇头，从长椅上站起身来。他的动作缓慢而优雅，像是一幅水墨画中走出来的人物。"这画不属于任何人，"他说，"它属于这座城市，属于每一个能看见它的人。不过能看见它的人，百年来也没有几个。"他走到林墨身边，低头看了看石栏上的卷轴，眼中闪过一丝忧虑。"我叫陈守砚，朋友们都叫我陈老。在这外滩边上开了四十年茶馆了。"他指了指不远处一条小巷的方向，"这幅画，我年轻时也见过一次。那时候画里的世界还是完好的，山清水秀，墨色饱满。可现在你看——"他叹了口气，"它在碎裂。画中的世界正在崩塌，如果不阻止，这边的世界也会受到影响。"',
+  choices:[
+    {text:'"画中的世界崩塌会影响现实？这怎么可能？"',next:'node_13'},
+    {text:'"您说的茶馆在哪里？能带我去看看吗？"',next:'node_12'}
+  ]
+},
+node_08:{
+  title:'质疑老者',
+  text:'"哈，"老者发出一声轻笑，并不在意林墨的警惕，"我叫陈守砚，在这外滩边上开茶馆的。至于怎么知道你看到了画——因为你的眼神变了。"他指了指自己的眼睛，"看过那幅画的人，瞳孔里会多出一层墨色的光。很淡，普通人看不出来，但我能看到。"林墨下意识地掏出手机打开前置摄像头，仔细看了看自己的眼睛。在屏幕上他什么都没发现，但陈老似乎对此并不意外。"手机看不到的，"陈老说，"就像手机拍不到那幅画一样。有些东西只存在于人的感知之中，不在电子信号的频谱里。"他顿了顿，"年轻人，你是做什么工作的？""程序员。"林墨回答。陈老点了点头，"难怪。写代码的人对模式和异常特别敏感。走吧，到我茶馆里坐坐，有些事情需要告诉你。"',
+  choices:[
+    {text:'跟陈老去茶馆',next:'node_12'},
+    {text:'先回去看看那幅卷轴',next:'node_02'}
+  ]
+},
+node_09:{
+  title:'古玩街',
+  text:'林墨带着卷轴穿过几条小巷，来到了福佑路附近的一条古玩街。这里白天热闹非凡，但此刻大多数店铺已经打烊，只有几家还亮着昏黄的灯光。他走进一家还开着门的店铺，店主是个戴着老花镜的中年人，正在用放大镜研究一枚铜钱。"老板，帮我看看这幅画。"林墨把卷轴放在柜台上。店主抬头看了他一眼，又低头看了看卷轴，脸色突然变了。他猛地站起来，后退了两步，老花镜差点从鼻梁上滑落。"你……你从哪里得到这个的？"店主的声音有些发抖，"这种东西不应该出现在外面。快收起来，快收起来！"他压低声音，"去找外滩边上陈老的茶馆，就说老周让你去的。快去，别让其他人看到这幅画！"',
+  item:'神秘卷轴',
+  choices:[
+    {text:'按照店主的指引去找陈老的茶馆',next:'node_12'},
+    {text:'"为什么这么紧张？这画到底是什么？"',next:'node_09b'}
+  ]
+},
+node_09b:{
+  title:'店主的警告',
+  text:'店主急切地摆手，把林墨拉到店铺深处，远离门口。"这画叫‘墨界图’，"他压低声音说，"传说是清末一位通灵画师所作，画中封印着一个完整的世界。这个世界和我们的世界互为镜像，一荣俱荣，一损俱损。"他紧张地看了看门外，"我师父生前跟我提过，说这幅画每隔几十年就会出现一次，只有‘墨缘之人’才能看到。上一次出现是在八十年代，当时有个老先生——就是外滩边上开茶馆的陈老——他见过。后来的事情我不清楚，但师父说那次差点出了大事。"店主把一块刻着奇怪符号的玉佩塞到林墨手里，"拿着这个，去找陈老。这块玉佩是信物，他看到就会明白。别耽搁了，画上的裂痕每过一天就会扩大一分。"',
+  item:'古玉佩',
+  choices:[
+    {text:'立刻去找陈老的茶馆',next:'node_12'}
+  ]
+},
+// ---- 第二章：茶馆密谈 ----
+node_10:{
+  title:'画中世界·青石街',
+  text:'林墨踏上青石板路，每一步都发出清脆的回响。这条街道两旁是典型的江南水乡建筑，白墙黛瓦，但所有的颜色都只有黑白灰三色，唯独门楣上挂着的灯笼是鲜艳的红色，在这个水墨世界里格外醒目。街上空无一人，但林墨能感觉到有目光在注视着他。空气中的墨香越来越浓，他注意到脚下的青石板上有淡淡的墨迹，像是有人刚刚用毛笔在地上写过字，但墨迹正在缓慢消散。他蹲下来辨认，依稀能看出几个字："寻……茶……馆……"远处传来一阵悠扬的古琴声，循着琴声望去，街道尽头有一座小桥，桥下流淌着墨色的河水。桥的另一边，隐约可见一座挂着"守砚茶馆"匾额的建筑。',
+  choices:[
+    {text:'走向守砚茶馆',next:'node_14'},
+    {text:'先探索一下这条街道',next:'node_15'}
+  ]
+},
+node_11:{
+  title:'寻找出口',
+  text:'林墨慌忙转身，想要找到自己进入这个世界的入口。但身后只有一面白墙，墙上的墨迹正在缓慢地勾勒出一幅山水画的轮廓。没有门，没有裂缝，没有任何可以回去的通道。他用手触摸墙壁，触感像是真正的宣纸——粗糙、温暖、微微吸湿。他试着用力推，墙壁纹丝不动。"回不去了，至少现在回不去。"一个清冷的女声从身后传来。林墨猛地转身，看到一个身着白衣的女子站在不远处。她的面容精致得不像真人，更像是一幅工笔画中走出来的仕女。她的眼眸是深邃的墨色，长发如瀑布般垂落，发梢处似乎还在滴着墨汁。"你是谁？"林墨问。"我叫苏婉，"女子微微欠身，"是这个世界的使者。我等你很久了。"',
+  choices:[
+    {text:'"等我？你知道我会来？"',next:'node_16'},
+    {text:'"怎样才能回去？"',next:'node_17'}
+  ]
+},
+node_12:{
+  title:'守砚茶馆',
+  text:'陈老的茶馆藏在外滩附近一条不起眼的小巷深处，门面古朴，挂着一块写着"守砚"二字的木匾，字迹苍劲有力。推开吱呀作响的木门，里面别有洞天——不大的空间里摆着几张红木茶桌，墙上挂满了书法和水墨画，空气中弥漫着陈年普洱的醇厚香气。陈老引林墨坐下，亲手泡了一壶茶。琥珀色的茶汤在青瓷杯中微微荡漾，升腾起袅袅热气。"这幅画叫墨界图，"陈老缓缓开口，"是清末画师沈墨仙的遗作。沈墨仙不是普通的画家，他能用笔墨沟通两个世界——我们的世界和墨界。墨界是一个由纯粹的艺术意念构成的平行世界，与我们的世界互为表里。"他抿了一口茶，"四十年前，我也像你一样在外滩发现了这幅画。那时候画中的世界还很完整，我甚至进去过一次。"',
+  choices:[
+    {text:'"您进去过墨界？里面是什么样的？"',next:'node_18'},
+    {text:'"画上的裂痕是怎么回事？"',next:'node_19'},
+    {text:'把古玉佩递给陈老',next:'node_20',condition:function(){return hasItem('古玉佩')}}
+  ]
+},
+node_13:{
+  title:'陈老的解释',
+  text:'"你是程序员，对吧？"陈老反问道，"那你应该理解依赖关系这个概念。"林墨愣了一下，点了点头。"墨界和我们的世界就像两个互相依赖的系统，"陈老用林墨能理解的语言解释道，"墨界提供的是意——灵感、创造力、审美、直觉，这些看不见摸不着但确实存在的东西。而我们的世界提供的是形——物质、逻辑、秩序、规则。两者缺一不可。如果墨界崩塌，我们世界里的人会逐渐失去创造力和想象力，所有的艺术、音乐、文学都会变得苍白无力。最终，人类会变成只会执行指令的机器。"他看了林墨一眼，"讽刺的是，你们程序员最先会感受到——因为好的代码本身就是一种艺术。"',
+  choices:[
+    {text:'"那我们该怎么阻止崩塌？"',next:'node_19'},
+    {text:'跟陈老去茶馆详谈',next:'node_12'}
+  ]
+},
+node_14:{
+  title:'画中茶馆',
+  text:'林墨穿过小桥，来到了画中的守砚茶馆。这座茶馆和现实中的几乎一模一样，但一切都是水墨风格的——茶桌是深灰色的，茶杯是白色的，连茶汤都是淡墨色的。茶馆里坐着一位老者，正是陈老的模样，但看起来年轻了二十岁。"你终于来了，"画中的陈老微笑着说，"我在这里等了很久。在墨界里，时间流逝的方式不同。外面过了四十年，这里不过是几个春秋。"他给林墨倒了一杯墨色的茶，"喝吧，这是墨界的茶，能让你暂时看清这个世界的真实面貌。"林墨犹豫了一下，端起茶杯抿了一口。茶汤入口微苦，随即化为一股清甜，像是把整个江南的春天都融化在了舌尖上。他的视野突然变得清晰起来，能看到空气中飘浮着细微的墨色粒子，像是这个世界的基本构成单元。',
+  item:'墨界茶',
+  choices:[
+    {text:'"这个世界是怎么开始崩塌的？"',next:'node_21'},
+    {text:'"我在这里能做什么？"',next:'node_22'}
+  ]
+},
+node_15:{
+  title:'街道探索',
+  text:'林墨决定先探索一下这条奇异的街道。他沿着青石板路慢慢走着，仔细观察周围的一切。每一栋建筑都像是用毛笔精心绘制的，线条流畅而富有韵味。他推开一扇虚掩的门，里面是一间书房，桌上摆着笔墨纸砚，墙上挂着一幅半完成的画。画中描绘的是一条鱼，但只画了一半，另一半似乎被什么力量抹去了。书桌上还有一本翻开的册子，上面写着密密麻麻的小字。林墨凑近一看，发现这竟然是某种日记，记录者似乎是这个世界的居民。最后一篇的日期模糊不清，内容写道："裂痕又扩大了。北区的山已经消失了一半，那里的居民不得不南迁。使者说还有希望，但需要外界的人来帮忙。我们还能等多久？"',
+  item:'墨界日记',
+  choices:[
+    {text:'继续探索其他建筑',next:'node_15b'},
+    {text:'去守砚茶馆寻找答案',next:'node_14'}
+  ]
+},
+node_15b:{
+  title:'渔夫老赵',
+  text:'林墨走出书房，继续沿着街道前行。在一个小码头边，他看到一个老人正坐在那里钓鱼。老人穿着粗布衣裳，头戴斗笠，手持一根墨色的鱼竿，鱼线垂入墨色的河水中。"钓到什么了吗？"林墨试探着问。老人转过头来，露出一张饱经风霜的脸，笑纹深刻如同宣纸上的皱褶。"鱼是钓不到了，"老人说，"河里的鱼都跑了，水变得太浑了。"他指了指河面，林墨注意到河水确实比刚才看到的更加浑浊，墨色中夹杂着不自然的黑色漩涡。"我叫赵河生，大家都叫我老赵。在这墨界里打了一辈子鱼了。"老赵叹了口气，"你是从外面来的吧？我闻得出来，你身上有阳光的味道。这里已经很久没有真正的阳光了。"',
+  choices:[
+    {text:'"老赵，这里到底发生了什么？"',next:'node_23'},
+    {text:'"有什么我能帮忙的吗？"',next:'node_24'}
+  ]
+},
+node_16:{
+  title:'苏婉的等待',
+  text:'苏婉轻轻点头，墨色的长发随着动作微微飘动，发梢处的墨滴在空中划出优美的弧线。"墨界图每隔数十年会选择一个人，"她说，声音如同古琴的低音弦，"这个人必须具备两种特质——理性的思维和感性的心灵。你们那个世界叫这种人墨缘之人。"她伸出手，指尖在空中划过，留下一道淡淡的墨痕，"上一个被选中的人是四十年前的陈守砚。他进入墨界，修补了当时的裂痕，让两个世界又维持了四十年的平衡。但这一次，裂痕比上次严重得多。"她的表情变得凝重，"墨界的根基——墨源——正在枯竭。如果墨源完全干涸，墨界将彻底消散，而你们的世界也会失去所有的灵感和创造力。"她看着林墨，"你愿意帮助我们吗？"',
+  choices:[
+    {text:'"我愿意，但我需要知道该怎么做。"',next:'node_22'},
+    {text:'"墨源是什么？为什么会枯竭？"',next:'node_25'}
+  ]
+},
+node_17:{
+  title:'回去的条件',
+  text:'"回去并不难，"苏婉说，"但不是现在。"她走到那面白墙前，用手指在墙上画了一个圆。墨迹渗入墙壁，形成了一扇门的轮廓，但门是灰色的，没有打开。"这扇门连接着两个世界，但它需要足够的墨力才能开启。现在墨界的能量正在流失，连维持基本运转都很勉强，更别说打开通道了。"她转身面对林墨，"如果你想回去，有两个办法。第一，帮助我们修复墨源，当墨界恢复正常运转时，通道自然会重新开启。第二——"她犹豫了一下，"第二个办法是找到沈墨仙留下的归墨笔，那是一支能够强行撕裂两界屏障的神笔。但使用它会加速墨界的崩塌。"她的目光直视林墨，"你选哪一个？"',
+  choices:[
+    {text:'"我选修复墨源。告诉我该怎么做。"',next:'node_22'},
+    {text:'"归墨笔在哪里？我想先了解所有选项。"',next:'node_26'},
+    {text:'"能不能两个都做？先修复墨源，再用归墨笔回去？"',next:'node_27'}
+  ]
+},
+node_18:{
+  title:'陈老的回忆',
+  text:'陈老的眼神变得悠远，仿佛穿越了四十年的时光。"那是一九八四年的秋天，"他缓缓说道，"我那时候还是个二十出头的小伙子，在外滩边上摆茶摊。一天傍晚，我在江边捡到了那幅画。和你一样，我也被吸了进去。"他端起茶杯，轻轻吹了吹热气，"墨界……怎么说呢，那是一个纯粹由艺术构成的世界。山是泼墨的山，水是流墨的水，花鸟鱼虫都像是从名家画作中走出来的。那里的居民也是墨做的，但他们有思想、有感情、有记忆。"他放下茶杯，"我在里面待了三天，遇到了一个叫苏婉的女子。她是墨界的使者，引导我找到了裂痕的源头，用一种特殊的墨汁修补了它。回来之后，我就在这里开了茶馆，守着这个秘密，等待下一个被画选中的人。"他看着林墨，"就是你。"',
+  choices:[
+    {text:'"苏婉……她还在墨界里吗？"',next:'node_28'},
+    {text:'"这次的裂痕比上次严重吗？"',next:'node_19'}
+  ]
+},
+node_19:{
+  title:'裂痕的真相',
+  text:'陈老的表情变得严肃起来。他从茶桌下面取出一个檀木盒子，打开后里面是一叠泛黄的宣纸，上面画满了复杂的图案和密密麻麻的注释。"这是我四十年来的研究，"他说，"墨界的裂痕不是自然产生的，而是因为我们这个世界的变化导致的。"他指着其中一张图，"墨界靠意念之墨维持运转——也就是人类的创造力、想象力和审美能力。每当有人创作出真正有灵魂的作品，无论是一幅画、一首诗还是一段音乐，都会有一缕意墨流入墨界，滋养那个世界。"他叹了口气，"但近几十年来，流入墨界的意墨越来越少了。人们越来越依赖模板、算法和人工智能来创作，真正发自内心的创造越来越稀少。墨界因此开始枯竭，裂痕就是枯竭的表现。"',
+  flag:['know_truth',true],
+  choices:[
+    {text:'"那我们该怎么修复？"',next:'node_29'},
+    {text:'"AI创作也是创作啊，为什么不算？"',next:'node_30'}
+  ]
+},
+node_20:{
+  title:'玉佩的秘密',
+  text:'陈老接过古玉佩，手微微颤抖。他把玉佩翻过来，对着灯光仔细端详，眼眶渐渐湿润了。"这是……这是我当年留在老周那里的信物，"他的声音有些哽咽，"我让他保管，说如果有一天有人拿着墨界图来找他，就把这个交给那个人。"他把玉佩握在掌心，闭上眼睛，玉佩发出了淡淡的光芒。"这块玉佩是墨界的产物，"陈老睁开眼睛，"是苏婉送给我的。它能感应墨界的状态。"他把玉佩放在卷轴上，玉佩的光芒突然变得不稳定，忽明忽暗，像是一颗即将熄灭的星星。"情况比我想象的更糟，"陈老说，"墨源的能量已经不足三成了。我们必须尽快行动。"他站起身来，"跟我来，我带你去见一个人——物理学家张教授。他一直在研究两界之间的能量传递机制。"',
+  flag:['has_jade',true],
+  choices:[
+    {text:'跟陈老去见张教授',next:'node_31'}
+  ]
+},
+node_21:{
+  title:'崩塌之因',
+  text:'画中的陈老放下茶杯，站起身来走到窗前。窗外的景色让林墨心惊——远处的山峦只剩下模糊的轮廓，像是一幅被水浸泡过的画，墨色正在缓慢地溶解消散。"墨界的崩塌始于大约二十年前，"画中陈老说，"起初只是边缘地带的一些小裂痕，我们以为是正常的损耗。但后来裂痕越来越多，越来越大，整个北区已经消失了。"他转身看着林墨，"原因很复杂，但核心问题是——你们那个世界的意墨供给断了。"他解释道，"墨界的一切都由意墨构成，而意墨来源于人类真诚的创造活动。一个画家用心画一幅画，一个诗人真情写一首诗，一个音乐家倾注灵魂谱一首曲——这些行为都会产生意墨。但现在，你们的世界越来越多地用机器代替人来创作，机器产生的不是意墨，而是空墨——看起来像墨，实际上没有任何能量。"',
+  choices:[
+    {text:'"有办法修复吗？"',next:'node_22'},
+    {text:'"带我去看看裂痕的源头"',next:'node_32'}
+  ]
+},
+node_22:{
+  title:'修复之路',
+  text:'苏婉的声音在林墨脑海中回响："修复墨源需要三样东西。"她伸出三根手指，"第一，真墨——由真诚创造产生的纯净意墨，需要从你们的世界带来。第二，源石——墨界最深处的核心矿物，是墨源的种子。第三，共鸣——一个同时理解两个世界的人，在墨源处将真墨与源石融合。"她看着林墨，"你就是那个能产生共鸣的人。你既懂代码的逻辑，又能感受到艺术的美。这种双重感知力正是连接两个世界所需要的。"她顿了顿，"但这条路并不容易。你需要在墨界中找到三位守护者，从他们那里获得帮助。渔夫老赵守护着墨河，他知道源石的位置。张教授研究着两界的连接原理，他能告诉你如何产生真墨。而我——"她微微一笑，"我会带你去墨源。"',
+  choices:[
+    {text:'先去找渔夫老赵',next:'node_15b'},
+    {text:'先去找张教授',next:'node_31'},
+    {text:'让苏婉带路去墨源看看情况',next:'node_32'}
+  ]
+},
+node_23:{
+  title:'老赵的故事',
+  text:'老赵收起鱼竿，示意林墨坐在码头边上。墨色的河水在脚下缓缓流淌，偶尔泛起一个黑色的气泡。"这条河叫墨河，"老赵说，"是墨界的命脉，就像你们那边的黄浦江。以前这河里的水是清澈的墨色，像上好的松烟墨化开的样子，里面游着各种各样的鱼——墨鲤、砚鲫、宣鲢，每一条都漂亮得像一幅画。"他的眼中闪过怀念的光芒，"我在这河上打了一辈子鱼，养活了半条街的人。可现在你看——"他指着河面上的黑色漩涡，"那些是墨蚀，是墨界崩塌的产物。它们会吞噬一切，鱼、水草、河岸，什么都不放过。"他从怀里掏出一块拳头大小的石头，通体漆黑，但在黑色中隐隐透出一丝金光。"这是我在河底捞上来的，叫源石。据说是墨源的碎片。"',
+  item:'源石碎片',
+  choices:[
+    {text:'"源石能用来修复墨源吗？"',next:'node_33'},
+    {text:'"墨蚀能被消灭吗？"',next:'node_34'}
+  ]
+},
+node_24:{
+  title:'老赵的请求',
+  text:'老赵上下打量了林墨一番，眼中露出一丝希望的光芒。"你真的愿意帮忙？"他站起身来，拍了拍身上的灰尘，"那太好了。其实有一件事我一个人做不了，需要一个外界来的人帮忙。"他指着河的下游方向，"墨河的下游有一个叫墨渊的地方，那里是整条河最深的地方，也是墨蚀最严重的地方。在墨渊的底部，有一块完整的源石——不是碎片，是真正的源石。我潜下去过很多次，但每次都被墨蚀挡了回来。"他看着林墨，"但你不一样。你是外界的人，身上带着阳气——就是你们世界的能量。墨蚀怕阳气，你靠近它们，它们就会暂时退散。如果你愿意和我一起潜入墨渊，我们就能取出源石。"',
+  choices:[
+    {text:'答应和老赵一起潜入墨渊',next:'node_35'},
+    {text:'先去找其他人了解更多情况再决定',next:'node_14'}
+  ]
+},
+node_25:{
+  title:'墨源之谜',
+  text:'苏婉带着林墨沿着一条蜿蜒的小径向山中走去。沿途的景色如同一幅徐徐展开的长卷——竹林、溪流、石桥、亭台，每一处都精美绝伦，但仔细看去，许多地方已经出现了模糊和褪色的痕迹。"墨源是墨界的心脏，"苏婉边走边说，"它位于墨界最深处的一座山腹之中，是一池永不干涸的墨泉。所有的意墨都从那里涌出，流经墨河，滋养整个世界。"她停下脚步，指着远处一座被云雾缭绕的高山，"那就是墨源山。以前从这里就能看到山顶的墨泉喷涌而出，化作墨色的瀑布倾泻而下，壮观无比。可现在——"林墨顺着她的目光望去，那座山的上半部分已经变得半透明，像是一幅正在被橡皮擦擦去的铅笔画。"墨源枯竭的原因，是因为你们世界的人不再用心创造了。"',
+  choices:[
+    {text:'"我明白了，我愿意帮忙修复。"',next:'node_22'},
+    {text:'"带我去墨源山看看。"',next:'node_32'}
+  ]
+},
+node_26:{
+  title:'归墨笔',
+  text:'苏婉的表情变得复杂，似乎在犹豫要不要告诉林墨更多。"归墨笔是沈墨仙生前最后的作品，"她终于开口，"他知道自己时日无多，担心将来墨界出现危机时没有人能够进出两界，于是用自己最后的墨力铸造了这支笔。"她在空中画出一支笔的轮廓，"归墨笔藏在墨源山的山顶，被一道封印保护着。它的力量足以撕裂两界的屏障，让持有者自由往来。但——"她的语气变得沉重，"每使用一次，就会从墨界抽取大量的墨力。在墨界健康的时候，这点消耗不算什么。但现在墨界已经岌岌可危，如果使用归墨笔，可能会成为压垮骆驼的最后一根稻草。"她看着林墨，"所以我希望你选择修复墨源，而不是用归墨笔逃离。但最终的选择在你。"',
+  choices:[
+    {text:'"我选择修复墨源。"',next:'node_22'},
+    {text:'"如果修复失败呢？归墨笔是最后的退路。"',next:'node_27'}
+  ]
+},
+node_27:{
+  title:'两全之策',
+  text:'苏婉沉默了片刻，似乎在认真考虑林墨的提议。"理论上……不是不可以，"她缓缓说道，"如果先修复墨源，让墨界恢复到一定程度，那时候使用归墨笔的消耗就在可承受范围内了。"她的眼中闪过一丝赞赏，"你果然是程序员，总想找到最优解。"她微微一笑，随即又严肃起来，"但这意味着你需要完成所有的任务——找到源石、获取真墨、在墨源处完成融合，然后再去山顶取归墨笔。时间紧迫，墨界每时每刻都在继续崩塌。"她伸出手，掌心浮现出一幅微型的墨界地图，"我建议你先去找老赵获取源石，再去找张教授学习制造真墨的方法，最后我带你去墨源。准备好了吗？"',
+  flag:['plan_both',true],
+  choices:[
+    {text:'先去找渔夫老赵',next:'node_15b'},
+    {text:'先去找张教授',next:'node_31'}
+  ]
+},
+node_28:{
+  title:'苏婉的身世',
+  text:'陈老的眼神变得柔和起来，嘴角浮现出一丝温暖的微笑。"苏婉……当然还在。墨界的人不会像我们一样衰老，他们的生命和墨界本身绑定在一起。只要墨界存在，他们就存在。"他从怀里掏出一块温润的玉佩，在灯光下微微发光，"这是她送给我的。四十年了，我一直带在身边。"他把玉佩放在桌上，轻轻抚摸着，"苏婉不是普通的墨界居民。她是沈墨仙画出来的——用他最后的心血，画了一个守护墨界的使者。她有沈墨仙的记忆，有他的智慧，但也有自己的情感和意志。"陈老抬头看着林墨，"她会帮助你的。当你进入墨界，找到她，告诉她陈守砚还记得那年秋天的桂花。她就会知道你是可以信任的人。"',
+  item:'陈老的嘱托',
+  choices:[
+    {text:'"我会的。现在该怎么进入墨界？"',next:'node_05'},
+    {text:'"还有什么需要我知道的吗？"',next:'node_19'}
+  ]
+},
+node_29:{
+  title:'修复方案',
+  text:'陈老站起身来，走到墙边，取下一幅看似普通的山水画。画的背面贴着一张薄薄的宣纸，上面用蝇头小楷写满了文字。"这是我四十年来总结的修复方案，"他说，"当年我修补裂痕用的是临时的方法——用自己的意念之墨填充裂缝，就像给轮胎打补丁。但这次不同，需要从根本上修复墨源。"他指着宣纸上的文字，"修复墨源需要三个条件：源石、真墨和共鸣者。源石是墨源的种子，真墨是能量，共鸣者是催化剂。"他看着林墨，"源石在墨界的墨河深处，需要进入墨界去取。真墨需要你用真心去创造一件作品——不是用AI，不是用模板，而是发自内心的创造。至于共鸣者——"他指了指林墨，"就是你。一个同时理解逻辑和艺术的人。"',
+  choices:[
+    {text:'"我准备好了，带我进入墨界。"',next:'node_05'},
+    {text:'"真墨具体要怎么创造？"',next:'node_36'}
+  ]
+},
+node_30:{
+  title:'关于AI创作',
+  text:'陈老没有立刻回答，而是站起身来，走到墙边取下一幅书法作品和一张打印的书法字帖，并排放在桌上。"你看这两幅字，"他说，"左边是我写的，右边是机器打印的。从形态上看，打印的可能更规整、更标准。但你仔细感受——"他指着自己写的那幅，"这一笔的起承转合里有我四十年的功力，有我今天早上喝茶时的心境，有我看到黄浦江日落时的感动。每一个笔画都是独一无二的，因为写它的那个瞬间是独一无二的。"他又指了指打印的那张，"而这个，只是数据的复制。它没有温度，没有情感，没有灵魂。墨界需要的不是墨的形状，而是墨中蕴含的意。AI可以模仿形，但无法创造意。这就是为什么AI生成的内容无法滋养墨界——它产生的是空墨，有形无意。"',
+  flag:['understand_ai',true],
+  choices:[
+    {text:'"我理解了。那我们该怎么修复墨源？"',next:'node_29'},
+    {text:'"作为程序员，我能做什么？"',next:'node_36'}
+  ]
+},
+node_31:{
+  title:'张教授的实验室',
+  text:'张教授的住所在墨界的东区，是一座中西合璧的建筑——外观是传统的四合院，但里面摆满了各种奇怪的仪器。这些仪器都是用墨界的材料制成的，看起来像是用毛笔画出来的科学设备。张维理教授是一个头发花白的中年人，戴着一副墨色的圆框眼镜，穿着一件沾满墨渍的白大褂。"你就是新来的墨缘之人？"他推了推眼镜，上下打量着林墨，"嗯，身上的阳气很足，不错不错。"他转身走向一台像是巨大砚台的仪器，"我研究两界能量传递已经很多年了。简单来说，你们世界的创造力会转化为意墨，通过一种我称之为墨量子隧穿的效应传递到墨界。"他拿起一支笔在空中画了几个公式，墨色的符号悬浮在空中，"问题是，这个传递通道正在萎缩。"',
+  choices:[
+    {text:'"有办法扩大传递通道吗？"',next:'node_37'},
+    {text:'"您能帮我制造真墨吗？"',next:'node_36'}
+  ]
+},
+node_32:{
+  title:'墨源山',
+  text:'苏婉带着林墨来到了墨源山脚下。近距离观看，这座山的状况比远处看到的更加触目惊心。山体的下半部分还算完整，墨色的岩石上长着水墨风格的松树和竹子，但从半山腰开始，一切都变得模糊和透明。山顶几乎完全消失了，只剩下一个隐约的轮廓，像是一个即将醒来的梦。"以前这座山是墨界最壮丽的景观，"苏婉的声音中带着悲伤，"山顶有一座亭子，亭中有一池墨泉，泉水日夜不息地涌出，化作墨色的瀑布流入墨河。整个墨界的生命力都源于此。"她指着山腰处一个发着微光的洞口，"墨源就在那个洞穴深处。我们需要源石和真墨才能进行修复仪式。你准备好了吗？"',
+  dynamicChoices:function(){
+    var c=[];
+    if(hasItem('源石碎片')&&hasItem('真墨之瓶')){c.push({text:'带着源石和真墨进入墨源洞穴',next:'node_40'})}
+    if(hasItem('完整源石')&&hasItem('真墨之瓶')){c.push({text:'带着完整源石和真墨进入墨源洞穴',next:'node_40b'})}
+    if(!hasItem('源石碎片')&&!hasItem('完整源石')){c.push({text:'还需要源石，先去找老赵',next:'node_15b'})}
+    if(!hasItem('真墨之瓶')){c.push({text:'还需要真墨，先去找张教授',next:'node_36'})}
+    c.push({text:'在山脚下探索一番',next:'node_38'});
+    return c;
+  }
+},
+node_33:{
+  title:'源石的力量',
+  text:'老赵把源石碎片递给林墨。石头入手沉甸甸的，表面温热，像是有生命一样在微微脉动。"这块碎片有一定的力量，"老赵说，"但要真正修复墨源，最好能找到完整的源石。碎片只能做临时的修补，就像四十年前陈老做的那样。"他指着河的下游，"完整的源石在墨渊底部。那里水深百丈，墨蚀密布，我一个人下不去。"他看着林墨手中的碎片，"不过有这块碎片也不是没用。它可以作为引导，帮你在墨渊中定位完整源石的位置。就像你们程序员说的——这是一个指针。"林墨不禁笑了，没想到一个墨界的渔夫会用编程术语。老赵也笑了，"苏婉教我的，她说这样你更容易理解。"',
+  choices:[
+    {text:'和老赵一起去墨渊取完整源石',next:'node_35'},
+    {text:'先用碎片去找张教授研究',next:'node_31'}
+  ]
+},
+node_34:{
+  title:'墨蚀之患',
+  text:'老赵的表情变得凝重。他从船舱里取出一根长竹竿，伸向河面上的一个黑色漩涡。竹竿刚一接触漩涡，前端就开始迅速腐蚀，墨色的竹子变成了灰白色，像是被抽干了所有的颜色和生命力。老赵赶紧收回竹竿，被腐蚀的部分已经有半尺长。"看到了吧，"他说，"墨蚀不是普通的污染，它是虚无本身。墨界是由意墨构成的，墨蚀就是意墨的反面——它代表着创造力的消亡、想象力的枯竭。"他把竹竿扔到一边，"消灭墨蚀只有一个办法——恢复墨源的供给。只要有足够的意墨流入，墨蚀自然会被驱散，就像阳光驱散黑暗一样。"他看着林墨，"所以关键还是修复墨源。你愿意帮忙吗？我可以带你去墨渊取源石。"',
+  choices:[
+    {text:'答应帮忙，去墨渊取源石',next:'node_35'},
+    {text:'先去了解更多关于真墨的信息',next:'node_31'}
+  ]
+},
+node_35:{
+  title:'墨渊探险',
+  text:'老赵驾着一条墨色的小船，载着林墨顺流而下。河面越来越宽，水色越来越深，黑色的漩涡也越来越多。两岸的景色逐渐消失，取而代之的是一片虚无的灰白。"到了，"老赵停下船桨，"下面就是墨渊。"林墨探头望去，河水在这里形成了一个巨大的漩涡，中心处深不见底，散发着令人不安的寒气。"我先下去探路，"老赵说着就要跳入水中，但林墨拦住了他。"让我来，"林墨说，"你说过墨蚀怕阳气，我下去更安全。"老赵犹豫了一下，点了点头，从船底取出一根墨色的绳索系在林墨腰间。"拉三下绳子就是求救信号。源石在最深处，你会感觉到它的——就像碎片一样，温热的脉动。"林墨深吸一口气，纵身跃入墨色的深渊。',
+  choices:[
+    {text:'向深处潜去，寻找源石',next:'node_39'},
+    {text:'先在浅层观察墨蚀的分布',next:'node_39b'}
+  ]
+},
+node_36:{
+  title:'画中迷途',
+  text:'林墨在画中世界迷失了方向。四周是流动的水墨，山峦在远处若隐若现，像是一幅未完成的画卷。他试图回忆来时的路，但每一条青石板街道看起来都一模一样。空气中的墨香越来越浓，让他感到一阵眩晕。忽然，他看到前方有一座石桥，桥上站着一个模糊的身影。那身影向他招手，似乎在引导他前进。林墨犹豫了一下，决定跟随这个神秘的向导。',
+  choices:[
+    {text:'跟随神秘身影过桥',next:'node_37'},
+    {text:'另寻他路，保持警惕',next:'node_38'}
+  ]
+},
+node_37:{
+  title:'桥边相遇',
+  text:'林墨走上石桥，发现那个身影正是苏婉。她站在桥中央，白衣在风中飘动，像是从画中走出的仙子。"你终于来了，"苏婉轻声说，"我等你很久了。"她的眼中闪过一丝复杂的神色，"墨界正在崩塌，只有你能阻止这一切。但首先，你必须找到墨渊中的源石。"她伸出手，掌心浮现出一幅微缩的地图，标注着墨渊的位置。"小心墨蚀，它们会吞噬一切生机。"',
+  choices:[
+    {text:'询问如何阻止崩塌',next:'node_14'},
+    {text:'接过地图，立即出发',next:'node_10'}
+  ]
+},
+node_38:{
+  title:'另辟蹊径',
+  text:'林墨决定不跟随那个神秘身影，而是选择了一条小巷。巷子两旁是古老的建筑，门扉紧闭，窗户里透出微弱的灯光。他走得很小心，每一步都警惕着周围的动静。忽然，他听到身后传来脚步声，回头一看，却发现空无一人。巷子尽头有一扇朱红色的大门，门上挂着一块匾额："守砚茶馆"。这正是陈老在画中世界的居所。',
+  choices:[
+    {text:'推门进入茶馆',next:'node_14'},
+    {text:'继续探索巷子',next:'node_15'}
+  ]
+},
+node_39:{
+  title:'深潜寻石',
+  text:'林墨向墨渊深处潜去。水温越来越低，四周的墨色液体像是有生命一般缠绕着他。他感到腰间的绳索在微微颤动，那是老赵在上方守候的信号。越往下，压力越大，但他的决心也越发坚定。忽然，他看到下方出现了一点微光——那是源石的光芒，温暖而纯净，与周围的墨色形成鲜明对比。他加快速度向下游去，伸手触碰那块发光的石头。就在指尖接触的瞬间，一股温暖的能量涌入他的身体，驱散了周围的寒意。',
+  choices:[
+    {text:'握紧源石，开始上浮',next:'node_40'},
+    {text:'感受源石的力量',next:'node_40b'}
+  ]
+},
+node_39b:{
+  title:'谨慎观察',
+  text:'林墨在墨渊浅层停留，观察着周围的环境。他发现墨蚀并非随机分布，而是呈现出某种规律——它们避开了某些特定的区域，仿佛那里有让它们畏惧的存在。通过仔细观察，他注意到那些安全区域都散发着微弱的温热感。"源石..."他恍然大悟，源石的力量可以驱散墨蚀。确定了安全路径后，他深吸一口气，向最深处游去。',
+  choices:[
+    {text:'沿安全路径下潜',next:'node_39'}
+  ]
+},
+node_40:{
+  title:'成功归来',
+  text:'林墨握紧源石，开始上浮。源石散发的温暖光芒在他周围形成了一层保护罩，墨蚀纷纷退避。腰间的绳索传来三下轻拉——老赵在询问他的状况。林墨用力拉了两下绳子，表示一切正常。当他浮出水面时，老赵激动地伸出手，将他拉上小船。"你做到了！"老赵看着那块发光的源石，眼中闪烁着泪光，"六百年了，终于有人带回了源石。墨界有救了。"林墨疲惫地笑了笑，望着手中的源石，知道这只是开始。',
+  ending:'good',
+  choices:[
+    {text:'返回守砚茶馆，制定下一步计划',next:'node_12'}
+  ]
+},
+node_40b:{
+  title:'力量觉醒',
+  text:'林墨闭上眼睛，感受源石流入体内的力量。他看到了墨界的过去——繁荣的文明、突然的灾难、苏婉六百年孤独的守望。他也看到了可能的未来——维度崩塌，两个世界毁灭。但在这绝望的画面中，还有一线希望：如果有人能将源石的力量引导到画卷的裂痕处，或许可以修复墨界。林墨睁开眼睛，目光坚定。他知道自己的使命了。',
+  ending:'true',
+  choices:[
+    {text:'带着觉醒的力量返回',next:'node_12'}
+  ]
+}
+};
+
+</script>
+</body>
+</html>

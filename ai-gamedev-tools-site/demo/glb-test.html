@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html><head><title>GLB Diag v3</title>
+<style>body{margin:0;font:13px monospace;background:#ddd;padding:10px;}
+#log{background:#fff;padding:10px;white-space:pre-wrap;word-break:break-all;}
+canvas{border:2px solid #000;margin:5px;}</style>
+</head><body>
+<div id="log"></div>
+<div id="renders"></div>
+<script src="js/three.min.js"></script>
+<script src="js/GLTFLoader.js"></script>
+<script>
+var log=document.getElementById('log'),renders=document.getElementById('renders');
+function L(s){log.textContent+=s+'\n';}
+
+function testRender(model, label){
+  var scene=new THREE.Scene();
+  scene.background=new THREE.Color(0xaabbcc);
+  scene.add(new THREE.AmbientLight(0xffffff,1));
+  var dl=new THREE.DirectionalLight(0xffffff,1);dl.position.set(5,10,5);scene.add(dl);
+  var cam=new THREE.PerspectiveCamera(50,1,0.1,100);
+  cam.position.set(0,1,3);cam.lookAt(0,0.5,0);
+  var box=new THREE.Box3().setFromObject(model);
+  var size=new THREE.Vector3();box.getSize(size);
+  var s=2/Math.max(size.x,size.y,size.z);
+  model.scale.set(s,s,s);
+  box.setFromObject(model);
+  var ct=new THREE.Vector3();box.getCenter(ct);
+  model.position.sub(ct);model.position.y+=0.5;
+  scene.add(model);
+  var r=new THREE.WebGLRenderer({antialias:true});
+  r.setSize(150,150);
+  r.outputColorSpace=THREE.SRGBColorSpace;
+  r.toneMapping=THREE.ACESFilmicToneMapping;
+  r.toneMappingExposure=1.1;
+  r.render(scene,cam);
+  var div=document.createElement('div');
+  div.style.display='inline-block';div.style.textAlign='center';
+  div.appendChild(r.domElement);
+  div.innerHTML+='<br>'+label;
+  renders.appendChild(div);
+}
+
+var loader=new THREE.GLTFLoader();
+var loaded=0;
+
+// player.glb
+loader.load('models/player.glb',function(gltf){
+  L('player.glb:');
+  gltf.scene.traverse(function(c){if(c.isMesh&&c.material){
+    var m=c.material;
+    L('  '+m.type+' metal:'+m.metalness+' rough:'+m.roughness+' map:'+(m.map?'yes':'no'));
+  }});
+  // 原始
+  testRender(gltf.scene.clone(),'player\noriginal\nmetal=1');
+  // 修复 metalness
+  var fixed=gltf.scene.clone();
+  fixed.traverse(function(c){if(c.isMesh&&c.material&&c.material.isMeshStandardMaterial){c.material.metalness=0;c.material.needsUpdate=true;}});
+  testRender(fixed,'player\nmetal=0');
+  loaded++;if(loaded===2)L('ALL DONE');
+});
+
+// pearl_tower - 太大，用小的测试
+loader.load('models/buildings/bund_customs.glb',function(gltf){
+  L('bund_customs.glb:');
+  gltf.scene.traverse(function(c){if(c.isMesh&&c.material){
+    var m=c.material;
+    L('  '+m.type+' metal:'+m.metalness+' rough:'+m.roughness+' map:'+(m.map?'yes':'no'));
+  }});
+  testRender(gltf.scene.clone(),'bund_customs\noriginal');
+  var fixed=gltf.scene.clone();
+  fixed.traverse(function(c){if(c.isMesh&&c.material&&c.material.isMeshStandardMaterial){c.material.metalness=0;c.material.needsUpdate=true;}});
+  testRender(fixed,'bund_customs\nmetal=0');
+  loaded++;if(loaded===2)L('ALL DONE');
+});
+</script>
+</body></html>

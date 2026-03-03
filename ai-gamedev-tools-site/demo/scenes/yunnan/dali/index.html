@@ -1,0 +1,956 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>大理古城 · 3D街巷漫步</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;600&family=ZCOOL+XiaoWei&display=swap" rel="stylesheet">
+<script src="../../../assets/js/three.min.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+body{overflow:hidden;touch-action:none;background:#000;font-family:'Noto Serif SC',serif;color:#faf8f5;}
+canvas{display:block;touch-action:none;}
+#loading{position:fixed;inset:0;background:linear-gradient(135deg,#1a3a2a,#0d2818);z-index:1000;display:flex;align-items:center;justify-content:center;flex-direction:column;transition:opacity 1s;}
+#loading.hide{opacity:0;pointer-events:none;}
+#loading h1{font-family:'ZCOOL XiaoWei',serif;font-size:2.2rem;letter-spacing:10px;background:linear-gradient(90deg,#ffd700,#ffaa00);-webkit-background-clip:text;-webkit-text-fill-color:transparent;}
+#loading p{color:#2ecc71;letter-spacing:6px;font-size:0.82rem;margin:6px 0 24px;}
+.loader{width:36px;height:36px;border-radius:50%;border:3px solid rgba(255,215,0,0.2);border-top-color:#ffd700;animation:spin 1s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg);}}
+canvas{display:block;}
+#ui{position:fixed;inset:0;z-index:20;pointer-events:none;}
+#ui>*{pointer-events:auto;}
+.top-bar{position:absolute;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:center;}
+.loc-badge{background:rgba(0,0,0,0.55);backdrop-filter:blur(12px);border:1px solid rgba(255,215,0,0.2);border-radius:8px;padding:8px 16px;display:flex;align-items:center;gap:10px;}
+.loc-badge .back{background:none;border:1px solid rgba(255,215,0,0.3);color:#ffd700;padding:4px 10px;border-radius:6px;font-family:inherit;font-size:0.72rem;cursor:pointer;letter-spacing:1px;}
+.loc-badge h2{font-family:'ZCOOL XiaoWei',serif;font-size:1rem;letter-spacing:4px;color:#ffd700;}
+.loc-badge .sn{font-size:0.68rem;color:#2ecc71;letter-spacing:2px;}
+.quest-pill{background:rgba(0,0,0,0.55);backdrop-filter:blur(12px);border:1px solid rgba(255,215,0,0.15);border-radius:16px;padding:5px 12px;font-size:0.72rem;display:flex;align-items:center;gap:4px;}
+.inv-bar{position:absolute;top:56px;right:12px;display:flex;gap:4px;flex-wrap:wrap;max-width:180px;justify-content:flex-end;}
+.inv-slot{width:28px;height:28px;border-radius:6px;background:rgba(0,0,0,0.4);border:1px solid rgba(255,215,0,0.15);display:flex;align-items:center;justify-content:center;font-size:0.95rem;position:relative;}
+.inv-slot .tip{position:absolute;bottom:110%;right:0;background:#2c3e50;color:#faf8f5;padding:2px 6px;border-radius:3px;font-size:0.55rem;white-space:nowrap;opacity:0;transition:opacity 0.2s;pointer-events:none;}
+.inv-slot:hover .tip{opacity:1;}
+.hint-bar{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);font-size:0.7rem;color:#2ecc71;letter-spacing:2px;background:rgba(0,0,0,0.45);padding:5px 14px;border-radius:10px;opacity:0.8;}
+#interact{position:fixed;z-index:25;display:none;pointer-events:auto;cursor:pointer;transform:translate(-50%,-100%);}
+#interact .ip-box{background:rgba(46,204,113,0.9);color:#fff;padding:6px 14px;border-radius:8px;font-size:0.78rem;font-weight:600;letter-spacing:2px;box-shadow:0 4px 12px rgba(0,0,0,0.3);animation:bob 1s ease-in-out infinite;}
+@keyframes bob{0%,100%{transform:translateY(0);}50%{transform:translateY(-6px);}}
+.npc-label{position:fixed;z-index:22;pointer-events:none;text-align:center;transform:translate(-50%,-100%);}
+.npc-label .nl-name{background:rgba(0,0,0,0.5);color:#ffd700;padding:2px 10px;border-radius:8px;font-size:0.72rem;letter-spacing:2px;backdrop-filter:blur(4px);}
+.npc-label .nl-bubble{background:rgba(255,215,0,0.85);color:#2c3e50;padding:3px 10px;border-radius:10px;font-size:0.68rem;font-weight:600;margin-bottom:4px;display:inline-block;animation:bob 1.5s ease-in-out infinite;}
+.dlg-overlay{position:fixed;inset:0;z-index:40;display:none;align-items:flex-end;justify-content:center;padding:0 12px 20px;}
+.dlg-overlay.open{display:flex;}
+.dlg-bg{position:absolute;inset:0;background:rgba(0,0,0,0.3);}
+.dlg-box{position:relative;width:100%;max-width:680px;background:linear-gradient(180deg,#2a4a3a,#1a3a2a);border:1px solid rgba(255,215,0,0.2);border-radius:10px;display:flex;gap:14px;padding:18px 20px;box-shadow:0 -4px 30px rgba(0,0,0,0.3);animation:dlgUp 0.4s cubic-bezier(0.16,1,0.3,1);}
+@keyframes dlgUp{from{opacity:0;transform:translateY(30px);}}
+.dlg-portrait{flex-shrink:0;text-align:center;width:90px;}
+.dlg-portrait img{width:70px;height:70px;border-radius:50%;object-fit:cover;border:2px solid #ffd700;box-shadow:0 4px 12px rgba(0,0,0,0.3);}
+.dlg-portrait .name{margin-top:5px;font-size:0.72rem;font-weight:600;letter-spacing:2px;color:#ffd700;}
+.dlg-content{flex:1;display:flex;flex-direction:column;justify-content:center;min-height:70px;}
+.dlg-text{font-size:0.88rem;line-height:1.8;letter-spacing:1px;margin-bottom:10px;min-height:36px;}
+.dlg-text .ch{opacity:0;animation:chIn 0.03s forwards;}
+@keyframes chIn{to{opacity:1;}}
+.dlg-choices{display:flex;flex-direction:column;gap:4px;}
+.dlg-choice{background:none;border:1px solid rgba(255,215,0,0.2);border-radius:6px;padding:8px 12px;text-align:left;font-family:inherit;font-size:0.82rem;color:#faf8f5;cursor:pointer;transition:all 0.2s;letter-spacing:1px;display:flex;align-items:center;gap:6px;}
+.dlg-choice:hover{background:rgba(255,215,0,0.1);border-color:#ffd700;}
+.dlg-choice .num{width:18px;height:18px;border-radius:50%;background:rgba(255,215,0,0.15);display:flex;align-items:center;justify-content:center;font-size:0.65rem;flex-shrink:0;color:#ffd700;font-weight:600;}
+.dlg-close{position:absolute;top:6px;right:10px;background:none;border:none;font-size:0.9rem;color:#faf8f5;cursor:pointer;opacity:0.6;}
+.task-overlay{position:fixed;inset:0;z-index:50;display:none;align-items:center;justify-content:center;}
+.task-overlay.open{display:flex;}
+.task-bg{position:absolute;inset:0;background:rgba(0,0,0,0.5);backdrop-filter:blur(6px);}
+.task-card{position:relative;background:linear-gradient(180deg,#2a4a3a,#1a3a2a);border:1px solid rgba(255,215,0,0.2);border-radius:10px;padding:30px 28px;text-align:center;max-width:360px;width:90%;box-shadow:0 16px 50px rgba(0,0,0,0.4);animation:cardIn 0.4s cubic-bezier(0.16,1,0.3,1);}
+@keyframes cardIn{from{opacity:0;transform:scale(0.9) translateY(20px);}}
+.task-card h2{font-family:'ZCOOL XiaoWei',serif;font-size:1.2rem;letter-spacing:4px;color:#ffd700;}
+.task-card .line{height:1px;background:linear-gradient(90deg,transparent,#ffd700,transparent);margin:12px auto;width:60%;opacity:0.4;}
+.task-card .sub{font-size:0.82rem;opacity:0.9;margin-bottom:12px;line-height:1.8;}
+.task-card .reward{display:inline-flex;align-items:center;gap:5px;background:rgba(255,215,0,0.15);border:1px solid rgba(255,215,0,0.3);padding:5px 16px;border-radius:16px;font-size:0.8rem;color:#ffd700;margin-bottom:14px;}
+.task-card .btn{background:linear-gradient(135deg,#ffd700,#ffaa00);color:#2c3e50;border:none;padding:8px 24px;border-radius:6px;font-family:inherit;font-size:0.82rem;letter-spacing:2px;cursor:pointer;font-weight:600;}
+.notif{position:fixed;top:50px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,0.6);backdrop-filter:blur(8px);border:1px solid rgba(255,215,0,0.3);padding:8px 20px;border-radius:6px;font-size:0.8rem;letter-spacing:2px;z-index:60;color:#ffd700;animation:nIn 0.3s ease,nOut 0.3s ease 2.5s forwards;}
+@keyframes nIn{from{opacity:0;transform:translateX(-50%) translateY(-10px);}}
+@keyframes nOut{to{opacity:0;transform:translateX(-50%) translateY(-10px);}}
+.m-pad{position:fixed;bottom:40px;left:24px;z-index:25;display:none;pointer-events:auto;}
+.joy-base{width:120px;height:120px;border-radius:50%;background:rgba(0,0,0,0.25);border:2px solid rgba(255,215,0,0.2);position:relative;touch-action:none;}
+.joy-stick{width:50px;height:50px;border-radius:50%;background:rgba(255,215,0,0.35);border:2px solid rgba(255,215,0,0.5);position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);pointer-events:none;}
+.m-act{position:fixed;bottom:70px;right:24px;z-index:25;display:none;pointer-events:auto;}
+.m-act button{width:48px;height:48px;border-radius:50%;background:rgba(255,215,0,0.25);border:2px solid #ffd700;color:#ffd700;font-size:0.6rem;font-weight:700;cursor:pointer;font-family:inherit;}
+@media(max-width:768px){.m-pad,.m-act{display:block;}.quest-pill{display:none;}}
+</style>
+</head>
+<body>
+<div id="loading"><h1>大理古城</h1><p>3D 街 巷 漫 步</p><div class="loader"></div></div>
+<div id="ui">
+  <div class="top-bar">
+    <div class="loc-badge">
+      <button class="back" onclick="location.href='../../../cities/yunnan/index.html'">← 云南</button>
+      <div><h2>大理古城</h2><div class="sn" id="street-name">人民路</div></div>
+    </div>
+    <div class="quest-pill"><span>📜</span><span id="quest-text">走近NPC对话</span></div>
+  </div>
+  <div class="inv-bar" id="inv-bar"></div>
+  <div class="hint-bar">WASD移动 · 空格对话 · 鼠标拖拽视角</div>
+</div>
+<div id="interact" onclick="tryInteract()"><div class="ip-box">空格 对话</div></div>
+<div id="npc-labels"></div>
+<div class="dlg-overlay" id="dlg"><div class="dlg-bg" onclick="closeDlg()"></div>
+  <div class="dlg-box"><button class="dlg-close" onclick="closeDlg()">✕</button>
+    <div class="dlg-portrait"><img id="dlg-img" src=""><div class="name" id="dlg-name"></div></div>
+    <div class="dlg-content"><div class="dlg-text" id="dlg-text"></div><div class="dlg-choices" id="dlg-choices"></div></div>
+  </div>
+</div>
+<div class="task-overlay" id="task-ov"><div class="task-bg"></div>
+  <div class="task-card"><h2>✦ 任务完成 ✦</h2><div class="line"></div><div class="sub" id="task-sub"></div><div class="reward" id="task-reward"></div><br><button class="btn" onclick="closeTask()">继续漫步</button></div>
+</div>
+<div class="m-pad"><div class="joy-base" id="joy-base"><div class="joy-stick" id="joy-stick"></div></div></div>
+<div class="m-act"><button onclick="tryInteract()">对话</button></div>
+<script>
+// WebGL check
+(function(){
+  try {
+    var c = document.createElement('canvas');
+    var gl = c.getContext('webgl') || c.getContext('experimental-webgl');
+    if(!gl) throw 'no';
+  } catch(e) {
+    document.getElementById('loading').innerHTML = '<h1 style="color:#ffd700;font-size:1.2rem;letter-spacing:4px;">⚠️ 浏览器不支持 WebGL</h1><p style="color:#2ecc71;margin-top:12px;font-size:0.8rem;">请用 Chrome / Safari 打开此链接</p><p style="color:#aaa;margin-top:8px;font-size:0.7rem;">'+navigator.userAgent+'</p>';
+    throw new Error('WebGL not supported');
+  }
+})();
+setTimeout(function(){document.getElementById('loading').classList.add('hide');},5000);
+window.onerror=function(msg,url,line){document.getElementById('loading').innerHTML='<p style="color:red;font-size:0.8rem;">错误: '+msg+'<br>行: '+line+'</p>';};
+// ============================================================
+// SCENE SETUP
+// ============================================================
+// SCENE SETUP
+// ============================================================
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x87ceeb);
+scene.fog = new THREE.Fog(0x87ceeb, 30, 80);
+const camera = new THREE.PerspectiveCamera(60, innerWidth/innerHeight, 0.1, 200);
+camera.position.set(-6, 3.5, 2);
+camera.lookAt(0, 1, 2);
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.1;
+document.body.insertBefore(renderer.domElement, document.getElementById('ui'));
+addEventListener('resize', () => { camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight); });
+
+// Lights
+scene.add(new THREE.AmbientLight(0xffeedd, 0.6));
+const sun = new THREE.DirectionalLight(0xfff5e0, 1.2);
+sun.position.set(10, 15, 8); sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048);
+sun.shadow.camera.left=-20;sun.shadow.camera.right=20;sun.shadow.camera.top=20;sun.shadow.camera.bottom=-20;
+sun.shadow.bias=-0.001; scene.add(sun);
+scene.add(new THREE.DirectionalLight(0x8ec8f0, 0.3));
+
+// Texture loader
+const texLoader = new THREE.TextureLoader();
+
+// ============================================================
+// GROUND + ROAD
+// ============================================================
+const ground = new THREE.Mesh(
+  new THREE.PlaneGeometry(60, 40),
+  new THREE.MeshLambertMaterial({color:0xc8b898})
+);
+ground.rotation.x=-Math.PI/2; ground.receiveShadow=true; scene.add(ground);
+
+const road = new THREE.Mesh(
+  new THREE.PlaneGeometry(40, 5),
+  new THREE.MeshLambertMaterial({color:0xa09080})
+);
+road.rotation.x=-Math.PI/2; road.position.y=0.01; road.receiveShadow=true; scene.add(road);
+
+// Road stones
+for(let i=0;i<25;i++){
+  const s=new THREE.Mesh(new THREE.PlaneGeometry(0.6+Math.random()*0.4,0.4+Math.random()*0.3),new THREE.MeshLambertMaterial({color:0x908070}));
+  s.rotation.x=-Math.PI/2; s.position.set(-14+Math.random()*28,0.02,-2+Math.random()*4); scene.add(s);
+}
+
+// ============================================================
+// BUILDINGS with texture facades
+// ============================================================
+const bldMat = new THREE.MeshLambertMaterial({color:0xf0e8d8});
+const roofMat = new THREE.MeshLambertMaterial({color:0x5a4a3a});
+const doorMat = new THREE.MeshLambertMaterial({color:0x6a4a2a});
+const winMat = new THREE.MeshLambertMaterial({color:0x88ccee});
+const woodMat = new THREE.MeshLambertMaterial({color:0x8a6a4a});
+const lanMat = new THREE.MeshLambertMaterial({color:0xe74c3c, emissive:0x991111, emissiveIntensity:0.3});
+const goldMat = new THREE.MeshLambertMaterial({color:0xffd700, emissive:0x886600, emissiveIntensity:0.2});
+
+// Street scene background images as billboard behind buildings
+const bgImages = [
+  {src:'img/renmin-road.png', x:0, z:-7.5, w:30, h:8},
+];
+bgImages.forEach(bg => {
+  const tex = texLoader.load(bg.src);
+  const mat = new THREE.MeshBasicMaterial({map:tex, transparent:true, side:THREE.DoubleSide});
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(bg.w, bg.h), mat);
+  mesh.position.set(bg.x, bg.h/2, bg.z);
+  scene.add(mesh);
+});
+
+function mkBuilding(x, z, w, h, d, sign) {
+  const g = new THREE.Group();
+  // Wall
+  const wall = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), bldMat);
+  wall.position.y=h/2; wall.castShadow=true; wall.receiveShadow=true; g.add(wall);
+  // Roof
+  const rs = new THREE.Shape();
+  rs.moveTo(-w/2-0.3,0); rs.lineTo(0,1.2); rs.lineTo(w/2+0.3,0);
+  const rm = new THREE.Mesh(new THREE.ExtrudeGeometry(rs,{depth:d+0.4,bevelEnabled:false}), roofMat);
+  rm.position.set(0,h,-d/2-0.2); rm.castShadow=true; g.add(rm);
+  // Roof edge
+  var re=new THREE.Mesh(new THREE.BoxGeometry(w+1,0.15,d+0.6),new THREE.MeshLambertMaterial({color:0x6a5a4a}));
+  re.position.set(0,h+0.05,0); g.add(re);
+  // Door
+  const door=new THREE.Mesh(new THREE.BoxGeometry(0.8,1.6,0.1),doorMat);
+  door.position.set(0,0.8,d/2+0.05); g.add(door);
+  var knob=new THREE.Mesh(new THREE.SphereGeometry(0.06),goldMat);
+  knob.position.set(0.25,0.8,d/2+0.12); g.add(knob);
+  // Windows
+  [-w/4,w/4].forEach(wx=>{
+    var wf=new THREE.Mesh(new THREE.BoxGeometry(0.7,0.6,0.05),woodMat);
+    wf.position.set(wx,h*0.65,d/2+0.02); g.add(wf);
+    var wg=new THREE.Mesh(new THREE.BoxGeometry(0.6,0.5,0.08),winMat);
+    wg.position.set(wx,h*0.65,d/2+0.04); g.add(wg);
+  });
+  // Lanterns
+  [-w/3,w/3].forEach(lx=>{
+    var ln=new THREE.Mesh(new THREE.SphereGeometry(0.2,8,8),lanMat);
+    ln.position.set(lx,h+0.3,d/2+0.3); g.add(ln);
+  });
+  g.position.set(x,0,z);
+  return g;
+}
+
+// Left row
+[{x:-8,w:3.5,h:4},{x:-4,w:3,h:3.5},{x:0,w:4,h:5},{x:4.5,w:3,h:3.8},{x:8,w:3.5,h:4.2}].forEach(b=>{
+  scene.add(mkBuilding(b.x,-7,b.w,b.h,3));
+});
+// Right row
+[{x:-7,w:3,h:3.5},{x:-3,w:3.5,h:4},{x:1,w:3,h:3.8},{x:5,w:4,h:4.5},{x:9,w:3,h:3.5}].forEach(b=>{
+  const bld=mkBuilding(b.x,7,b.w,b.h,3);
+  bld.rotation.y=Math.PI; scene.add(bld);
+});
+
+// Trees
+const treeMat=new THREE.MeshLambertMaterial({color:0x3a8a4a});
+const trunkMat2=new THREE.MeshLambertMaterial({color:0x6a4a2a});
+[[-12,-3,1],[-6,4,0.8],[3,-3.5,1.1],[10,4,0.9],[15,-3,0.7]].forEach(([tx,tz,s])=>{
+  const g=new THREE.Group();
+  var tk=new THREE.Mesh(new THREE.CylinderGeometry(0.15*s,0.2*s,2*s),trunkMat2);
+  tk.position.set(0,s,0); g.add(tk);
+  [0,0.5*s,-0.3*s].forEach((dy,i)=>{
+    const c=new THREE.Mesh(new THREE.SphereGeometry((1.2-i*0.2)*s,8,8),treeMat);
+    c.position.set((i-1)*0.3*s,2.2*s+dy,(i-1)*0.2*s); c.castShadow=true; g.add(c);
+  });
+  g.position.set(tx,0,tz); scene.add(g);
+});
+
+// Mountains
+[[-15,0,-25],[0,0,-30],[18,0,-22]].forEach(p=>{
+  const mt=new THREE.Mesh(new THREE.ConeGeometry(8,12,6),new THREE.MeshLambertMaterial({color:0x5a8a6a}));
+  mt.position.set(...p); mt.scale.set(1+Math.random()*0.5,0.8+Math.random()*0.4,1); scene.add(mt);
+});
+// ============================================================
+// ADVANCED CHARACTER BUILDER
+// ============================================================
+function createPerson(opts={}) {
+  const g = new THREE.Group();
+  const s = opts.scale || 1;
+
+  // Materials
+  const skinMat = new THREE.MeshLambertMaterial({color: opts.skin || 0xf4c89a});
+  const hairMat = new THREE.MeshLambertMaterial({color: opts.hair || 0x3a2a1a});
+  const shirtMat = new THREE.MeshLambertMaterial({color: opts.shirt || 0x4a90d9});
+  const pantsMat = new THREE.MeshLambertMaterial({color: opts.pants || 0x2c3e50});
+  const shoeMat = new THREE.MeshLambertMaterial({color: opts.shoes || 0x1a1a1a});
+  const eyeWhite = new THREE.MeshLambertMaterial({color: 0xffffff});
+  const eyeBlack = new THREE.MeshLambertMaterial({color: 0x1a1a1a});
+  const lipMat = new THREE.MeshLambertMaterial({color: 0xc07060});
+
+  // === HEAD ===
+  const headG = new THREE.Group();
+  // Skull - slightly oval
+  const skull = new THREE.Mesh(new THREE.SphereGeometry(0.38*s, 16, 16), skinMat);
+  skull.scale.set(1, 1.08, 0.95);
+  headG.add(skull);
+
+  // Ears
+  [-1, 1].forEach(side => {
+    const ear = new THREE.Mesh(new THREE.SphereGeometry(0.08*s, 8, 8), skinMat);
+    ear.position.set(side*0.35*s, -0.02*s, 0);
+    ear.scale.set(0.6, 1, 0.7);
+    headG.add(ear);
+  });
+
+  // Eyes
+  [-0.12, 0.12].forEach(ex => {
+    // White
+    const white = new THREE.Mesh(new THREE.SphereGeometry(0.065*s, 8, 8), eyeWhite);
+    white.position.set(ex*s, 0.04*s, 0.32*s);
+    white.scale.set(1.2, 0.8, 0.5);
+    headG.add(white);
+    // Iris
+    const iris = new THREE.Mesh(new THREE.SphereGeometry(0.04*s, 8, 8), new THREE.MeshLambertMaterial({color: opts.eyeColor || 0x3a2a1a}));
+    iris.position.set(ex*s, 0.04*s, 0.35*s);
+    headG.add(iris);
+    // Pupil
+    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.02*s, 6, 6), eyeBlack);
+    pupil.position.set(ex*s, 0.04*s, 0.37*s);
+    headG.add(pupil);
+    // Eyelid
+    const lid = new THREE.Mesh(new THREE.SphereGeometry(0.07*s, 8, 4, 0, Math.PI*2, 0, Math.PI*0.5), skinMat);
+    lid.position.set(ex*s, 0.06*s, 0.32*s);
+    lid.scale.set(1.2, 0.5, 0.5);
+    headG.add(lid);
+  });
+
+  // Eyebrows
+  [-0.12, 0.12].forEach(ex => {
+    const brow = new THREE.Mesh(new THREE.BoxGeometry(0.12*s, 0.02*s, 0.03*s), hairMat);
+    brow.position.set(ex*s, 0.14*s, 0.33*s);
+    brow.rotation.z = ex > 0 ? -0.1 : 0.1;
+    headG.add(brow);
+  });
+
+  // Nose
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.04*s, 0.1*s, 6), skinMat);
+  nose.position.set(0, -0.02*s, 0.38*s);
+  nose.rotation.x = -Math.PI*0.1;
+  headG.add(nose);
+
+  // Mouth
+  const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.1*s, 0.025*s, 0.02*s), lipMat);
+  mouth.position.set(0, -0.12*s, 0.34*s);
+  headG.add(mouth);
+
+  // Cheeks (blush)
+  if(opts.blush) {
+    const blushMat = new THREE.MeshLambertMaterial({color: 0xf0a0a0, transparent: true, opacity: 0.4});
+    [-0.18, 0.18].forEach(cx => {
+      const ch = new THREE.Mesh(new THREE.SphereGeometry(0.06*s, 8, 8), blushMat);
+      ch.position.set(cx*s, -0.04*s, 0.3*s);
+      ch.scale.set(1, 0.7, 0.3);
+      headG.add(ch);
+    });
+  }
+
+  // === HAIR STYLES ===
+  if(opts.hairStyle === 'old') {
+    // Short gray/white hair, receding
+    const top = new THREE.Mesh(new THREE.SphereGeometry(0.39*s, 12, 12, 0, Math.PI*2, 0, Math.PI*0.45), hairMat);
+    top.position.y = 0.04*s;
+    headG.add(top);
+    // Side hair
+    [-1,1].forEach(side => {
+      const sh = new THREE.Mesh(new THREE.BoxGeometry(0.06*s, 0.2*s, 0.15*s), hairMat);
+      sh.position.set(side*0.34*s, -0.05*s, 0.05*s);
+      headG.add(sh);
+    });
+  } else if(opts.hairStyle === 'ponytail') {
+    // Female ponytail
+    const top = new THREE.Mesh(new THREE.SphereGeometry(0.4*s, 12, 12, 0, Math.PI*2, 0, Math.PI*0.55), hairMat);
+    top.position.y = 0.02*s;
+    headG.add(top);
+    // Bangs
+    const bangs = new THREE.Mesh(new THREE.BoxGeometry(0.5*s, 0.08*s, 0.15*s), hairMat);
+    bangs.position.set(0, 0.2*s, 0.25*s);
+    headG.add(bangs);
+    // Ponytail
+    const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.06*s, 0.04*s, 0.5*s, 8), hairMat);
+    tail.position.set(0, -0.1*s, -0.3*s);
+    tail.rotation.x = 0.3;
+    headG.add(tail);
+    // Hair tie
+    const tie = new THREE.Mesh(new THREE.TorusGeometry(0.07*s, 0.02*s, 6, 8), new THREE.MeshLambertMaterial({color: 0xe74c3c}));
+    tie.position.set(0, 0.1*s, -0.32*s);
+    tie.rotation.x = Math.PI*0.5;
+    headG.add(tie);
+  } else if(opts.hairStyle === 'fisherman') {
+    // Very short buzz cut
+    const top = new THREE.Mesh(new THREE.SphereGeometry(0.39*s, 12, 12, 0, Math.PI*2, 0, Math.PI*0.4), hairMat);
+    top.position.y = 0.04*s;
+    headG.add(top);
+  } else {
+    // Default medium hair
+    const top = new THREE.Mesh(new THREE.SphereGeometry(0.4*s, 12, 12, 0, Math.PI*2, 0, Math.PI*0.55), hairMat);
+    top.position.y = 0.02*s;
+    headG.add(top);
+    [-1,1].forEach(side => {
+      const sh = new THREE.Mesh(new THREE.BoxGeometry(0.06*s, 0.25*s, 0.18*s), hairMat);
+      sh.position.set(side*0.35*s, -0.08*s, 0.05*s);
+      headG.add(sh);
+    });
+  }
+
+  headG.position.y = 2.1*s;
+  g.add(headG);
+
+  // === HAT ===
+  if(opts.hatStyle === 'straw') {
+    // Straw hat / 斗笠
+    const hatMat = new THREE.MeshLambertMaterial({color: 0xc8a868});
+    const brim = new THREE.Mesh(new THREE.ConeGeometry(0.6*s, 0.25*s, 16), hatMat);
+    brim.position.set(0, 2.55*s, 0);
+    g.add(brim);
+    // String
+    const str = new THREE.Mesh(new THREE.CylinderGeometry(0.01*s, 0.01*s, 0.3*s), new THREE.MeshLambertMaterial({color: 0x8a7a5a}));
+    str.position.set(0.2*s, 2.3*s, 0.2*s);
+    str.rotation.z = 0.3;
+    g.add(str);
+  } else if(opts.hatStyle === 'beret') {
+    const hatMat = new THREE.MeshLambertMaterial({color: opts.hatColor || 0x4a6fa5});
+    const beret = new THREE.Mesh(new THREE.SphereGeometry(0.3*s, 12, 8, 0, Math.PI*2, 0, Math.PI*0.5), hatMat);
+    beret.position.set(0.05*s, 2.45*s, 0);
+    beret.scale.set(1.3, 0.6, 1.3);
+    g.add(beret);
+  }
+
+  // === NECK ===
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.1*s, 0.12*s, 0.2*s, 8), skinMat);
+  neck.position.y = 1.78*s;
+  g.add(neck);
+
+  // === BODY / TORSO ===
+  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.65*s, 0.85*s, 0.38*s), shirtMat);
+  torso.position.y = 1.4*s;
+  torso.castShadow = true;
+  g.add(torso);
+
+  // Collar
+  if(opts.collar !== false) {
+    const collarMat = new THREE.MeshLambertMaterial({color: opts.collarColor || 0xffffff});
+    const collar = new THREE.Mesh(new THREE.TorusGeometry(0.18*s, 0.03*s, 6, 12, Math.PI), collarMat);
+    collar.position.set(0, 1.78*s, 0.12*s);
+    collar.rotation.x = -0.3;
+    g.add(collar);
+  }
+
+  // Shirt detail - buttons or center line
+  if(opts.buttons) {
+    const btnMat = new THREE.MeshLambertMaterial({color: 0xffd700});
+    for(let i=0; i<3; i++) {
+      const btn = new THREE.Mesh(new THREE.SphereGeometry(0.02*s, 6, 6), btnMat);
+      btn.position.set(0, 1.65*s - i*0.15*s, 0.2*s);
+      g.add(btn);
+    }
+  }
+
+  // Belt
+  if(opts.belt !== false) {
+    const beltMat = new THREE.MeshLambertMaterial({color: opts.beltColor || 0x5a3a1a});
+    const belt = new THREE.Mesh(new THREE.BoxGeometry(0.68*s, 0.06*s, 0.4*s), beltMat);
+    belt.position.y = 1.0*s;
+    g.add(belt);
+    // Buckle
+    const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.08*s, 0.06*s, 0.04*s), new THREE.MeshLambertMaterial({color: 0xc0a040}));
+    buckle.position.set(0, 1.0*s, 0.22*s);
+    g.add(buckle);
+  }
+
+  // === ARMS ===
+  const armGeo = new THREE.CylinderGeometry(0.07*s, 0.06*s, 0.65*s, 8);
+  // Upper arms (shirt color)
+  const lUpperArm = new THREE.Mesh(new THREE.CylinderGeometry(0.09*s, 0.08*s, 0.35*s, 8), shirtMat);
+  lUpperArm.position.set(-0.42*s, 1.55*s, 0);
+  g.add(lUpperArm);
+  const rUpperArm = new THREE.Mesh(new THREE.CylinderGeometry(0.09*s, 0.08*s, 0.35*s, 8), shirtMat);
+  rUpperArm.position.set(0.42*s, 1.55*s, 0);
+  g.add(rUpperArm);
+  // Forearms (skin)
+  const lArm = new THREE.Mesh(armGeo, skinMat);
+  lArm.position.set(-0.42*s, 1.2*s, 0);
+  lArm.castShadow = true;
+  g.add(lArm);
+  const rArm = new THREE.Mesh(armGeo, skinMat);
+  rArm.position.set(0.42*s, 1.2*s, 0);
+  rArm.castShadow = true;
+  g.add(rArm);
+
+  // Hands
+  [-0.42, 0.42].forEach(hx => {
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.06*s, 8, 8), skinMat);
+    hand.position.set(hx*s, 0.85*s, 0);
+    g.add(hand);
+  });
+
+  // === LEGS ===
+  const legGeo = new THREE.CylinderGeometry(0.1*s, 0.08*s, 0.7*s, 8);
+  const lLeg = new THREE.Mesh(legGeo, pantsMat);
+  lLeg.position.set(-0.16*s, 0.55*s, 0);
+  lLeg.castShadow = true;
+  g.add(lLeg);
+  const rLeg = new THREE.Mesh(legGeo, pantsMat);
+  rLeg.position.set(0.16*s, 0.55*s, 0);
+  rLeg.castShadow = true;
+  g.add(rLeg);
+
+  // === SHOES ===
+  [-0.16, 0.16].forEach(sx => {
+    const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.14*s, 0.1*s, 0.24*s), shoeMat);
+    shoe.position.set(sx*s, 0.15*s, 0.03*s);
+    g.add(shoe);
+    // Sole
+    const sole = new THREE.Mesh(new THREE.BoxGeometry(0.15*s, 0.03*s, 0.25*s), new THREE.MeshLambertMaterial({color: 0x111111}));
+    sole.position.set(sx*s, 0.09*s, 0.03*s);
+    g.add(sole);
+  });
+
+  // === ACCESSORIES ===
+
+  // Backpack
+  if(opts.backpack) {
+    const bpMat = new THREE.MeshLambertMaterial({color: opts.backpackColor || 0xe67e22});
+    const bp = new THREE.Mesh(new THREE.BoxGeometry(0.42*s, 0.55*s, 0.2*s), bpMat);
+    bp.position.set(0, 1.45*s, -0.28*s);
+    bp.castShadow = true;
+    g.add(bp);
+    // Flap
+    const flap = new THREE.Mesh(new THREE.BoxGeometry(0.42*s, 0.15*s, 0.04*s), new THREE.MeshLambertMaterial({color: opts.backpackColor2 || 0xd35400}));
+    flap.position.set(0, 1.68*s, -0.2*s);
+    g.add(flap);
+    // Straps
+    const strapMat = new THREE.MeshLambertMaterial({color: opts.backpackColor2 || 0xd35400});
+    [-0.14, 0.14].forEach(sx => {
+      const strap = new THREE.Mesh(new THREE.BoxGeometry(0.04*s, 0.5*s, 0.03*s), strapMat);
+      strap.position.set(sx*s, 1.5*s, -0.08*s);
+      g.add(strap);
+    });
+  }
+
+  // Apron (for 杨师傅)
+  if(opts.apron) {
+    const apronMat = new THREE.MeshLambertMaterial({color: opts.apronColor || 0x1a4a8a});
+    const apron = new THREE.Mesh(new THREE.BoxGeometry(0.5*s, 0.6*s, 0.05*s), apronMat);
+    apron.position.set(0, 1.15*s, 0.22*s);
+    g.add(apron);
+    // Apron strings
+    const strMat = new THREE.MeshLambertMaterial({color: 0xffffff});
+    const str = new THREE.Mesh(new THREE.TorusGeometry(0.2*s, 0.015*s, 4, 12, Math.PI), strMat);
+    str.position.set(0, 1.45*s, 0.2*s);
+    g.add(str);
+    // Tie-dye pattern dots on apron
+    for(let i=0; i<5; i++) {
+      const dot = new THREE.Mesh(new THREE.CircleGeometry(0.04*s, 8), new THREE.MeshLambertMaterial({color: 0xffffff, side: THREE.DoubleSide}));
+      dot.position.set((Math.random()-0.5)*0.3*s, 1.0*s+Math.random()*0.3*s, 0.25*s);
+      g.add(dot);
+    }
+  }
+
+  // Camera (for 小雨)
+  if(opts.camera) {
+    const camMat = new THREE.MeshLambertMaterial({color: 0x2a2a2a});
+    const camBody = new THREE.Mesh(new THREE.BoxGeometry(0.18*s, 0.12*s, 0.1*s), camMat);
+    camBody.position.set(0.15*s, 1.2*s, 0.2*s);
+    g.add(camBody);
+    const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.04*s, 0.05*s, 0.08*s, 8), camMat);
+    lens.position.set(0.15*s, 1.2*s, 0.28*s);
+    lens.rotation.x = Math.PI/2;
+    g.add(lens);
+    // Strap
+    const strapMat2 = new THREE.MeshLambertMaterial({color: 0xe74c3c});
+    const strap = new THREE.Mesh(new THREE.TorusGeometry(0.25*s, 0.015*s, 4, 16, Math.PI*1.2), strapMat2);
+    strap.position.set(0.1*s, 1.45*s, 0.1*s);
+    strap.rotation.y = 0.3;
+    g.add(strap);
+  }
+
+  // Fishing rod (for 李伯)
+  if(opts.fishingRod) {
+    const rodMat = new THREE.MeshLambertMaterial({color: 0x8a6a3a});
+    const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.02*s, 0.015*s, 2.5*s, 6), rodMat);
+    rod.position.set(0.5*s, 1.6*s, 0);
+    rod.rotation.z = -0.3;
+    rod.rotation.x = 0.15;
+    g.add(rod);
+    // Line
+    const lineMat = new THREE.MeshBasicMaterial({color: 0xcccccc});
+    const line = new THREE.Mesh(new THREE.CylinderGeometry(0.005*s, 0.005*s, 1.5*s, 4), lineMat);
+    line.position.set(0.9*s, 2.2*s, 0.3*s);
+    line.rotation.z = 0.5;
+    g.add(line);
+  }
+
+  // Cloth in hand (for 杨师傅)
+  if(opts.cloth) {
+    const clothMat = new THREE.MeshLambertMaterial({color: 0x1a4a8a, side: THREE.DoubleSide});
+    const cloth = new THREE.Mesh(new THREE.PlaneGeometry(0.3*s, 0.4*s), clothMat);
+    cloth.position.set(-0.5*s, 1.1*s, 0.1*s);
+    cloth.rotation.y = 0.3;
+    g.add(cloth);
+    // White pattern on cloth
+    const pat = new THREE.Mesh(new THREE.CircleGeometry(0.08*s, 6), new THREE.MeshLambertMaterial({color: 0xffffff, side: THREE.DoubleSide}));
+    pat.position.set(-0.5*s, 1.15*s, 0.11*s);
+    pat.rotation.y = 0.3;
+    g.add(pat);
+  }
+
+  // Shadow
+  const shadow = new THREE.Mesh(
+    new THREE.CircleGeometry(0.4*s, 16),
+    new THREE.MeshBasicMaterial({color: 0, transparent: true, opacity: 0.2})
+  );
+  shadow.rotation.x = -Math.PI/2;
+  shadow.position.y = 0.01;
+  g.add(shadow);
+
+  // Store refs for animation
+  g.userData = {
+    headG, torso, lUpperArm, rUpperArm, lArm, rArm, lLeg, rLeg, s,
+    parts: g.children
+  };
+
+  return g;
+}
+
+// ============================================================
+// ANIMATION
+// ============================================================
+function animWalk(ch, t, spd) {
+  const d = ch.userData, s = d.s;
+  const sw = Math.sin(t * spd);
+  d.lUpperArm.rotation.x = sw * 0.4;
+  d.rUpperArm.rotation.x = -sw * 0.4;
+  d.lArm.rotation.x = sw * 0.3;
+  d.rArm.rotation.x = -sw * 0.3;
+  d.lLeg.rotation.x = -sw * 0.5;
+  d.rLeg.rotation.x = sw * 0.5;
+  const bob = Math.abs(Math.sin(t * spd * 2)) * 0.06 * s;
+  d.torso.position.y = 1.4*s + bob;
+  d.headG.position.y = 2.1*s + bob;
+}
+
+function animIdle(ch, t) {
+  const d = ch.userData, s = d.s;
+  const b = Math.sin(t * 2) * 0.02 * s;
+  d.torso.position.y = 1.4*s + b;
+  d.headG.position.y = 2.1*s + b;
+  d.lUpperArm.rotation.x = Math.sin(t*1.5) * 0.04;
+  d.rUpperArm.rotation.x = Math.sin(t*1.5+1) * 0.04;
+  d.lArm.rotation.x = Math.sin(t*1.5) * 0.03;
+  d.rArm.rotation.x = Math.sin(t*1.5+1) * 0.03;
+  d.lLeg.rotation.x = 0;
+  d.rLeg.rotation.x = 0;
+}
+// ============================================================
+// CREATE CHARACTERS
+// ============================================================
+
+// 玩家 - 年轻背包客
+const player = createPerson({
+  scale: 1,
+  skin: 0xf4c89a, hair: 0x3a2a1a, hairStyle: 'default',
+  shirt: 0xe67e22, pants: 0x34495e, shoes: 0x2c3e50,
+  backpack: true, backpackColor: 0xe67e22, backpackColor2: 0xd35400,
+  belt: true, collar: true, collarColor: 0xffffff,
+  buttons: false
+});
+player.position.set(0, 0, 2);
+player.castShadow = true;
+scene.add(player);
+
+// NPC configs
+const NPC_DATA = [
+  {
+    id: 'zharan', name: '杨师傅', title: '扎染传承人', bubble: '聊聊',
+    img: 'img/npc/zharan.png',
+    pos: [-5, 0, -1.5],
+    charOpts: {
+      scale: 1, skin: 0xd4a574, hair: 0x999999, hairStyle: 'old',
+      shirt: 0x2a5a9a, pants: 0x3a3a3a, shoes: 0x4a3a2a,
+      hatStyle: 'beret', hatColor: 0x4a6fa5,
+      apron: true, apronColor: 0x1a4a8a,
+      cloth: true, belt: true, collar: false,
+      buttons: true, eyeColor: 0x4a3a2a
+    }
+  },
+  {
+    id: 'wenyi', name: '小雨', title: '旅行摄影师', bubble: '嗨~',
+    img: 'img/npc/wenyi.png',
+    pos: [5, 0, -1.5],
+    charOpts: {
+      scale: 0.92, skin: 0xfce4c8, hair: 0x4a2a1a, hairStyle: 'ponytail',
+      shirt: 0xf0a0b0, pants: 0x6a8a6a, shoes: 0xc0846a,
+      camera: true, belt: true, beltColor: 0x8a6a4a,
+      collar: true, collarColor: 0xffffff,
+      blush: true, eyeColor: 0x3a2a1a
+    }
+  },
+  {
+    id: 'fisher', name: '李伯', title: '洱海渔民', bubble: '来坐',
+    img: 'img/npc/fisher.png',
+    pos: [0, 0, 2.5],
+    charOpts: {
+      scale: 1.02, skin: 0xb8865a, hair: 0x777777, hairStyle: 'fisherman',
+      shirt: 0x4a7a9a, pants: 0x3a4a3a, shoes: 0x3a2a1a,
+      hatStyle: 'straw',
+      fishingRod: true, belt: true, beltColor: 0x6a5a3a,
+      collar: false, buttons: false, eyeColor: 0x5a4a3a
+    }
+  }
+];
+
+const npcMeshes = [];
+NPC_DATA.forEach(npc => {
+  const mesh = createPerson(npc.charOpts);
+  mesh.position.set(...npc.pos);
+  mesh.castShadow = true;
+  scene.add(mesh);
+  npcMeshes.push({mesh, data: npc});
+});
+// ============================================================
+// DIALOGUE DATA
+// ============================================================
+const DLG = {
+  zharan:[
+    {id:'intro',text:'你好呀，年轻人！我是杨师傅，做扎染做了四十年了。蓝白相间的花纹，全是手工一针一线扎出来的。',
+     choices:[{text:'扎染怎么做？',next:'process'},{text:'可以体验吗？',next:'try'},{text:'花纹有含义吗？',next:'pattern'}]},
+    {id:'process',text:'四步：画图案、扎线、浸染、拆线晾干。扎得紧不紧决定花纹清不清晰，要泡一天一夜。',
+     choices:[{text:'真有耐心',next:'patience'},{text:'我想试试！',next:'try'}]},
+    {id:'patience',text:'我师父说"染布如做人，沉得住气才出好活"。手工的温度是机器比不了的。',
+     choices:[{text:'说得真好',next:null,action:'getItem_wisdom'},{text:'我想学',next:'try'}]},
+    {id:'try',text:'好！给你一块小方巾，试试"蝴蝶纹"。把布对折，扎三个结……等染好了带走做纪念。',
+     choices:[{text:'太棒了！',next:null,action:'getItem_zharan,completeQuest_zharan'}]},
+    {id:'pattern',text:'蝴蝶代表爱情，梅花代表坚韧，八角花代表丰收。白族姑娘出嫁前都要亲手扎染头巾送新郎。',
+     choices:[{text:'好浪漫！',next:null},{text:'我也想做',next:'try'}]}
+  ],
+  wenyi:[
+    {id:'intro',text:'嗨！我叫小雨，成都来的，在大理待了三个月了……这地方有毒，来了不想走。',
+     choices:[{text:'有什么推荐？',next:'recommend'},{text:'拍了什么好照片？',next:'photo'},{text:'不用上班吗？',next:'work'}]},
+    {id:'recommend',text:'人民路必逛！然后租电动车环洱海130公里，日出去双廊，日落去龙龛码头！',
+     choices:[{text:'听着很棒！',next:'erhai'},{text:'还有呢？',next:'more'}]},
+    {id:'erhai',text:'环洱海一定要在海舌公园停一下，枯树林伸进洱海里，拍照超出片。',
+     choices:[{text:'记下了！',next:null,action:'getItem_guide'}]},
+    {id:'more',text:'苍山玉带路徒步也推荐，云在脚下飘。还有喜洲的破酥粑粑，一定要吃！',
+     choices:[{text:'好多想去的！',next:null,action:'getItem_guide'}]},
+    {id:'photo',text:'最满意的一张在双廊拍的——清晨洱海薄雾，小船划过，苍山轮廓刚亮起来。',
+     choices:[{text:'听着就很美',next:null}]},
+    {id:'work',text:'自由摄影师，走到哪拍到哪。大理随手一拍就是大片，生活成本还低。',
+     choices:[{text:'好羡慕',next:null}]}
+  ],
+  fisher:[
+    {id:'intro',text:'来坐下歇歇。我老李，在洱海打了一辈子鱼。现在改带游客看风景了，也挺好。',
+     choices:[{text:'水质怎么样？',next:'water'},{text:'以前怎么打鱼？',next:'fishing'},{text:'能坐船吗？',next:'boat'}]},
+    {id:'water',text:'比前些年好多了！政府下大力气治理，现在水又清了，能看到水底石头。',
+     choices:[{text:'保护环境值得',next:null},{text:'带我坐船吧',next:'boat'}]},
+    {id:'fishing',text:'天不亮出船，用祖传"八卦网"。运气好一网十几斤弓鱼，鲜得很。',
+     choices:[{text:'弓鱼是什么？',next:'gongyu'},{text:'还能吃到吗？',next:'eat'}]},
+    {id:'gongyu',text:'洱海特有的，身子弯弯像弓。现在是保护鱼种了，希望以后能多起来。',
+     choices:[{text:'希望如此',next:null}]},
+    {id:'eat',text:'野生的没了，养殖的有。去古城"老李酸辣鱼"，我侄子的店，说老李介绍的打折。',
+     choices:[{text:'一定去！',next:null,action:'getItem_fishcard'}]},
+    {id:'boat',text:'走！带你去湖心看看。太阳斜照苍山，洱海变金色。上船！',
+     choices:[{text:'出发！',next:null,action:'getItem_boatride,completeQuest_erhai'}]}
+  ]
+};
+const QUESTS={zharan:{name:'扎染体验',desc:'跟杨师傅学扎染',reward:'🧵 扎染方巾'},erhai:{name:'洱海泛舟',desc:'跟李伯游洱海',reward:'🚣 船票'}};
+const ITEMS={zharan:{name:'扎染方巾',icon:'🧵'},wisdom:{name:'杨师傅的话',icon:'💬'},guide:{name:'大理攻略',icon:'📝'},fishcard:{name:'酸辣鱼券',icon:'🐟'},boatride:{name:'洱海船票',icon:'🚣'}};
+
+// ============================================================
+// STATE & INPUT
+// ============================================================
+let inDlg=false, dlgNPC=null, dlgNode=null, typeTimer=null, nearNPC=null;
+let quests={zharan:true,erhai:true}, doneQ={}, bag=[];
+const keys={};
+const pSpeed=0.08;
+let camAngleY=0, clickTarget=null, isDrag=false, lastMX=0, bobPhase=0;
+
+addEventListener('keydown',e=>{keys[e.key]=true;if(e.key===' '||e.key==='Enter'){e.preventDefault();tryInteract();}if(e.key==='Escape'&&inDlg)closeDlg();});
+addEventListener('keyup',e=>{keys[e.key]=false;});
+renderer.domElement.addEventListener('mousedown',e=>{isDrag=true;lastMX=e.clientX;});
+addEventListener('mousemove',e=>{if(isDrag){camAngleY+=(e.clientX-lastMX)*0.005;lastMX=e.clientX;}});
+addEventListener('mouseup',()=>isDrag=false);
+let touchSX=0;
+renderer.domElement.addEventListener('touchstart',e=>{if(e.touches.length===1)touchSX=e.touches[0].clientX;});
+renderer.domElement.addEventListener('touchmove',e=>{if(e.touches.length===1){camAngleY+=(e.touches[0].clientX-touchSX)*0.005;touchSX=e.touches[0].clientX;}});
+// Joystick
+var joyBase=document.getElementById('joy-base'),joyStick=document.getElementById('joy-stick');
+var joyX=0,joyY=0,joyActive=false,joyTouchId=null;
+if(joyBase){
+  joyBase.addEventListener('touchstart',function(e){e.preventDefault();var t=e.changedTouches[0];joyTouchId=t.identifier;joyActive=true;updateJoy(t);});
+  joyBase.addEventListener('touchmove',function(e){e.preventDefault();for(var i=0;i<e.changedTouches.length;i++){if(e.changedTouches[i].identifier===joyTouchId)updateJoy(e.changedTouches[i]);}});
+  joyBase.addEventListener('touchend',function(e){for(var i=0;i<e.changedTouches.length;i++){if(e.changedTouches[i].identifier===joyTouchId){joyActive=false;joyX=0;joyY=0;joyTouchId=null;joyStick.style.transform='translate(-50%,-50%)';break;}}});
+  joyBase.addEventListener('touchcancel',function(){joyActive=false;joyX=0;joyY=0;joyTouchId=null;joyStick.style.transform='translate(-50%,-50%)';});
+}
+function updateJoy(touch){var rect=joyBase.getBoundingClientRect();var cx=rect.left+rect.width/2,cy=rect.top+rect.height/2;var dx=touch.clientX-cx,dy=touch.clientY-cy;var dist=Math.sqrt(dx*dx+dy*dy);var maxR=rect.width/2-25;if(dist>maxR){dx=dx/dist*maxR;dy=dy/dist*maxR;}joyX=dx/maxR;joyY=dy/maxR;joyStick.style.transform='translate(calc(-50% + '+dx+'px), calc(-50% + '+dy+'px))';}
+
+renderer.domElement.addEventListener('dblclick',e=>{
+  if(inDlg)return;
+  const mouse=new THREE.Vector2((e.clientX/innerWidth)*2-1,-(e.clientY/innerHeight)*2+1);
+  const rc=new THREE.Raycaster();rc.setFromCamera(mouse,camera);
+  const hits=rc.intersectObject(ground);
+  if(hits.length>0){clickTarget=hits[0].point.clone();clickTarget.y=0;}
+});
+window.tryInteract=()=>{if(nearNPC&&!inDlg)openDlg(nearNPC);};
+
+// ============================================================
+// GAME LOOP
+// ============================================================
+const clock=new THREE.Clock();
+
+function animate(){
+  requestAnimationFrame(animate);
+  const dt=clock.getDelta();
+  const time=clock.getElapsedTime();
+
+  if(!inDlg){
+    let dx=0,dz=0;
+    if(keys.ArrowUp||keys.w)dz=-1;
+    if(keys.ArrowDown||keys.s)dz=1;
+    if(keys.ArrowLeft||keys.a)dx=-1;
+    if(keys.ArrowRight||keys.d)dx=1;
+  if(joyActive){dx=joyX;dz=joyY;}
+    const camDir=new THREE.Vector3(-Math.sin(camAngleY),0,-Math.cos(camAngleY));
+    const camRight=new THREE.Vector3(Math.cos(camAngleY),0,-Math.sin(camAngleY));
+    const moveDir=new THREE.Vector3();
+    moveDir.addScaledVector(camDir,dz);moveDir.addScaledVector(camRight,dx);
+    let moving=moveDir.length()>0;
+
+    if(clickTarget&&!moving){
+      const toT=clickTarget.clone().sub(player.position);toT.y=0;
+      if(toT.length()>0.2){moveDir.copy(toT.normalize());moving=true;}else clickTarget=null;
+    }
+
+    if(moving){
+      moveDir.normalize();
+      player.position.x+=moveDir.x*pSpeed;
+      player.position.z+=moveDir.z*pSpeed;
+      player.position.x=Math.max(-18,Math.min(18,player.position.x));
+      player.position.z=Math.max(-5.5,Math.min(5.5,player.position.z));
+      player.rotation.y=Math.atan2(moveDir.x,moveDir.z);
+      animWalk(player,time,10);
+    } else {
+      clickTarget=null;
+      animIdle(player,time);
+    }
+  } else {
+    animIdle(player,time);
+  }
+
+  // NPC idle + face player
+  npcMeshes.forEach(({mesh},i)=>{
+    animIdle(mesh,time+i*1.5);
+    const toP=new THREE.Vector3().subVectors(player.position,mesh.position);
+    toP.y=0;
+    if(toP.length()>0.1)mesh.rotation.y=Math.atan2(toP.x,toP.z);
+  });
+
+  // Camera
+  const camX=player.position.x+Math.sin(camAngleY)*7;
+  const camZ=player.position.z+Math.cos(camAngleY)*7;
+  // Keep camera inside street (between buildings)
+  const clampZ = Math.max(-5.5, Math.min(5.5, camZ));
+  camera.position.lerp(new THREE.Vector3(camX, 3.5, clampZ), 0.06);
+  camera.lookAt(player.position.x, 1, player.position.z);
+
+  // NPC proximity
+  nearNPC=null;
+  const ipEl=document.getElementById('interact');
+  ipEl.style.display='none';
+  if(!inDlg){
+    npcMeshes.forEach(({mesh,data})=>{
+      const dist=player.position.distanceTo(mesh.position);
+      if(dist<3){
+        nearNPC=data;
+        const pos=mesh.position.clone();pos.y=3;
+        const screen=pos.project(camera);
+        if(screen.z<1){
+          const sx=(screen.x*0.5+0.5)*innerWidth;
+          const sy=(-screen.y*0.5+0.5)*innerHeight;
+          ipEl.style.display='block';
+          ipEl.style.left=sx+'px';
+          ipEl.style.top=(sy-10)+'px';
+          ipEl.querySelector('.ip-box').textContent=innerWidth<768?'点击对话':'空格 对话';
+        }
+      }
+    });
+  }
+  updateLabels();
+  renderer.render(scene,camera);
+}
+
+function updateLabels(){
+  const el=document.getElementById('npc-labels');el.innerHTML='';
+  npcMeshes.forEach(({mesh,data})=>{
+    const dist=player.position.distanceTo(mesh.position);
+    if(dist>15)return;
+    const pos=mesh.position.clone();pos.y=3.2;
+    const screen=pos.project(camera);
+    if(screen.z>1)return;
+    const sx=(screen.x*0.5+0.5)*innerWidth;
+    const sy=(-screen.y*0.5+0.5)*innerHeight;
+    const div=document.createElement('div');div.className='npc-label';
+    div.style.left=sx+'px';div.style.top=sy+'px';
+    div.innerHTML=`${!inDlg?`<div class="nl-bubble">${data.bubble}</div>`:''}
+      <div class="nl-name">${data.name} · ${data.title}</div>`;
+    el.appendChild(div);
+  });
+}
+
+// ============================================================
+// DIALOGUE
+// ============================================================
+function openDlg(npc){
+  if(inDlg)return;inDlg=true;dlgNPC=npc;dlgNode='intro';clickTarget=null;
+  document.getElementById('dlg-img').src=npc.img;
+  document.getElementById('dlg-name').textContent=npc.name;
+  document.getElementById('dlg').classList.add('open');
+  showNode();
+}
+function showNode(){
+  const nodes=DLG[dlgNPC.id],node=nodes.find(n=>n.id===dlgNode);
+  if(!node){closeDlg();return;}
+  const el=document.getElementById('dlg-text');el.innerHTML='';
+  if(typeTimer)clearTimeout(typeTimer);
+  const chars=node.text.split('');let i=0;
+  document.getElementById('dlg-choices').innerHTML='';
+  el.onclick=()=>{if(i<chars.length){clearTimeout(typeTimer);el.innerHTML=node.text;i=chars.length;showChoices(node.choices);}};
+  function tp(){
+    if(i<chars.length){const s=document.createElement('span');s.className='ch';s.textContent=chars[i];el.appendChild(s);i++;typeTimer=setTimeout(tp,25);}
+    else showChoices(node.choices);
+  }
+  tp();
+}
+function showChoices(ch){
+  const el=document.getElementById('dlg-choices');el.innerHTML='';if(!ch)return;
+  ch.forEach((c,i)=>{const b=document.createElement('button');b.className='dlg-choice';b.innerHTML=`<span class="num">${i+1}</span>${c.text}`;b.onclick=()=>pickChoice(c);el.appendChild(b);});
+}
+function pickChoice(c){
+  if(c.action)c.action.split(',').forEach(doAction);
+  if(c.next){dlgNode=c.next;showNode();}else closeDlg();
+}
+window.closeDlg=()=>{inDlg=false;dlgNPC=null;if(typeTimer)clearTimeout(typeTimer);document.getElementById('dlg').classList.remove('open');};
+function doAction(a){
+  if(a.startsWith('completeQuest_')){
+    const q=a.replace('completeQuest_','');delete quests[q];doneQ[q]=true;updateUI();
+    document.getElementById('task-sub').textContent=`【${QUESTS[q].name}】${QUESTS[q].desc}`;
+    document.getElementById('task-reward').textContent=`奖励：${QUESTS[q].reward}`;
+    document.getElementById('task-ov').classList.add('open');
+  }else if(a.startsWith('getItem_')){
+    const it=a.replace('getItem_','');
+    if(!bag.includes(it)){bag.push(it);renderBag();notify(`获得 ${ITEMS[it].icon} ${ITEMS[it].name}`);}
+  }
+}
+window.closeTask=()=>{document.getElementById('task-ov').classList.remove('open');};
+function updateUI(){
+  const qk=Object.keys(quests);
+  const qEl=document.getElementById('quest-text');
+  if(qk.length){const q=QUESTS[qk[0]];qEl.textContent=`【${q.name}】${q.desc}`;}
+  else if(Object.keys(doneQ).length>=2)qEl.textContent='🎉 探索完成！';
+  else qEl.textContent='走近NPC按空格对话';
+}
+function renderBag(){
+  document.getElementById('inv-bar').innerHTML=bag.map(id=>`<div class="inv-slot">${ITEMS[id].icon}<span class="tip">${ITEMS[id].name}</span></div>`).join('');
+}
+function notify(t){const n=document.createElement('div');n.className='notif';n.textContent=t;document.body.appendChild(n);setTimeout(()=>n.remove(),3000);}
+
+// ============================================================
+// INIT
+// ============================================================
+updateUI();
+animate();
+setTimeout(()=>document.getElementById('loading').classList.add('hide'),800);
+</script></body></html>

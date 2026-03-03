@@ -1,0 +1,225 @@
+=== Starting batch image generation ===
+Time: Tue Feb 24 06:01:43 PM CST 2026
+
+--- NPC Avatars ---
+GENERATING: npcs/priest_v2.png
+  Prompt: 水墨风格游戏角色立绘，中国古代庙祝道长，中年儒雅，青色道袍，手持拂尘，庄重肃穆，关帝庙背景隐约可见，高品质插画
+  OK: saved to npcs/priest_v2.png (172K)
+  Waiting 20s before next request...
+GENERATING: npcs/grandma_v2.png
+  Prompt: 水墨风格游戏角色立绘，中国古代慈祥老太太，围裙发髻，手端一盘金黄虾饼，温暖笑容，街边小吃摊背景，高品质插画
+  OK: saved to npcs/grandma_v2.png (156K)
+  Waiting 20s before next request...
+--- Food ---
+SKIP: food/shrimp_cake.png (already exists)
+SKIP: food/shibing.png (already exists)
+SKIP: food/fishball.png (already exists)
+SKIP: food/seafood_noodle.png (already exists)
+GENERATING: food/maixiagao.png
+  Prompt: 水墨风格美食插画，麦虾糕，面糊片状如虾配鲜蔬海味，砂锅，米色背景
+  OK: saved to food/maixiagao.png (144K)
+  Waiting 20s before next request...
+GENERATING: food/tangci.png
+  Prompt: 水墨风格美食插画，糖糍，糯米裹黄豆粉红糖，软糯圆球，米色背景
+  OK: saved to food/tangci.png (120K)
+  Waiting 20s before next request...
+GENERATING: food/qingtuanzi.png
+  Prompt: 水墨风格美食插画，青团子，碧绿如玉糯米团，艾草清香，米色背景
+  OK: saved to food/qingtuanzi.png (120K)
+  Waiting 20s before next request...
+GENERATING: food/haishenzhou.png
+  Prompt: 水墨风格美食插画，海参粥，砂锅慢熬粳米粥配海参，米色背景
+  OK: saved to food/haishenzhou.png (148K)
+  Waiting 20s before next request...
+GENERATING: food/kaoyouyu.png
+  Prompt: 水墨风格美食插画，烤鱿鱼串，炭火微焦刷酱料，夜市氛围，米色背景
+  OK: saved to food/kaoyouyu.png (188K)
+  Waiting 20s before next request...
+GENERATING: food/yugeng.png
+  Prompt: 水墨风格美食插画，象山鱼羹，鲜鱼茸勾芡成羹撒蛋丝香菜，米色背景
+  OK: saved to food/yugeng.png (136K)
+  Waiting 20s before next request...
+GENERATING: food/niangao_jiao.png
+  Prompt: 水墨风格美食插画，年糕饺，金黄煎制年糕皮包馅，米色背景
+  OK: saved to food/niangao_jiao.png (140K)
+  Waiting 20s before next request...
+GENERATING: food/xunyu.png
+  Prompt: 水墨风格美食插画，熏鱼，红亮色泽油炸鱼块浸卤汁，米色背景
+  OK: saved to food/xunyu.png (176K)
+  Waiting 20s before next request...
+GENERATING: food/yuci.png
+  Prompt: 水墨风格美食插画，东海鱼鲞，剖开晾晒半干鱼，渔村晒场背景
+  OK: saved to food/yuci.png (168K)
+  Waiting 20s before next request...
+GENERATING: food/haixian_doufu.png
+  Prompt: 水墨风格美食插画，海鲜豆腐煲，嫩豆腐配虾仁蛤蜊，砂锅，米色背景
+  OK: saved to food/haixian_doufu.png (148K)
+  Waiting 20s before next request...
+GENERATING: food/chao_hailuo.png
+  Prompt: 水墨风格美食插画，炒海螺，爆炒海螺配姜葱辣椒，米色背景
+  OK: saved to food/chao_hailuo.png (192K)
+  Waiting 20s before next request...
+GENERATING: food/zongzi.png
+  Prompt: 水墨风格美食插画，象山粽子，箬叶包裹三角粽，米色背景
+  OK: saved to food/zongzi.png (120K)
+  Waiting 20s before next request...
+GENERATING: food/tudoubing.png
+  Prompt: 水墨风格美食插画，土豆饼，金黄煎饼配葱花，米色背景
+  OK: saved to food/tudoubing.png (160K)
+  Waiting 20s before next request...
+GENERATING: food/mantou_xie.png
+  Prompt: 水墨风格美食插画，馒头烧蟹，大梭子蟹与白馒头同蒸，蟹黄流油
+  OK: saved to food/mantou_xie.png (164K)
+  Waiting 20s before next request...
+GENERATING: food/haixian_baofan.png
+  Prompt: 水墨风格美食插画，海鲜煲饭，砂锅米饭配虾蟹鱼贝，金黄锅巴，米色背景
+  OK: saved to food/haixian_baofan.png (188K)
+  Waiting 20s before next request...
+GENERATING: food/yuwan_tang.png
+  Prompt: 水墨风格美食插画，东海鱼丸汤，白色鱼丸配紫菜蛋花汤，米色背景
+  OK: saved to food/yuwan_tang.png (112K)
+  Waiting 20s before next request...
+--- Fish ---
+SKIP: fish/yellow_croaker.png (already exists)
+SKIP: fish/bass.png (already exists)
+SKIP: fish/grouper.png (already exists)
+SKIP: fish/hairtail.png (already exists)
+GENERATING: fish/cuttlefish.png
+  Prompt: 水墨风格中国画，墨鱼乌贼在深海游动，喷墨姿态，水墨晕染
+  OK: saved to fish/cuttlefish.png (136K)
+  Waiting 20s before next request...
+GENERATING: fish/pomfret.png
+  Prompt: 水墨风格中国画，银鲳鱼体扁如盘，银色闪光，淡蓝海水
+  OK: saved to fish/pomfret.png (168K)
+  Waiting 20s before next request...
+GENERATING: fish/mianfish.png
+  Prompt: 水墨风格中国画，鮸鱼大型海鱼在海中游动，气势雄壮
+  OK: saved to fish/mianfish.png (152K)
+  Waiting 20s before next request...
+GENERATING: fish/lobster.png
+  Prompt: 水墨风格中国画，东海龙虾通体红亮威武，岩礁海底
+  OK: saved to fish/lobster.png (188K)
+  Waiting 20s before next request...
+GENERATING: fish/crab.png
+  Prompt: 水墨风格中国画，梭子蟹膏满黄肥，秋日海滩金色暖调
+  OK: saved to fish/crab.png (164K)
+  Waiting 20s before next request...
+GENERATING: fish/mantis_shrimp.png
+  Prompt: 水墨风格中国画，皮皮虾虾蛄壳硬色彩斑斓，浅海沙底
+  OK: saved to fish/mantis_shrimp.png (168K)
+  Waiting 20s before next request...
+GENERATING: fish/prawn.png
+  Prompt: 水墨风格中国画，对虾体大肉肥粉红透明，清澈海水
+  OK: saved to fish/prawn.png (180K)
+  Waiting 20s before next request...
+GENERATING: fish/eel.png
+  Prompt: 水墨风格中国画，海鳗体长如蛇在礁石间穿行
+  OK: saved to fish/eel.png (196K)
+  Waiting 20s before next request...
+GENERATING: fish/octopus.png
+  Prompt: 水墨风格中国画，章鱼八爪舒展灵动，珊瑚礁背景
+  OK: saved to fish/octopus.png (176K)
+  Waiting 20s before next request...
+GENERATING: fish/jellyfish.png
+  Prompt: 水墨风格中国画，海蜇半透明伞状漂浮海中，梦幻光影
+  OK: saved to fish/jellyfish.png (136K)
+  Waiting 20s before next request...
+GENERATING: fish/fairy_fish.png
+  Prompt: 水墨风格中国画，神仙鱼通体七彩流光，月光海面，仙气飘飘
+  OK: saved to fish/fairy_fish.png (136K)
+  Waiting 20s before next request...
+--- Shells ---
+GENERATING: shell/emerald_snail.png
+  Prompt: 水墨风格贝壳插画，翡翠螺壳面翠绿宝光流转，沙滩背景
+  OK: saved to shell/emerald_snail.png (144K)
+  Waiting 20s before next request...
+GENERATING: shell/coral_shell.png
+  Prompt: 水墨风格贝壳插画，珊瑚贝粉红色珊瑚纹理
+  OK: saved to shell/coral_shell.png (108K)
+  Waiting 20s before next request...
+GENERATING: shell/cowrie.png
+  Prompt: 水墨风格贝壳插画，宝贝螺光滑圆润小贝壳，沙滩
+  OK: saved to shell/cowrie.png (168K)
+  Waiting 20s before next request...
+GENERATING: shell/conch.png
+  Prompt: 水墨风格贝壳插画，大海螺壳螺旋形优美，沙滩
+  OK: saved to shell/conch.png (172K)
+  Waiting 20s before next request...
+GENERATING: shell/scallop.png
+  Prompt: 水墨风格贝壳插画，扇贝壳优雅扇形放射纹理
+  OK: saved to shell/scallop.png (152K)
+  Waiting 20s before next request...
+GENERATING: shell/horn_shell.png
+  Prompt: 水墨风格贝壳插画，牛角贝弯月牛角形坚硬光泽
+  OK: saved to shell/horn_shell.png (136K)
+  Waiting 20s before next request...
+GENERATING: shell/sky_snail.png
+  Prompt: 水墨风格贝壳插画，天螺小巧玲珑精致螺旋纹
+  Rate limited, waiting 60s...
+  OK: saved to shell/sky_snail.png (160K)
+  Waiting 20s before next request...
+GENERATING: shell/purple_shell.png
+  Prompt: 水墨风格贝壳插画，紫贝罕见紫色贝壳夕阳紫光神秘
+  OK: saved to shell/purple_shell.png (156K)
+  Waiting 20s before next request...
+GENERATING: shell/golden_snail.png
+  Prompt: 水墨风格贝壳插画，金丝螺壳金色金丝纹路，传说级华丽
+  OK: saved to shell/golden_snail.png (176K)
+  Waiting 20s before next request...
+GENERATING: shell/mandarin_shell.png
+  Prompt: 水墨风格贝壳插画，鸳鸯贝成双心形贝壳水墨纹理
+  OK: saved to shell/mandarin_shell.png (148K)
+  Waiting 20s before next request...
+--- Intangible Heritage ---
+GENERATING: intangible/fish_lantern.png
+  Prompt: 水墨风格插画，精美鱼灯，传统手工鱼形灯笼红色金色发光
+  OK: saved to intangible/fish_lantern.png (132K)
+  Waiting 20s before next request...
+GENERATING: intangible/fishsong.png
+  Prompt: 水墨风格插画，渔歌号子，渔民海上拉网齐声高歌
+  OK: saved to intangible/fishsong.png (236K)
+  Waiting 20s before next request...
+GENERATING: intangible/net_weaving.png
+  Prompt: 水墨风格插画，渔网编织，老渔民手工编织渔网
+  OK: saved to intangible/net_weaving.png (192K)
+  Waiting 20s before next request...
+GENERATING: intangible/ancient_city.png
+  Prompt: 水墨风格插画，石浦古城营造，明清建筑依山而建
+  OK: saved to intangible/ancient_city.png (196K)
+  Waiting 20s before next request...
+GENERATING: intangible/fishing_festival.png
+  Prompt: 水墨风格插画，开渔节千帆竞发壮观场面
+  OK: saved to intangible/fishing_festival.png (224K)
+  Waiting 20s before next request...
+GENERATING: intangible/bamboo_carving.png
+  Prompt: 水墨风格插画，竹艺雕刻匠人刀法精妙
+  OK: saved to intangible/bamboo_carving.png (172K)
+  Waiting 20s before next request...
+GENERATING: intangible/sea_salt.png
+  Prompt: 水墨风格插画，海盐制作盐田日晒风吹结晶
+  OK: saved to intangible/sea_salt.png (184K)
+  Waiting 20s before next request...
+GENERATING: intangible/mazu.png
+  Prompt: 水墨风格插画，妈祖信俗天后宫香火鼎盛
+  OK: saved to intangible/mazu.png (192K)
+  Waiting 20s before next request...
+--- Scenes ---
+SKIP: scenes/ancient_town.png (already exists)
+SKIP: scenes/film_city.png (already exists)
+SKIP: scenes/fishing_village.png (already exists)
+SKIP: scenes/songlan_beach.png (already exists)
+SKIP: scenes/huaao_island.png (already exists)
+--- Puzzles ---
+SKIP: puzzles/dragon_palace.png (already exists)
+GENERATING: puzzles/fishing_scene.png
+  Prompt: 水墨风格插画，东海渔船出海捕鱼场景波涛汹涌渔网撒开
+  OK: saved to puzzles/fishing_scene.png (204K)
+  Waiting 20s before next request...
+GENERATING: puzzles/shipu_night.png
+  Prompt: 水墨风格插画，石浦古城夜景红灯笼映照石板街月光如水
+  OK: saved to puzzles/shipu_night.png (180K)
+  Waiting 20s before next request...
+
+=== Generation Complete ===
+Total: 63 | Success: 49 | Skipped: 14 | Failed: 0
+Time: Tue Feb 24 06:43:43 PM CST 2026

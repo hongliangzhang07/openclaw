@@ -1,0 +1,23 @@
+Waiting 210s before first poll...
+Starting polls at Sat Feb 28 04:10:28 PM CST 2026
+
+=== Polling hs_fairy_video (task: 20260228160504afaa1e7da56645a8) ===
+  Attempt 1: status=SUCCESS
+  Downloading from: https://maas-watermark-prod-new.cn-wlcb.ufileos.com/20260228160610b544bae0598c4479_watermark.mp4?UCloudPublicKey=TOKEN_6df395df-5d8c-4f69-90f8-a4fe46088958&Signature=xaNdTb4uV64CrrotVlW4gleUHn0%3D&Expires=1772352373
+  Saved: /home/project/ai-agent-blog/demo/images/hs_fairy_video.mp4
+
+=== Polling hs_demon_video (task: 20260228160630e831deff77e8493f) ===
+  Attempt 1: status=SUCCESS
+  Downloading from: https://maas-watermark-prod-new.cn-wlcb.ufileos.com/202602281607407195253a59344507_watermark.mp4?UCloudPublicKey=TOKEN_6df395df-5d8c-4f69-90f8-a4fe46088958&Signature=ygCOmML4K2imDxZDjjBpYfyECIA%3D&Expires=1772352464
+  Saved: /home/project/ai-agent-blog/demo/images/hs_demon_video.mp4
+
+=== Polling hs_ascend_video (task: 20260228160639d0b25f3697244af5) ===
+  Attempt 1: status=SUCCESS
+  Downloading from: https://maas-watermark-prod-new.cn-wlcb.ufileos.com/202602281607407720b6fd0d674157_watermark.mp4?UCloudPublicKey=TOKEN_6df395df-5d8c-4f69-90f8-a4fe46088958&Signature=FB7Ne8MAYCj42%2Fh8qcj4PULjC2k%3D&Expires=1772352464
+  Saved: /home/project/ai-agent-blog/demo/images/hs_ascend_video.mp4
+
+=== FINAL REPORT ===
+hs_fairy_video.mp4: 1.5M
+hs_demon_video.mp4: 6.3M
+hs_ascend_video.mp4: 2.2M
+=== DONE ===

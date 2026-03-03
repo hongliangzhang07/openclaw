@@ -1,0 +1,1490 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
+<title>黄山仙境 · 云海迷踪</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--gold:#d4a843;--light-gold:#f0d68a;--ink:#2a1f14;--paper:#f5f0e8;--mist:rgba(255,255,255,0.15);--shadow:rgba(0,0,0,0.6)}
+@font-face{font-family:'FZKai';src:local('FZKaiTi'),local('KaiTi'),local('STKaiti'),local('AR PL UKai CN')}
+body{font-family:'FZKai',KaiTi,STKaiti,serif;background:#0a0a12;color:var(--paper);overflow:hidden;width:100vw;height:100vh;position:relative}
+#game-container{width:100%;height:100%;position:relative;overflow:hidden}
+/* 水墨山水背景 */
+#bg-canvas{position:absolute;top:0;left:0;width:100%;height:100%;z-index:0}
+/* 云雾层 */
+.mist-layer{position:absolute;width:200%;height:100%;top:0;left:0;z-index:1;opacity:0.4;pointer-events:none}
+#mist1{background:radial-gradient(ellipse at 20% 60%,rgba(200,200,210,0.3) 0%,transparent 50%),radial-gradient(ellipse at 70% 40%,rgba(200,200,210,0.25) 0%,transparent 45%),radial-gradient(ellipse at 50% 80%,rgba(180,190,200,0.2) 0%,transparent 55%);animation:mistDrift1 25s linear infinite}
+#mist2{background:radial-gradient(ellipse at 40% 30%,rgba(210,210,220,0.2) 0%,transparent 50%),radial-gradient(ellipse at 80% 70%,rgba(190,200,210,0.25) 0%,transparent 45%);animation:mistDrift2 35s linear infinite;opacity:0.3}
+@keyframes mistDrift1{0%{transform:translateX(0)}100%{transform:translateX(-50%)}}
+@keyframes mistDrift2{0%{transform:translateX(-50%)}100%{transform:translateX(0)}}
+/* 仙气粒子 */
+#particles{position:absolute;top:0;left:0;width:100%;height:100%;z-index:2;pointer-events:none}
+/* 主界面 */
+#story-panel{position:absolute;bottom:0;left:0;right:0;z-index:10;padding:20px;max-height:70vh;display:flex;flex-direction:column;align-items:center}
+#text-box{background:linear-gradient(180deg,rgba(10,10,18,0.0) 0%,rgba(10,10,18,0.85) 15%,rgba(10,10,18,0.95) 100%);padding:30px 24px 20px;border-radius:12px 12px 0 0;width:100%;max-width:800px;position:relative}
+#text-box::before{content:'';position:absolute;top:0;left:10%;right:10%;height:1px;background:linear-gradient(90deg,transparent,var(--gold),transparent)}
+#speaker{color:var(--gold);font-size:1.2em;margin-bottom:10px;text-shadow:0 0 10px rgba(212,168,67,0.5);min-height:1.4em}
+#narrative{color:var(--paper);font-size:1.05em;line-height:1.9;min-height:80px;max-height:35vh;overflow-y:auto;padding-right:8px;text-shadow:0 1px 3px rgba(0,0,0,0.8)}
+#narrative::-webkit-scrollbar{width:4px}
+#narrative::-webkit-scrollbar-thumb{background:var(--gold);border-radius:2px}
+#choices{display:flex;flex-direction:column;gap:10px;width:100%;max-width:800px;padding:10px 0 20px;align-items:center}
+.choice-btn{background:linear-gradient(135deg,rgba(42,31,20,0.9),rgba(20,15,10,0.95));border:1px solid rgba(212,168,67,0.4);color:var(--light-gold);padding:14px 28px;font-size:1em;font-family:inherit;cursor:pointer;border-radius:8px;width:90%;max-width:600px;transition:all 0.3s ease;text-align:center;line-height:1.6;position:relative;overflow:hidden}
+.choice-btn::before{content:'';position:absolute;top:0;left:-100%;width:100%;height:100%;background:linear-gradient(90deg,transparent,rgba(212,168,67,0.1),transparent);transition:left 0.5s}
+.choice-btn:hover::before,.choice-btn:active::before{left:100%}
+.choice-btn:hover,.choice-btn:active{border-color:var(--gold);box-shadow:0 0 20px rgba(212,168,67,0.2);transform:translateY(-1px)}
+/* 状态栏 */
+#status-bar{position:absolute;top:0;left:0;right:0;z-index:15;display:flex;justify-content:space-between;align-items:center;padding:10px 16px;background:linear-gradient(180deg,rgba(10,10,18,0.9) 0%,transparent 100%)}
+.stat{display:flex;align-items:center;gap:4px;font-size:0.85em;color:var(--light-gold);opacity:0.8}
+.stat-icon{font-size:1.1em}
+#menu-btn{background:none;border:1px solid rgba(212,168,67,0.3);color:var(--gold);padding:6px 14px;font-family:inherit;font-size:0.85em;cursor:pointer;border-radius:4px}
+/* 水墨过渡 */
+#ink-transition{position:fixed;top:0;left:0;width:100%;height:100%;z-index:100;pointer-events:none;opacity:0}
+#ink-transition canvas{width:100%;height:100%}
+/* 标题画面 */
+#title-screen{position:absolute;top:0;left:0;width:100%;height:100%;z-index:50;display:flex;flex-direction:column;justify-content:center;align-items:center;background:radial-gradient(ellipse at center,rgba(20,18,30,0.8),rgba(10,10,18,1))}
+#title-screen h1{font-size:2.8em;color:var(--gold);text-shadow:0 0 30px rgba(212,168,67,0.4),0 2px 10px rgba(0,0,0,0.8);letter-spacing:0.3em;margin-bottom:10px}
+#title-screen .subtitle{color:var(--paper);opacity:0.6;font-size:1.1em;letter-spacing:0.5em;margin-bottom:50px}
+#start-btn{background:none;border:1px solid var(--gold);color:var(--gold);padding:14px 50px;font-size:1.2em;font-family:inherit;cursor:pointer;border-radius:4px;letter-spacing:0.2em;transition:all 0.3s;animation:pulse 2s ease-in-out infinite}
+#start-btn:hover{background:rgba(212,168,67,0.15);box-shadow:0 0 30px rgba(212,168,67,0.3)}
+@keyframes pulse{0%,100%{opacity:0.8}50%{opacity:1}}
+/* 小游戏面板 */
+#minigame-panel{position:absolute;top:0;left:0;width:100%;height:100%;z-index:40;display:none;justify-content:center;align-items:center;background:rgba(10,10,18,0.95)}
+#minigame-content{width:90%;max-width:500px;padding:30px;background:linear-gradient(135deg,rgba(30,25,18,0.95),rgba(15,12,8,0.98));border:1px solid rgba(212,168,67,0.3);border-radius:12px;text-align:center}
+#minigame-content h2{color:var(--gold);margin-bottom:20px;font-size:1.4em}
+#minigame-content p{color:var(--paper);line-height:1.8;margin-bottom:15px}
+/* 炼丹小游戏 */
+.alchemy-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:15px auto;max-width:300px}
+.herb-item{background:rgba(42,31,20,0.8);border:1px solid rgba(212,168,67,0.3);padding:12px 8px;border-radius:6px;cursor:pointer;color:var(--light-gold);font-size:0.9em;transition:all 0.2s}
+.herb-item:hover,.herb-item.selected{border-color:var(--gold);background:rgba(212,168,67,0.15)}
+.herb-item.selected{box-shadow:0 0 10px rgba(212,168,67,0.3)}
+#cauldron{width:80px;height:80px;margin:15px auto;border-radius:50%;background:radial-gradient(circle,#3a2a1a,#1a1208);border:2px solid rgba(212,168,67,0.4);display:flex;align-items:center;justify-content:center;font-size:2em;transition:all 0.3s}
+#cauldron.brewing{animation:brew 0.5s ease-in-out;box-shadow:0 0 30px rgba(212,168,67,0.5)}
+@keyframes brew{0%,100%{transform:scale(1)}50%{transform:scale(1.1)}}
+/* 棋局小游戏 */
+.chess-board{display:grid;grid-template-columns:repeat(5,1fr);gap:2px;margin:15px auto;max-width:280px;background:rgba(212,168,67,0.1);padding:8px;border-radius:4px}
+.chess-cell{aspect-ratio:1;background:rgba(42,31,20,0.6);display:flex;align-items:center;justify-content:center;font-size:1.3em;cursor:pointer;border-radius:2px;transition:all 0.2s;border:1px solid rgba(212,168,67,0.1)}
+.chess-cell:hover{background:rgba(212,168,67,0.15)}
+.chess-cell.highlight{background:rgba(212,168,67,0.25);border-color:var(--gold)}
+.chess-piece{text-shadow:0 0 5px rgba(212,168,67,0.5)}
+.chess-piece.red{color:#c44}
+.chess-piece.black{color:var(--paper)}
+/* 小游戏按钮 */
+.mg-btn{background:linear-gradient(135deg,rgba(42,31,20,0.9),rgba(20,15,10,0.95));border:1px solid rgba(212,168,67,0.4);color:var(--light-gold);padding:10px 24px;font-family:inherit;font-size:0.95em;cursor:pointer;border-radius:6px;margin:5px;transition:all 0.2s}
+.mg-btn:hover{border-color:var(--gold);box-shadow:0 0 15px rgba(212,168,67,0.2)}
+/* 结局画面 */
+#ending-screen{position:absolute;top:0;left:0;width:100%;height:100%;z-index:45;display:none;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:20px}
+#ending-screen h1{font-size:2.2em;color:var(--gold);margin-bottom:15px;text-shadow:0 0 20px rgba(212,168,67,0.4)}
+#ending-screen .ending-text{color:var(--paper);font-size:1.05em;line-height:2;max-width:600px;margin-bottom:30px;opacity:0.9}
+#ending-screen .ending-poem{color:var(--light-gold);font-size:1.1em;line-height:2.2;margin-bottom:30px;font-style:italic;opacity:0.8}
+/* 音频控制 */
+#audio-toggle{position:absolute;top:10px;right:10px;z-index:20;background:none;border:1px solid rgba(212,168,67,0.3);color:var(--gold);width:36px;height:36px;border-radius:50%;cursor:pointer;font-size:1.1em;display:flex;align-items:center;justify-content:center}
+/* 移动端适配 */
+@media(max-width:600px){
+#title-screen h1{font-size:1.8em;letter-spacing:0.15em}
+#title-screen .subtitle{font-size:0.9em;letter-spacing:0.3em}
+#text-box{padding:20px 16px 15px}
+#speaker{font-size:1.05em}
+#narrative{font-size:0.95em;line-height:1.8}
+.choice-btn{padding:12px 16px;font-size:0.92em}
+#status-bar{padding:8px 10px}
+.stat{font-size:0.75em}
+}
+@media(max-width:380px){
+#title-screen h1{font-size:1.5em}
+.choice-btn{padding:10px 12px;font-size:0.88em}
+}
+/* 场景图片优化 */
+#scene-image{position:relative;width:100%;margin:0 0 16px 0;text-align:center;border-radius:8px;background:linear-gradient(135deg,rgba(0,0,0,0.03),transparent)}
+#scene-image img{display:block;width:100%;height:auto;max-height:40vh;object-fit:cover;border-radius:6px;box-shadow:0 4px 20px rgba(0,0,0,0.25);transition:all 0.3s ease;filter:sepia(0.15) contrast(0.95)}
+#scene-image img:hover{transform:scale(1.01);box-shadow:0 6px 30px rgba(212,168,67,0.35)}
+#scene-image.loading::before{content:'加载中...';display:block;padding:60px 20px;color:rgba(245,240,232,0.25);font-size:0.9em}
+#scene-image.error::after{content:'🖼️ 图片加载失败';display:block;padding:40px 20px;color:rgba(245,240,232,0.2);font-size:0.85em}
+#scene-image{animation:fadeIn 0.5s ease}
+#narrative{max-height:35vh;overflow-y:auto;scroll-behavior:smooth}
+#narrative::-webkit-scrollbar{width:5px}
+#narrative::-webkit-scrollbar-track{background:rgba(0,0,0,0.05);border-radius:3px}
+#narrative::-webkit-scrollbar-thumb{background:rgba(212,168,67,0.3);border-radius:3px}
+#narrative::-webkit-scrollbar-thumb:hover{background:rgba(212,168,67,0.5)}
+@media(max-width:768px){#scene-image img{max-height:35vh}#narrative{max-height:30vh}}
+@media(max-width:600px){#scene-image img{max-height:30vh}#narrative{max-height:25vh}}
+@media(max-height:600px) and (orientation:landscape){#scene-image img{max-height:50vh}#narrative{max-height:35vh}}
+</style>
+</head>
+<body>
+<div id="game-container">
+<canvas id="bg-canvas"></canvas>
+<div id="mist1" class="mist-layer"></div>
+<div id="mist2" class="mist-layer"></div>
+<canvas id="particles"></canvas>
+<div id="ink-transition"><canvas id="ink-canvas"></canvas></div>
+
+<button id="audio-toggle" onclick="toggleAudio()" aria-label="切换音乐">♪</button>
+
+<div id="title-screen">
+<h1>黄山仙境</h1>
+<div class="subtitle">云 海 迷 踪</div>
+<button id="start-btn" onclick="startGame()">踏 入 仙 途</button>
+</div>
+
+<div id="status-bar" style="display:none">
+<div class="stat"><span class="stat-icon">🌟</span><span id="stat-xian">仙缘: 0</span></div>
+<div class="stat"><span class="stat-icon">⚡</span><span id="stat-dao">道行: 0</span></div>
+<div class="stat"><span class="stat-icon">💎</span><span id="stat-ling">灵力: 0</span></div>
+<button id="menu-btn" onclick="toggleMenu()">☰</button>
+</div>
+
+<div id="story-panel" style="display:none">
+<div id="text-box">
+<div id="speaker"></div>
+<div id="narrative"></div>
+</div>
+<div id="choices"></div>
+</div>
+
+<div id="minigame-panel">
+<div id="minigame-content"></div>
+</div>
+
+<div id="ending-screen">
+<h1 id="ending-title"></h1>
+<div class="ending-poem" id="ending-poem"></div>
+<div class="ending-text" id="ending-text"></div>
+<button class="mg-btn" onclick="restartGame()" style="font-size:1.1em;padding:14px 40px">再入仙途</button>
+</div>
+</div>
+
+<script>
+// ========== 游戏状态 ==========
+const G = {
+  node: 'start',
+  xian: 0,    // 仙缘
+  dao: 0,     // 道行
+  ling: 0,    // 灵力
+  flags: {},
+  history: [],
+  audioOn: false,
+  audioCtx: null,
+  typing: false,
+  typeTimer: null
+};
+
+// ========== Web Audio 古风BGM ==========
+function initAudio() {
+  if (G.audioCtx) return;
+  G.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  G.audioOn = true;
+  document.getElementById('audio-toggle').textContent = '♪';
+  playBGM();
+}
+
+function toggleAudio() {
+  if (!G.audioCtx) { initAudio(); return; }
+  G.audioOn = !G.audioOn;
+  document.getElementById('audio-toggle').textContent = G.audioOn ? '♪' : '♪̸';
+  if (G.audioOn) playBGM(); else stopBGM();
+}
+
+let bgmNodes = [];
+function stopBGM() { bgmNodes.forEach(n => { try { n.stop(); } catch(e){} }); bgmNodes = []; }
+
+function playBGM() {
+  if (!G.audioCtx || !G.audioOn) return;
+  stopBGM();
+  const ctx = G.audioCtx;
+  // 古琴音阶 pentatonic: C D E G A
+  const pentatonic = [261.63, 293.66, 329.63, 392.00, 440.00, 523.25, 587.33, 659.25];
+  const masterGain = ctx.createGain();
+  masterGain.gain.value = 0.12;
+  masterGain.connect(ctx.destination);
+
+  // 混响效果
+  const convolver = ctx.createConvolver();
+  const reverbLen = ctx.sampleRate * 2.5;
+  const reverbBuf = ctx.createBuffer(2, reverbLen, ctx.sampleRate);
+  for (let ch = 0; ch < 2; ch++) {
+    const d = reverbBuf.getChannelData(ch);
+    for (let i = 0; i < reverbLen; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / reverbLen, 2.5);
+  }
+  convolver.buffer = reverbBuf;
+  convolver.connect(masterGain);
+
+  const dryGain = ctx.createGain();
+  dryGain.gain.value = 0.6;
+  dryGain.connect(masterGain);
+  const wetGain = ctx.createGain();
+  wetGain.gain.value = 0.4;
+  wetGain.connect(convolver);
+
+  function playGuqinNote(freq, startTime, dur) {
+    // 古琴：正弦波 + 轻微泛音
+    const osc1 = ctx.createOscillator();
+    const osc2 = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc1.type = 'sine';
+    osc1.frequency.value = freq;
+    osc2.type = 'sine';
+    osc2.frequency.value = freq * 2;
+    const g2 = ctx.createGain();
+    g2.gain.value = 0.15;
+    osc1.connect(g);
+    osc2.connect(g2);
+    g2.connect(g);
+    g.connect(dryGain);
+    g.connect(wetGain);
+    g.gain.setValueAtTime(0, startTime);
+    g.gain.linearRampToValueAtTime(0.5, startTime + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.01, startTime + dur);
+    osc1.start(startTime);
+    osc1.stop(startTime + dur);
+    osc2.start(startTime);
+    osc2.stop(startTime + dur);
+    bgmNodes.push(osc1, osc2);
+  }
+
+  function playXiao(freq, startTime, dur) {
+    // 箫：三角波 + 气声
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.value = freq;
+    // 气声
+    const bufSize = ctx.sampleRate * dur;
+    const noiseBuf = ctx.createBuffer(1, bufSize, ctx.sampleRate);
+    const nd = noiseBuf.getChannelData(0);
+    for (let i = 0; i < bufSize; i++) nd[i] = (Math.random() * 2 - 1) * 0.03;
+    const noise = ctx.createBufferSource();
+    noise.buffer = noiseBuf;
+    const nf = ctx.createBiquadFilter();
+    nf.type = 'bandpass';
+    nf.frequency.value = freq;
+    nf.Q.value = 5;
+    noise.connect(nf);
+    nf.connect(g);
+    osc.connect(g);
+    g.connect(dryGain);
+    g.connect(wetGain);
+    g.gain.setValueAtTime(0, startTime);
+    g.gain.linearRampToValueAtTime(0.3, startTime + 0.1);
+    g.gain.setValueAtTime(0.3, startTime + dur - 0.2);
+    g.gain.linearRampToValueAtTime(0, startTime + dur);
+    osc.start(startTime);
+    osc.stop(startTime + dur);
+    noise.start(startTime);
+    noise.stop(startTime + dur);
+    bgmNodes.push(osc, noise);
+  }
+
+  function composeMelody() {
+    const now = ctx.currentTime + 0.1;
+    // 古琴旋律 - 悠远空灵
+    const guqinMelody = [0,2,4,2,0,4,5,4,2,0,3,2,0,4,2,0,5,4,3,2,0,2,4,5,7,5,4,2,0,2,4,2];
+    let t = now;
+    for (let i = 0; i < guqinMelody.length; i++) {
+      const idx = guqinMelody[i];
+      const dur = [1.5, 1.0, 0.8, 1.2, 1.5, 0.8, 1.0, 1.5, 1.0, 2.0, 0.8, 1.0, 1.5, 0.8, 1.2, 2.0, 0.8, 1.0, 1.2, 1.0, 2.0, 1.0, 0.8, 1.0, 0.8, 1.0, 1.2, 1.0, 1.5, 1.0, 0.8, 2.0][i];
+      playGuqinNote(pentatonic[idx], t, dur + 0.5);
+      t += dur;
+    }
+    // 箫声伴奏 - 间歇加入
+    let t2 = now + 3;
+    const xiaoNotes = [4, 5, 7, 5, 4, 2, 4, 5, 4, 2, 0, 2, 4, 2, 0];
+    for (let i = 0; i < xiaoNotes.length; i++) {
+      const dur = [2.0, 1.5, 2.0, 1.5, 2.5, 1.5, 2.0, 1.5, 2.0, 2.5, 2.0, 1.5, 2.0, 1.5, 3.0][i];
+      playXiao(pentatonic[xiaoNotes[i]] * 0.5, t2, dur);
+      t2 += dur + 0.3;
+    }
+    const totalDur = Math.max(t, t2) - now;
+    setTimeout(() => { if (G.audioOn) composeMelody(); }, totalDur * 1000 - 500);
+  }
+  composeMelody();
+}
+
+// ========== 水墨山水背景 ==========
+function drawBackground() {
+  const c = document.getElementById('bg-canvas');
+  const ctx = c.getContext('2d');
+  c.width = window.innerWidth;
+  c.height = window.innerHeight;
+  const w = c.width, h = c.height;
+
+  // 天空渐变
+  const sky = ctx.createLinearGradient(0, 0, 0, h);
+  sky.addColorStop(0, '#0a0a18');
+  sky.addColorStop(0.3, '#141428');
+  sky.addColorStop(0.6, '#1a1a30');
+  sky.addColorStop(1, '#0d0d1a');
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, w, h);
+
+  // 月亮
+  const mx = w * 0.75, my = h * 0.15, mr = Math.min(w, h) * 0.06;
+  const moonGrad = ctx.createRadialGradient(mx, my, 0, mx, my, mr * 3);
+  moonGrad.addColorStop(0, 'rgba(240,230,200,0.9)');
+  moonGrad.addColorStop(0.3, 'rgba(240,230,200,0.3)');
+  moonGrad.addColorStop(1, 'transparent');
+  ctx.fillStyle = moonGrad;
+  ctx.fillRect(mx - mr * 3, my - mr * 3, mr * 6, mr * 6);
+  ctx.beginPath();
+  ctx.arc(mx, my, mr, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(240,235,215,0.85)';
+  ctx.fill();
+
+  // 远山
+  function drawMountain(baseY, peakH, color, roughness) {
+    ctx.beginPath();
+    ctx.moveTo(0, baseY);
+    const segments = 80;
+    for (let i = 0; i <= segments; i++) {
+      const x = (i / segments) * w;
+      const nx = i / segments;
+      const peak = Math.sin(nx * Math.PI) * peakH;
+      const noise = Math.sin(nx * 13.7) * roughness + Math.sin(nx * 27.3) * roughness * 0.5 + Math.sin(nx * 5.1) * roughness * 1.5;
+      const y = baseY - peak - noise;
+      ctx.lineTo(x, y);
+    }
+    ctx.lineTo(w, h);
+    ctx.lineTo(0, h);
+    ctx.closePath();
+    ctx.fillStyle = color;
+    ctx.fill();
+  }
+
+  drawMountain(h * 0.55, h * 0.35, 'rgba(15,15,30,0.6)', h * 0.02);
+  drawMountain(h * 0.6, h * 0.28, 'rgba(20,18,35,0.7)', h * 0.025);
+  drawMountain(h * 0.68, h * 0.22, 'rgba(25,22,40,0.8)', h * 0.03);
+  drawMountain(h * 0.78, h * 0.15, 'rgba(18,16,28,0.9)', h * 0.02);
+
+  // 松树剪影
+  function drawPine(px, py, size) {
+    ctx.fillStyle = 'rgba(10,10,20,0.9)';
+    ctx.fillRect(px - size * 0.05, py - size * 0.8, size * 0.1, size * 0.8);
+    for (let i = 0; i < 4; i++) {
+      const ly = py - size * 0.3 - i * size * 0.18;
+      const lw = size * (0.5 - i * 0.08);
+      ctx.beginPath();
+      ctx.moveTo(px, ly - size * 0.12);
+      ctx.lineTo(px - lw, ly);
+      ctx.lineTo(px + lw, ly);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+  drawPine(w * 0.12, h * 0.75, h * 0.18);
+  drawPine(w * 0.88, h * 0.72, h * 0.15);
+  drawPine(w * 0.05, h * 0.78, h * 0.12);
+
+  // 云海
+  for (let i = 0; i < 5; i++) {
+    const cy = h * 0.65 + i * h * 0.04;
+    const grad = ctx.createLinearGradient(0, cy - 10, 0, cy + 20);
+    grad.addColorStop(0, 'transparent');
+    grad.addColorStop(0.5, 'rgba(180,185,200,${0.08 - i * 0.012})');
+    grad.addColorStop(1, 'transparent');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, cy - 10, w, 30);
+  }
+}
+
+// ========== 仙气粒子系统 ==========
+const particles = [];
+function initParticles() {
+  const c = document.getElementById('particles');
+  c.width = window.innerWidth;
+  c.height = window.innerHeight;
+  particles.length = 0;
+  for (let i = 0; i < 50; i++) {
+    particles.push({
+      x: Math.random() * c.width,
+      y: Math.random() * c.height,
+      vx: (Math.random() - 0.5) * 0.3,
+      vy: -Math.random() * 0.5 - 0.1,
+      size: Math.random() * 3 + 1,
+      alpha: Math.random() * 0.5 + 0.1,
+      life: Math.random() * 200 + 100
+    });
+  }
+}
+
+function animateParticles() {
+  const c = document.getElementById('particles');
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, c.width, c.height);
+  particles.forEach((p, i) => {
+    p.x += p.vx + Math.sin(Date.now() * 0.001 + i) * 0.2;
+    p.y += p.vy;
+    p.life--;
+    if (p.life <= 0 || p.y < -10) {
+      p.x = Math.random() * c.width;
+      p.y = c.height + 10;
+      p.life = Math.random() * 200 + 100;
+      p.alpha = Math.random() * 0.5 + 0.1;
+    }
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+    const grad = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.size);
+    grad.addColorStop(0, 'rgba(212,168,67,${p.alpha})');
+    grad.addColorStop(1, 'transparent');
+    ctx.fillStyle = grad;
+    ctx.fill();
+  });
+  requestAnimationFrame(animateParticles);
+}
+
+// ========== 水墨晕染过渡 ==========
+function inkTransition(callback) {
+  const wrap = document.getElementById('ink-transition');
+  const c = document.getElementById('ink-canvas');
+  const ctx = c.getContext('2d');
+  c.width = window.innerWidth;
+  c.height = window.innerHeight;
+  wrap.style.opacity = '1';
+  wrap.style.pointerEvents = 'all';
+
+  const drops = [];
+  for (let i = 0; i < 8; i++) {
+    drops.push({
+      x: Math.random() * c.width,
+      y: Math.random() * c.height,
+      r: 0,
+      maxR: Math.max(c.width, c.height) * 0.8,
+      speed: Math.random() * 15 + 10,
+      delay: i * 50
+    });
+  }
+
+  let frame = 0;
+  let phase = 'in'; // in -> hold -> out
+  function animate() {
+    frame++;
+    if (phase === 'in') {
+      ctx.fillStyle = 'rgba(10,10,18,0.15)';
+      ctx.fillRect(0, 0, c.width, c.height);
+      let allDone = true;
+      drops.forEach(d => {
+        if (frame * 16 < d.delay) { allDone = false; return; }
+        d.r += d.speed;
+        if (d.r < d.maxR) allDone = false;
+        ctx.beginPath();
+        ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(10,10,18,0.3)';
+        ctx.fill();
+      });
+      if (allDone) {
+        ctx.fillStyle = 'rgba(10,10,18,1)';
+        ctx.fillRect(0, 0, c.width, c.height);
+        phase = 'hold';
+        if (callback) callback();
+        setTimeout(() => { phase = 'out'; frame = 0; }, 300);
+      }
+      if (phase === 'in') requestAnimationFrame(animate);
+    } else if (phase === 'out') {
+      const progress = Math.min(frame * 0.03, 1);
+      wrap.style.opacity = 1 - progress;
+      if (progress >= 1) {
+        wrap.style.opacity = '0';
+        wrap.style.pointerEvents = 'none';
+        ctx.clearRect(0, 0, c.width, c.height);
+        return;
+      }
+      requestAnimationFrame(animate);
+    }
+  }
+  requestAnimationFrame(animate);
+}
+
+// ========== 文字打字机效果 ==========
+function typeText(el, text, speed, cb) {
+  if (G.typeTimer) clearInterval(G.typeTimer);
+  G.typing = true;
+  el.innerHTML = '';
+  var pages = text.split('\n\n').filter(function(p){return p.trim()});
+  if (pages.length <= 1) { typeSingle(el, text, speed, cb); return; }
+  var pageIdx = 0;
+  function showPage() {
+    if (pageIdx >= pages.length) { G.typing = false; if (cb) cb(); return; }
+    var pg = pages[pageIdx]; el.innerHTML = ''; var i = 0;
+    G.typeTimer = setInterval(function() {
+      if (i < pg.length) {
+        if (pg[i] === '\n') el.innerHTML += '<br>';
+        else el.innerHTML += pg[i];
+        i++; el.scrollTop = el.scrollHeight;
+      } else {
+        clearInterval(G.typeTimer); pageIdx++;
+        if (pageIdx < pages.length) {
+          var cont = document.createElement('button'); cont.className = 'choice-btn'; cont.textContent = '▼ 继续';
+          cont.style.cssText = 'margin:10px auto;display:block;opacity:0.6;font-size:0.85em;padding:6px 20px';
+          cont.onclick = function() { cont.remove(); showPage(); };
+          document.getElementById('choices').innerHTML = '';
+          document.getElementById('choices').appendChild(cont);
+        } else { G.typing = false; if (cb) cb(); }
+      }
+    }, speed || 40);
+    el.onclick = function() {
+      if (G.typeTimer) {
+        clearInterval(G.typeTimer);
+        el.innerHTML = pg.replace(/\n/g, '<br>');
+        el.scrollTop = el.scrollHeight;
+        el.onclick = null;
+        pageIdx++;
+        if (pageIdx < pages.length) {
+          var cont = document.createElement('button'); cont.className = 'choice-btn'; cont.textContent = '▼ 继续';
+          cont.style.cssText = 'margin:10px auto;display:block;opacity:0.6;font-size:0.85em;padding:6px 20px';
+          cont.onclick = function() { cont.remove(); showPage(); };
+          document.getElementById('choices').innerHTML = '';
+          document.getElementById('choices').appendChild(cont);
+        } else { G.typing = false; if (cb) cb(); }
+      }
+    };
+  }
+  showPage();
+}
+function typeSingle(el, text, speed, cb) {
+  if (G.typeTimer) clearInterval(G.typeTimer);
+  G.typing = true;
+  el.innerHTML = '';
+  var i = 0;
+  G.typeTimer = setInterval(function() {
+    if (i < text.length) {
+      if (text[i] === '\n') el.innerHTML += '<br>';
+      else el.innerHTML += text[i];
+      i++; el.scrollTop = el.scrollHeight;
+    } else {
+      clearInterval(G.typeTimer); G.typing = false; if (cb) cb();
+    }
+  }, speed || 40);
+  el.onclick = function() {
+    if (G.typing) {
+      clearInterval(G.typeTimer); G.typing = false;
+      el.innerHTML = text.replace(/\n/g, '<br>');
+      el.scrollTop = el.scrollHeight; el.onclick = null;
+      if (cb) cb();
+    }
+  };
+}
+
+// ========== UI更新 ==========
+function updateStats() {
+  document.getElementById('stat-xian').textContent = '仙缘: ' + G.xian;
+  document.getElementById('stat-dao').textContent = '道行: ' + G.dao;
+  document.getElementById('stat-ling').textContent = '灵力: ' + G.ling;
+}
+
+var NODE_IMAGES={start:'hs_protagonist',n1:'hs_mist',n2:'hs_songweng',n3:'hs_mist',n4:'hs_shanxiao',n5:'hs_master',n6:'hs_master',n7:'hs_songweng',n8:'hs_master',n9:'hs_shanxiao',n10:'hs_shanxiao',n11:'hs_shanxiao',n12:'hs_fairy',n13:'hs_flyrock',n14:'hs_flyrock',n15:'hs_fairy',n16:'hs_shanxiao',n17:'hs_shanxiao',n18:'hs_flyrock',n19:'hs_sword',n20:'hs_fairy',n21:'hs_hot_spring',n22:'hs_alchemy',n22b:'hs_shanxiao',n23:'hs_flyrock',n24:'hs_cloud_sea',n25:'hs_flyrock',n26:'hs_flyrock',n27:'hs_protagonist',n28:'hs_fairy',n29:'hs_fairy',n30:'hs_fairy',n31:'hs_songweng',n32:'hs_alchemy',n32_alchemy:'hs_alchemy',n32_win:'hs_alchemy',n32_lose:'hs_alchemy',n33:'hs_alchemy',n34:'hs_alchemy',n34b:'hs_alchemy',n35:'hs_sword',n36:'hs_trial',n37:'hs_fairy',n38:'hs_fairy',n39:'hs_fairy',n39b:'hs_fairy',n40:'hs_cloud_sea',n40b:'hs_fairy',n41:'hs_alchemy',n42:'hs_alchemy',n43:'hs_alchemy',n44:'hs_fairy',n45:'hs_trial',n46:'hs_trial',n46b:'hs_trial',n47:'hs_trial',n47b:'hs_fairy',n47_chess:'hs_trial',n47_win:'hs_trial',n47_lose:'hs_fairy',n48:'hs_demon',n49_seal:'hs_demon',n50_seal:'hs_flyrock',n49_break:'hs_demon',n50_break:'hs_battle',n51_break:'hs_fairy',n49_new:'hs_demon',n50_new:'hs_demon',n50:'hs_demon',n51:'hs_demon',n_trapped:'hs_mist',immortal:'hs_ending',return_mortal:'hs_return',trapped:'hs_mist'};
+var NODE_VIDEOS={start:'hs_mist_walk_video',n1:'hs_mist_walk_video',n2:'hs_cloud_sunrise_video',n3:'hs_mist_walk_video',n19:'hs_sword_fly_video',n20:'hs_fairy_video',n24:'hs_cloud_sunrise_video',n28:'hs_fairy_video',n32_alchemy:'hs_alchemy_video',n32_win:'hs_alchemy_video',n40:'hs_cloud_sunrise_video',n45:'hs_mist_walk_video',n46:'hs_battle_video',n47:'hs_battle_video',n48:'hs_demon_seal_video',n49_seal:'hs_demon_seal_video',n49_break:'hs_demon_seal_video',n50_break:'hs_battle_video',n50_seal:'hs_demon_seal_video',n49_new:'hs_demon_seal_video',immortal:'hs_ascend_video','return_mortal':'hs_ascend_video'};
+var _imgCache={};
+function preloadImages(){var seen={};for(var k in NODE_IMAGES){var v=NODE_IMAGES[k];if(!seen[v]){seen[v]=1;var img=new Image();img.src='images/'+v+'.png';_imgCache[v]=img}}}
+function showNodeImage(nodeId){
+  var el=document.getElementById('scene-image');
+  if(!el){el=document.createElement('div');el.id='scene-image';el.style.cssText='text-align:center;margin:0 -16px 12px;overflow:hidden;max-height:280px;position:relative';var sp=document.getElementById('narrative');sp.parentNode.insertBefore(el,sp)}
+  var vid=NODE_VIDEOS[nodeId];
+  if(vid){el.innerHTML='<video src="images/'+vid+'.mp4" autoplay loop muted playsinline style="width:100%;display:block;object-fit:cover;max-height:280px;filter:sepia(0.15) contrast(0.95)"></video><div style="position:absolute;bottom:0;left:0;right:0;height:60px;background:linear-gradient(transparent,#1a1a2e);pointer-events:none"></div>';el.style.display='block';return}
+  var img=NODE_IMAGES[nodeId];
+  if(img){el.innerHTML='<img src="images/'+img+'.png" style="width:100%;display:block;object-fit:cover;max-height:280px;opacity:0;transition:opacity 0.8s ease;filter:sepia(0.15) contrast(0.95)" onload="this.style.opacity=1" alt=""><div style="position:absolute;bottom:0;left:0;right:0;height:60px;background:linear-gradient(transparent,#1a1a2e);pointer-events:none"></div>';el.style.display='block'}
+  else{el.innerHTML='';el.style.display='none'}
+}
+preloadImages();
+function showNode(nodeId) {
+  const node = STORY[nodeId];
+  if (!node) { console.error('Missing node:', nodeId); return; }
+  G.node = nodeId;
+  G.history.push(nodeId);
+  if (node.xian) G.xian += node.xian;
+  if (node.dao) G.dao += node.dao;
+  if (node.ling) G.ling += node.ling;
+  if (node.flag) G.flags[node.flag] = true;
+  updateStats();
+  showNodeImage(nodeId);
+  if (node.ending) { showEnding(node.ending); return; }
+  if (node.minigame) { startMinigame(node.minigame, node.onWin, node.onLose); return; }
+  const speaker = document.getElementById('speaker');
+  const narrative = document.getElementById('narrative');
+  const choices = document.getElementById('choices');
+  speaker.textContent = node.speaker || '';
+  choices.innerHTML = '';
+  typeText(narrative, node.text, 35, () => {
+    if (node.choices) {
+      node.choices.forEach(ch => {
+        if (ch.cond && !checkCond(ch.cond)) return;
+        const btn = document.createElement('button');
+        btn.className = 'choice-btn';
+        btn.textContent = ch.text;
+        btn.onclick = () => {
+          if (ch.xian) G.xian += ch.xian;
+          if (ch.dao) G.dao += ch.dao;
+          if (ch.ling) G.ling += ch.ling;
+          if (ch.flag) G.flags[ch.flag] = true;
+          inkTransition(() => showNode(ch.next));
+        };
+        choices.appendChild(btn);
+      });
+    }
+  });
+}
+
+function checkCond(cond) {
+  if (typeof cond === 'string') return !!G.flags[cond];
+  if (typeof cond === 'object') {
+    for (const k in cond) {
+      if (k === 'xian' && G.xian < cond[k]) return false;
+      if (k === 'dao' && G.dao < cond[k]) return false;
+      if (k === 'ling' && G.ling < cond[k]) return false;
+      if (k === 'flag' && !G.flags[cond[k]]) return false;
+      if (k === 'noFlag' && G.flags[cond[k]]) return false;
+    }
+  }
+  return true;
+}
+
+function showEnding(type) {
+  const endings = {
+    immortal: {
+      title: '飞升成仙',
+      poem: '黄山云海化仙台，\n一朝悟道驾鹤来。\n松风石语皆前缘，\n从此逍遥天地外。',
+      text: '你终于参透了天地至理，仙缘圆满。当最后一缕灵气汇入丹田，你感到整个身体变得轻盈如云。迎客松发出万道金光，千年松枝化作一条通天的金色阶梯。松翁站在树下，苍老的面容上露出欣慰的笑容："去吧，这是你应得的。三千年来，你是第一个真正理解仙境之心的凡人。"飞来石上的封印在你的灵力灌注下焕发新生，裂痕一一愈合，化作漫天星辰洒落云海。石灵从沉睡中苏醒，发出低沉而喜悦的共鸣。云仙子在天际弹奏最后一曲，琴声悠扬，送你飞升九天。你回望黄山，云海翻涌如潮，奇松怪石尽收眼底。从此，黄山多了一位新的守护仙人。每当云海翻涌、松涛阵阵之时，登山客偶尔会听到一阵悠远的笑声，那是你在云端俯瞰人间的声音。'
+    },
+    return_mortal: {
+      title: '重返人间',
+      poem: '仙境一梦醒来迟，\n山中方七日，世上已千年。\n回首云海茫茫处，\n不知此身是谁人。',
+      text: '你选择了回归凡尘。松翁沉默良久，最终点了点头："能放下仙缘，也是一种大智慧。"他从枝头摘下一片金色的松针放在你掌心，"留个念想吧。"云仙子为你弹奏了一曲送别，琴声中满是不舍。石灵用低沉的声音说了一句你听不太懂的古语，但你知道那是祝福。当迷雾散去，你发现自己仍站在黄山的石阶上，晨光穿透云海洒在脸上，温暖而真实。手中那片金色松针在阳光下闪烁着微光--这不是梦。山下的世界已经变了模样，手机上的日期让你愣住了--原来仙境中的一日，人间已过百年。你的亲人、朋友、曾经熟悉的一切都已消逝在时间的长河中。但你带着仙人的记忆和智慧，在这个陌生而崭新的世界重新开始。每逢月圆之夜，你会登上黄山，对着云海轻声说一句："老朋友们，我很好。"'
+    },
+    trapped: {
+      title: '永困迷境',
+      poem: '迷雾深锁黄山路，\n来去皆是梦中人。\n千年松下无归客，\n化作云海一缕魂。',
+      text: '你在迷雾中越走越深，时间在这里失去了意义。每一条路看起来都似曾相识，每一块石头都像是刚刚经过的那一块。你开始分不清白天和黑夜，分不清前进和后退。松翁的叹息从远处传来，却永远找不到方向；石灵的低语在脚下回响，却听不清内容；云仙子的歌声在天际飘荡，美得令人心碎，却无法循声而至。你试图呼喊，声音被迷雾吞噬，连回音都没有。渐渐地，你的记忆开始模糊--你叫什么名字？你从哪里来？你为什么在这里？这些问题的答案像沙子一样从指缝间流走。你成为了黄山迷境中又一个永恒的旅人，在时间停滞的仙境中无尽地徘徊。偶尔，新来的登山客会在迷雾中看到一个模糊的身影，向他们伸出手，嘴唇翕动着，似乎在说什么。但当他们走近时，身影便消散在云雾之中，只留下一声若有若无的叹息。'
+    }
+  };
+  const e = endings[type];
+  document.getElementById('story-panel').style.display = 'none';
+  document.getElementById('status-bar').style.display = 'none';
+  const es = document.getElementById('ending-screen');
+  es.style.display = 'flex';
+  es.style.background = type === 'immortal' ? 'radial-gradient(ellipse,rgba(50,40,10,0.9),rgba(10,10,18,1))' : type === 'return_mortal' ? 'radial-gradient(ellipse,rgba(15,25,40,0.9),rgba(10,10,18,1))' : 'radial-gradient(ellipse,rgba(20,15,25,0.9),rgba(10,10,18,1))';
+  document.getElementById('ending-title').textContent = e.title;
+  document.getElementById('ending-poem').innerHTML = e.poem.replace(/\n/g, '<br>');
+  document.getElementById('ending-text').textContent = e.text;
+}
+
+function startGame() {
+  initAudio();
+  document.getElementById('title-screen').style.display = 'none';
+  document.getElementById('status-bar').style.display = 'flex';
+  document.getElementById('story-panel').style.display = 'flex';
+  showNode('start');
+}
+function saveGame(){localStorage.setItem('hs_save',JSON.stringify(G));var t=document.createElement('div');t.textContent='已存档';t.style.cssText='position:fixed;top:20px;left:50%;transform:translateX(-50%);background:rgba(212,168,67,.9);color:#1a1a2e;padding:8px 20px;border-radius:4px;z-index:999';document.body.appendChild(t);setTimeout(function(){t.remove()},1500)}
+function loadGame(){var d=localStorage.getItem('hs_save');if(!d){alert('无存档');return}Object.assign(G,JSON.parse(d));document.getElementById('title-screen').style.display='none';document.getElementById('status-bar').style.display='flex';document.getElementById('story-panel').style.display='flex';updateStats();showNode(G.node)}
+function restartGame() {
+  G.node = 'start'; G.xian = 0; G.dao = 0; G.ling = 0;
+  G.flags = {}; G.history = [];
+  document.getElementById('ending-screen').style.display = 'none';
+  document.getElementById('status-bar').style.display = 'flex';
+  document.getElementById('story-panel').style.display = 'flex';
+  updateStats();
+  showNode('start');
+}
+function toggleMenu() {}
+
+// ========== 小游戏系统 ==========
+function startMinigame(type, onWin, onLose) {
+  const panel = document.getElementById('minigame-panel');
+  const content = document.getElementById('minigame-content');
+  panel.style.display = 'flex';
+  document.getElementById('story-panel').style.display = 'none';
+  if (type === 'alchemy') startAlchemy(content, onWin, onLose);
+  else if (type === 'chess') startChess(content, onWin, onLose);
+}
+function endMinigame(nextNode) {
+  document.getElementById('minigame-panel').style.display = 'none';
+  document.getElementById('story-panel').style.display = 'flex';
+  inkTransition(() => showNode(nextNode));
+}
+
+// 炼丹小游戏
+function startAlchemy(el, onWin, onLose) {
+  const herbs = ['灵芝','雪莲','朱果','紫芝','冰蚕','火蟾','月华露','星辰砂','龙涎草'];
+  const answer = [0, 2, 7];
+  let selected = [];
+  el.innerHTML = '<h2>🔥 炼丹炉</h2><p>云仙子留下的丹方残卷上写道：<br>"取山之灵、火之果、天之砂，三味合一，可炼回春丹。"<br>请选择三味药材投入丹炉。</p><div id="cauldron">🔥</div><div class="alchemy-grid" id="herb-grid"></div><p id="alchemy-msg" style="color:var(--gold);min-height:1.5em"></p><div><button class="mg-btn" id="brew-btn">开始炼丹</button><button class="mg-btn" id="reset-herbs">重选</button></div>';
+  const grid = document.getElementById('herb-grid');
+  herbs.forEach((h, i) => {
+    const d = document.createElement('div');
+    d.className = 'herb-item';
+    d.textContent = h;
+    d.onclick = () => {
+      if (selected.includes(i)) { selected = selected.filter(x => x !== i); d.classList.remove('selected'); }
+      else if (selected.length < 3) { selected.push(i); d.classList.add('selected'); }
+      document.getElementById('cauldron').textContent = selected.length > 0 ? '🔥' + '✦'.repeat(selected.length) : '🔥';
+    };
+    grid.appendChild(d);
+  });
+  document.getElementById('reset-herbs').onclick = () => {
+    selected = [];
+    grid.querySelectorAll('.herb-item').forEach(d => d.classList.remove('selected'));
+    document.getElementById('cauldron').textContent = '🔥';
+    document.getElementById('alchemy-msg').textContent = '';
+  };
+  document.getElementById('brew-btn').onclick = () => {
+    if (selected.length !== 3) { document.getElementById('alchemy-msg').textContent = '需要选择三味药材！'; return; }
+    const cauldron = document.getElementById('cauldron');
+    cauldron.classList.add('brewing');
+    setTimeout(() => cauldron.classList.remove('brewing'), 500);
+    const sorted = [...selected].sort((a,b)=>a-b);
+    const answerSorted = [...answer].sort((a,b)=>a-b);
+    if (sorted[0]===answerSorted[0] && sorted[1]===answerSorted[1] && sorted[2]===answerSorted[2]) {
+      document.getElementById('alchemy-msg').innerHTML = '✨ 丹成！金光四溢，回春丹炼制成功！';
+      G.flags.alchemy_win = true; G.ling += 15; updateStats();
+      setTimeout(() => endMinigame(onWin), 1500);
+    } else {
+      document.getElementById('alchemy-msg').innerHTML = '💨 丹炉震动，药材化为青烟……再想想丹方的含义。';
+      selected = [];
+      grid.querySelectorAll('.herb-item').forEach(d => d.classList.remove('selected'));
+    }
+  };
+}
+
+// 棋局小游戏
+function startChess(el, onWin, onLose) {
+  const board = [['','','将','',''],['','','','',''],['','','','',''],['','','','',''],['','车','','帅','']];
+  let selectedPiece = null;
+  let moveCount = 0;
+  el.innerHTML = '<h2>♟ 仙人棋局</h2><p>老道士摆下残局：红帅与红车对黑将。<br>走动红方棋子，三步之内将死黑将即可破局。<br>提示：车走直线，帅坐镇不动。</p><div class="chess-board" id="chess-grid"></div><p id="chess-msg" style="color:var(--gold);min-height:1.5em">点击红方棋子选中，再点击目标位置移动</p><div><button class="mg-btn" id="chess-reset">重新开始</button><button class="mg-btn" id="chess-skip">放弃棋局</button></div>';
+  function renderBoard() {
+    const grid = document.getElementById('chess-grid');
+    grid.innerHTML = '';
+    for (let r = 0; r < 5; r++) for (let c = 0; c < 5; c++) {
+      const cell = document.createElement('div');
+      cell.className = 'chess-cell';
+      if (board[r][c]) {
+        const piece = document.createElement('span');
+        piece.className = 'chess-piece ' + (board[r][c]==='将'?'black':'red');
+        piece.textContent = board[r][c];
+        cell.appendChild(piece);
+      }
+      if (selectedPiece && selectedPiece[0]===r && selectedPiece[1]===c) cell.classList.add('highlight');
+      cell.onclick = ((r2,c2) => () => handleClick(r2,c2))(r,c);
+      grid.appendChild(cell);
+    }
+  }
+  function handleClick(r, c) {
+    if (selectedPiece) {
+      const [sr, sc] = selectedPiece;
+      const sp = board[sr][sc];
+      if (sp === '车' && (r === sr || c === sc)) {
+        let blocked = false;
+        if (r === sr) { for (let i = Math.min(c,sc)+1; i < Math.max(c,sc); i++) if (board[r][i]) blocked = true; }
+        else { for (let i = Math.min(r,sr)+1; i < Math.max(r,sr); i++) if (board[i][c]) blocked = true; }
+        if (!blocked) {
+          board[sr][sc] = ''; board[r][c] = sp; moveCount++;
+          selectedPiece = null; renderBoard();
+          if (checkMate()) {
+            document.getElementById('chess-msg').innerHTML = '✨ 妙手！棋局已破，仙光大盛！';
+            G.flags.chess_win = true; G.dao += 15; updateStats();
+            setTimeout(() => endMinigame(onWin), 1500);
+          } else if (moveCount >= 3) {
+            document.getElementById('chess-msg').innerHTML = '三步已尽，未能破局……';
+            setTimeout(() => endMinigame(onLose), 1500);
+          }
+          return;
+        }
+      }
+      selectedPiece = null; renderBoard();
+    } else {
+      if (board[r][c]==='车'||board[r][c]==='帅') { selectedPiece = [r,c]; renderBoard(); }
+    }
+  }
+  function checkMate() {
+    let jr=-1,jc=-1,cr=-1,cc=-1;
+    for (let r=0;r<5;r++) for (let c=0;c<5;c++) {
+      if (board[r][c]==='将'){jr=r;jc=c;} if (board[r][c]==='车'){cr=r;cc=c;}
+    }
+    if (jr===-1) return true;
+    if (cr===jr||cc===jc) {
+      let blocked=false;
+      if (cr===jr) { for (let i=Math.min(cc,jc)+1;i<Math.max(cc,jc);i++) if (board[cr][i]) blocked=true; }
+      else { for (let i=Math.min(cr,jr)+1;i<Math.max(cr,jr);i++) if (board[i][cc]) blocked=true; }
+      if (!blocked) return true;
+    }
+    return false;
+  }
+  document.getElementById('chess-reset').onclick = () => {
+    board[0]=['','','将','','']; board[1]=['','','','','']; board[2]=['','','','',''];
+    board[3]=['','','','','']; board[4]=['','车','','帅',''];
+    selectedPiece=null; moveCount=0;
+    document.getElementById('chess-msg').textContent='点击红方棋子选中，再点击目标位置移动';
+    renderBoard();
+  };
+  document.getElementById('chess-skip').onclick = () => endMinigame(onLose);
+  renderBoard();
+}
+
+// ========== 故事节点 ==========
+const STORY = {
+start: {
+  speaker: '',
+  text: '暮秋时节，你独自一人攀登黄山。午后的阳光渐渐被翻涌的云雾吞没，山道两旁的奇松在雾中化作模糊的剪影。你本想在日落前赶到光明顶，却发现脚下的石阶不知何时变得陌生起来。\n\n雾越来越浓，浓得几乎伸手不见五指。你掏出手机想看地图，屏幕却一片漆黑--电量明明还有大半。耳边隐约传来一阵悠远的古琴声，似乎从云海深处飘来。\n\n你停下脚步，心跳加速。空气中弥漫着一股奇异的松香，比寻常的松脂香气更加清冽，仿佛能洗涤五脏六腑。',
+  choices: [
+    {text: '循着琴声走去', next: 'n2', xian: 5},
+    {text: '原路返回下山', next: 'n3'},
+    {text: '大声呼救', next: 'n4'}
+  ]
+},
+n2: {
+  speaker: '',
+  text: '你鬼使神差地循着琴声前行。雾气像是有了生命，在你身前自动分开一条小径。脚下的石阶变得光滑如玉，两侧不知何时长满了从未见过的奇花异草，在雾中散发着幽幽荧光。\n\n走了约莫一盏茶的功夫，眼前豁然开朗。你来到一处悬崖平台，云海在脚下翻涌如潮。而在平台中央，一棵巨大的迎客松傲然挺立--不，这不是普通的迎客松。它的枝干间流转着淡金色的光芒，松针如翡翠般晶莹剔透。\n\n就在你惊愕之际，松树竟缓缓"动"了起来。枝干扭曲变化，化作一位白发苍苍、面容慈祥的老者。他身着青色道袍，手持一柄松枝拂尘，正微笑着看着你。',
+  xian: 5,
+  choices: [
+    {text: '恭敬行礼："晚辈误入仙境，请前辈指点。"', next: 'n5', xian: 5, dao: 3},
+    {text: '惊恐后退："你……你是什么？"', next: 'n6'},
+    {text: '冷静观察，不轻举妄动', next: 'n7', dao: 5}
+  ]
+},
+n3: {
+  speaker: '',
+  text: '你转身想原路返回，却发现来时的路已经完全消失。身后是一面光滑的石壁，上面隐约刻着几个古篆文字，在雾气中若隐若现。你用手触摸石壁，指尖传来一阵冰凉，那些文字竟然开始发光。\n\n"回头无路，前方有缘。"一个苍老而温和的声音从四面八方传来，"既入此山，便是有缘人。何必急着离去？"\n\n雾气中，一个模糊的人影渐渐凝实。',
+  choices: [
+    {text: '鼓起勇气面对来人', next: 'n5', xian: 3},
+    {text: '试图破开石壁', next: 'n8', ling: 3}
+  ]
+},
+n4: {
+  speaker: '',
+  text: '你的呼喊声在浓雾中回荡，却像是被什么东西吞噬了一般，传不出多远。回声变得扭曲诡异，仿佛有无数个声音在模仿你的呼喊，此起彼伏。\n\n突然，雾中传来一阵尖锐的笑声，像是猿啼又像是鸟鸣。一个矮小的黑影在雾中一闪而过，速度快得不可思议。\n\n"嘻嘻嘻……又来了一个迷路的凡人！"那声音尖细刺耳，"好久没有新玩伴了！"\n\n一个浑身覆盖着灰色毛发、面目狰狞的小妖怪从雾中跳了出来。它约莫三尺高，尖耳利齿，一双绿莹莹的眼睛盯着你。',
+  choices: [
+    {text: '镇定地与山魈对话', next: 'n9', dao: 5},
+    {text: '转身就跑', next: 'n10'},
+    {text: '捡起石头防身', next: 'n11'}
+  ]
+},
+n5: {
+  speaker: '松翁',
+  text: '"善哉，善哉。"老者微微颔首，松枝拂尘轻轻一挥，周围的雾气便退开数丈。"老朽松翁，乃这黄山迎客松之灵，已在此守候三千七百年。"\n\n他目光深邃地打量着你："你能穿过时间迷雾来到此处，说明与这仙境有缘。此地名为「黄山仙境」，乃上古仙人辟建的洞天福地。千年前一场大劫，仙境与人间的通道被封印，时间在此停滞不前。"\n\n松翁叹了口气："如今封印渐弱，偶有凡人误入。你是百年来第一个踏入此地的人。"\n\n他伸出手，掌心浮现一枚翠绿的松针："这枚松针可护你在仙境中不迷失心智。接下来，你有三条路可走。"',
+  flag: 'met_songweng',
+  xian: 5,
+  choices: [
+    {text: '"请问仙境中还有什么人？"', next: 'n12', xian: 3},
+    {text: '"我该如何离开这里？"', next: 'n13'},
+    {text: '"封印是怎么回事？我能帮忙吗？"', next: 'n14', xian: 5, dao: 5}
+  ]
+},
+n6: {
+  speaker: '松翁',
+  text: '老者并不生气，反而哈哈大笑："莫怕莫怕，老朽虽是松精，却不害人。在这黄山上站了三千多年，看过的日出比你吃过的米粒还多呢。"\n\n他收敛笑意，正色道："你误入了黄山仙境，此地时间停滞，与外界隔绝。老朽是这仙境的守护者之一，名唤松翁。"\n\n松翁走近一步，你注意到他的脚步无声无息，脚下的石板上竟然长出了细小的松苗。"你既然来了，便听老朽说几句。这仙境看似美好，实则暗藏危机。若不能在七日内找到出路，你便会永远留在这时间停滞之中，化为山中的一草一木。"',
+  flag: 'met_songweng',
+  choices: [
+    {text: '冷静下来，请教松翁', next: 'n12', dao: 3},
+    {text: '"七日？那我得赶紧想办法！"', next: 'n13'}
+  ]
+},
+n7: {
+  speaker: '',
+  text: '你按捺住内心的惊惧，静静观察眼前的异象。老者似乎对你的冷静颇为赞赏，微微点头。\n\n"不惊不惧，心如止水。"他缓缓开口，声音如松涛阵阵，"难得，难得。来此仙境的凡人，多半吓得魂飞魄散，像你这般沉着的，百年来仅此一人。"\n\n你注意到老者身后的迎客松虽然化为人形，但树根处仍有金色的光芒在流转，像是某种阵法的节点。远处的云海中，隐约可见几座若隐若现的楼阁。\n\n老者自称松翁，是迎客松的化身，也是黄山仙境的守护者。',
+  flag: 'met_songweng',
+  dao: 5,
+  choices: [
+    {text: '询问那些云中楼阁', next: 'n15', xian: 3},
+    {text: '询问树根处的金色光芒', next: 'n14', dao: 5},
+    {text: '请松翁详细介绍仙境', next: 'n12'}
+  ]
+},
+n8: {
+  speaker: '',
+  text: '你双手用力推石壁，指尖传来的冰凉渐渐变成灼热。那些古篆文字亮起刺目的金光，一股无形的力量将你弹飞出去。你跌倒在地，手掌被震得发麻。\n\n"哈哈哈，蛮力可破不了仙人的封印。"那苍老的声音带着几分笑意，"年轻人，何必与石头较劲？"\n\n雾气散开，一位白发老者出现在你面前。他身着青色道袍，手持松枝拂尘，正是迎客松化形的松翁。',
+  flag: 'met_songweng',
+  ling: -2,
+  choices: [
+    {text: '向松翁请教', next: 'n12'},
+    {text: '"这封印是什么来头？"', next: 'n14', dao: 3}
+  ]
+},
+n9: {
+  speaker: '山魈',
+  text: '"哦？"山魈歪着脑袋，绿眼睛眨了眨，"你不怕我？有意思有意思！上一个来的人类，看到我就吓晕过去了，无聊死了。"\n\n山魈蹲在一块石头上，尾巴一甩一甩："我叫小魈，是这黄山里的山魈。别看我长得丑，我可是在这山里住了八百年的老住户了！"\n\n它突然凑近你，压低声音："你想不想知道一个秘密？这座山里藏着一个大宝贝，连那个老松树精都不知道在哪儿。嘻嘻，不过你得先帮我一个忙……"',
+  flag: 'met_shanxiao',
+  choices: [
+    {text: '"什么忙？说来听听。"', next: 'n16', xian: 3},
+    {text: '"先告诉我这里是什么地方。"', next: 'n17'},
+    {text: '不理会山魈，继续前行', next: 'n2'}
+  ]
+},
+n10: {
+  speaker: '',
+  text: '你转身拔腿就跑，身后传来山魈尖锐的笑声。雾中的路变幻莫测，你左拐右拐，却总觉得在原地打转。\n\n"跑什么跑，这里可出不去的！"山魈的声音忽远忽近，"整座山都被封印罩着，你就是跑到天亮也跑不出去！"\n\n你气喘吁吁地停下脚步，发现自己来到了一块巨大的怪石前。这石头悬在峭壁之上，形状奇特，竟像是从天外飞来的一般。石头表面刻满了密密麻麻的符文，散发着幽蓝色的微光。\n\n"飞来石……"你喃喃自语，想起了黄山的著名景点。但眼前的飞来石，显然不是普通的石头。',
+  choices: [
+    {text: '仔细研究飞来石上的符文', next: 'n18', dao: 5},
+    {text: '触摸飞来石', next: 'n19', ling: 5},
+    {text: '不管了，继续拼命跑', next: 'n_trapped'}
+  ]
+},
+n11: {
+  speaker: '山魈',
+  text: '你捡起一块石头握在手中。山魈看到你的动作，非但不怕，反而笑得更欢了。\n\n"哈哈哈，拿石头打我？你知道我在这山里躲了八百年的雷劫吗？"山魈一个翻身跳到你头顶的树枝上，"不过我喜欢你这股子劲儿！比那些一见面就磕头求饶的强多了。"\n\n山魈突然收起嬉皮笑脸，认真地看着你："行了行了，不逗你了。你既然能进来，就不是普通人。我带你去见一个人，他比我懂得多。"\n\n不等你回答，山魈一把抓住你的衣袖，拖着你在雾中飞速穿行。',
+  flag: 'met_shanxiao',
+  choices: [
+    {text: '跟着山魈走', next: 'n5'}
+  ]
+},
+n12: {
+  speaker: '松翁',
+  text: '松翁捋了捋长须，缓缓道来："这黄山仙境中，除了老朽，还有几位故人。"\n\n"飞来石中封印着一位石灵，名唤磐石。他本是上古神石之魂，被仙人炼化为封印镇石，镇守仙境的核心阵眼。千年来他独自承受封印之力，性情已变得古怪孤僻。"\n\n"云海之下有一座隐世洞府，住着云仙子--她是最后一位留在仙境中的真仙。当年大劫之时，她以自身修为维持仙境不崩，却也因此耗尽仙力，如今只能以云雾之身存世。"\n\n"还有一位老道士，在后山的炼丹崖上修行。他是五百年前误入仙境的凡人，靠着悟性和机缘修成了半仙之体。"\n\n松翁顿了顿："至于山中的山魈小妖，虽然顽劣，倒也不算坏。只是寂寞久了，行事有些乖张。"\n\n"你若想了解更多，或寻找出路，可以去拜访他们。"',
+  choices: [
+    {text: '去飞来石拜访石灵', next: 'n18', dao: 3},
+    {text: '去云海下寻找云仙子', next: 'n20', xian: 5},
+    {text: '去后山找老道士', next: 'n22', dao: 5},
+    {text: '"封印的事能详细说说吗？"', next: 'n14', dao: 3}
+  ]
+},
+n13: {
+  speaker: '松翁',
+  text: '松翁闻言，面露难色："离开此地……说难也难，说易也易。"\n\n他用拂尘指向远方三个方向："仙境有三处关键所在。飞来石是封印镇石，控制着仙境与人间的通道。云海之下的仙人洞府中，藏有上古仙人留下的阵法枢纽。后山炼丹崖上的老道士，或许知道一些旁门左道的出路。"\n\n"但我要提醒你--"松翁神色严肃起来，"仙境中的时间虽然停滞，你的生命却仍在流逝。你在此地每过一日，外界便过百年。若不能在七日内离开，你的肉身将承受不住时间之力，永远化为仙境的一部分。"\n\n"还有，仙境中并非处处安全。封印削弱后，一些被镇压的邪祟也在蠢蠢欲动。切记，不要轻信所见所闻，这里的一切都可能是幻象。"',
+  choices: [
+    {text: '前往飞来石', next: 'n18', dao: 3},
+    {text: '前往云海洞府', next: 'n20', xian: 5},
+    {text: '前往后山炼丹崖', next: 'n22', dao: 5}
+  ]
+},
+n14: {
+  speaker: '松翁',
+  text: '松翁眼中闪过一丝赞许："你问到了关键之处。"\n\n他挥动拂尘，空中浮现出一幅光影构成的地图。你看到整个黄山被一个巨大的金色阵法笼罩，阵法的核心正是飞来石。\n\n"三千年前，黄山本是人间与仙界的交汇之地。上古大能在此开辟洞天，以飞来石为阵眼，布下「天地封印阵」。此阵本是为了保护仙境不受外界侵扰，却在一场大劫中失控，将仙境彻底封锁。"\n\n"封印之力来自飞来石中的石灵磐石。他以自身为媒，维持封印运转。但千年过去，封印已经出现裂痕。若封印彻底崩溃，仙境中积蓄的时间之力将倾泻而出，后果不堪设想。"\n\n松翁看着你："要么修复封印，要么找到安全解除封印的方法。这两条路，都需要集齐仙境中所有守护者的力量。而你，作为唯一的外来者，或许正是那个变数。"\n\n【第一次反转：你不是误入仙境，而是被仙境"选中"的人。】',
+  flag: 'know_seal',
+  xian: 5, dao: 5,
+  choices: [
+    {text: '去飞来石见石灵', next: 'n18'},
+    {text: '去云海寻云仙子', next: 'n20', xian: 3},
+    {text: '去后山找老道士商议', next: 'n22', dao: 3}
+  ]
+},
+n15: {
+  speaker: '松翁',
+  text: '你指向云海中若隐若现的楼阁。松翁顺着你的目光望去，神色变得复杂。\n\n"那是云仙子的居所--凌霄阁。"他轻声说道，"云仙子是这仙境中最后的真仙，也是……最令人心疼的存在。"\n\n"当年大劫降临，其他仙人纷纷飞升或转世，唯有她选择留下，以自身仙力维持仙境不崩。三千年过去，她的仙体已经化为云雾，只有在月圆之夜才能短暂凝聚人形。"\n\n松翁的声音低沉下来："她在等一个人。等一个能解开封印、让她重获自由的人。"\n\n远处的云海中，一道纤细的白色身影若隐若现，似乎正在向这边眺望。',
+  choices: [
+    {text: '立刻前往凌霄阁', next: 'n20', xian: 5},
+    {text: '先了解更多情况再行动', next: 'n12', dao: 3},
+    {text: '"她等的人，会不会是我？"', next: 'n14', xian: 5}
+  ]
+},
+n16: {
+  speaker: '山魈',
+  text: '山魈兴奋地搓着爪子："嘻嘻，爽快！是这样的--后山有个老道士，他有一壶「醉仙酿」，那可是用千年灵泉酿的好酒！我馋了三百年了，可那老家伙的洞府有禁制，我进不去。"\n\n"你是人类，禁制对你没用。你帮我偷……不对，帮我「借」一壶酒出来，我就告诉你这山里最大的秘密！"\n\n山魈凑到你耳边，压低声音："我告诉你啊，那个飞来石里封印的根本不是什么上古神石。那里面关着一个--"\n\n话没说完，一道金光从远处射来，山魈吓得一个翻身躲到石头后面。"妈呀，老松树精发现我了！你什么都没听到啊！"\n\n山魈一溜烟消失在雾中，只留下一串尖锐的笑声。',
+  flag: 'shanxiao_secret',
+  choices: [
+    {text: '去后山找老道士（顺便看看醉仙酿）', next: 'n22', dao: 3},
+    {text: '去飞来石一探究竟', next: 'n18', xian: 3},
+    {text: '追上山魈问个明白', next: 'n17'}
+  ]
+},
+n17: {
+  speaker: '山魈',
+  text: '山魈抓耳挠腮："这里啊？这里是黄山仙境，一个被封印封起来的地方。时间在这里不走了，我在这里待了八百年，一天都没老过！"\n\n它掰着指头数："这里有个老松树精，整天装模作样的；有块大石头，脾气比石头还硬；云海底下有个仙女姐姐，漂亮是漂亮，就是老哭；后山还有个疯道士，整天炼丹炸炉子。"\n\n山魈突然跳到你肩膀上，吓了你一跳："对了对了，你是外面来的人对不对？外面现在什么样了？有没有新的好吃的？上次来的那个人带了一种叫「糖」的东西，可好吃了！"\n\n它眼巴巴地看着你，活像一只讨食的猴子。',
+  flag: 'met_shanxiao',
+  choices: [
+    {text: '把背包里的零食分给山魈', next: 'n21', xian: 5, flag: 'fed_shanxiao'},
+    {text: '"带我去见那个仙女姐姐"', next: 'n20', xian: 3},
+    {text: '"带我去见老道士"', next: 'n22'}
+  ]
+},
+n18: {
+  speaker: '',
+  text: '你来到飞来石前。近距离观看，这块巨石比想象中更加壮观。它悬浮在峭壁边缘，底部与山体之间只有一线之隔，仿佛随时会坠落。石面上的符文密密麻麻，散发着幽蓝色的光芒，像是一部无字天书。\n\n你伸手触碰石面，一股冰凉的力量顺着指尖涌入体内。刹那间，你的脑海中闪过无数画面--上古仙人布阵、大劫降临、封印成形……\n\n"又一个不请自来的。"一个低沉如雷鸣的声音从石头内部传出，"三千年了，你们这些凡人就不能让我安静一会儿？"\n\n石面上的符文剧烈闪烁，一张巨大的面孔在石头表面浮现--那是石灵磐石。',
+  flag: 'met_shiling',
+  choices: [
+    {text: '"石灵前辈，晚辈有礼了。"', next: 'n23', dao: 5},
+    {text: '"你被封印在这里，不想出来吗？"', next: 'n24', xian: 3},
+    {text: '默默研究石面上的符文', next: 'n25', dao: 8}
+  ]
+},
+n19: {
+  speaker: '',
+  text: '你的手掌贴上飞来石的瞬间，一股磅礴的力量涌入你的身体。你感到全身经脉像是被烈火灼烧，又像是被冰水浇灌。痛苦与快感交织，你几乎站立不住。\n\n石面上的符文全部亮起，蓝光冲天而起。你的意识被拉入一个奇异的空间--四周是无尽的星空，脚下是一片虚无。\n\n一个巨大的石像矗立在你面前，那是石灵磐石的本体。他的声音在星空中回荡："凡人，你竟敢直接触碰封印核心？你不知道这样做会死吗？"\n\n你感到体内有什么东西被激活了，一股温暖的力量从丹田升起，与封印之力相抗衡。\n\n"等等……"石灵的语气突然变了，"你体内有仙灵根？这不可能……除非……"',
+  ling: 10, xian: 5,
+  flag: 'awakened',
+  choices: [
+    {text: '"仙灵根是什么？"', next: 'n26'},
+    {text: '尝试控制体内的力量', next: 'n27', ling: 5}
+  ]
+},
+n20: {
+  speaker: '',
+  text: '你来到悬崖边缘，望着脚下翻涌的云海。松翁曾说，云仙子的洞府就在云海之下，但如何下去？\n\n正当你犹豫之际，一缕轻柔的白雾从云海中升起，在你面前凝聚成一座若有若无的云桥。桥的尽头隐约可见一座玲珑剔透的玉阁。\n\n"请……过来……"一个空灵如天籁的声音在风中响起，轻柔得像是一声叹息。\n\n你踏上云桥，脚下软绵绵的，像是踩在棉花上。每走一步，桥面都会泛起淡淡的荧光。云海在你身边翻涌，偶尔有几条金色的锦鲤从云中跃出，鳞片闪闪发光。\n\n走到桥的尽头，你来到凌霄阁前。阁门半掩，里面传来若有若无的琴声。',
+  xian: 5,
+  choices: [
+    {text: '轻叩阁门', next: 'n28', xian: 3},
+    {text: '推门而入', next: 'n29'},
+    {text: '在门外聆听琴声', next: 'n30', dao: 5}
+  ]
+},
+n21: {
+  speaker: '山魈',
+  text: '你从背包里翻出几块巧克力和一包饼干。山魈接过去，眼睛瞬间亮得像两盏绿灯笼。\n\n"这是什么？好香好香！"它一口咬下去，整个小脸都皱成了一团，随即舒展开来，"好吃！好吃好吃好吃！比那个什么「糖」好吃一百倍！"\n\n山魈狼吞虎咽地吃完，感动得眼泪汪汪："八百年了，你是第一个给我东西吃的人！那些仙人一个个高高在上的，谁理我这个小妖怪啊。"\n\n它擦擦嘴，突然变得认真起来："你是好人，我告诉你一个真正的秘密--那个飞来石里封印的不只是石灵。石灵磐石是自愿被封印的，他在用自己的力量镇压一个更可怕的东西。那个东西一旦出来，整个黄山都会毁掉。"\n\n山魈压低声音："而且，我怀疑那个老道士不是什么好人。他一直在研究怎么破解封印……"',
+  flag: 'shanxiao_truth',
+  xian: 5,
+  choices: [
+    {text: '"老道士想破解封印？为什么？"', next: 'n22b'},
+    {text: '去飞来石验证山魈的话', next: 'n18', dao: 3},
+    {text: '去找松翁确认', next: 'n31'}
+  ]
+},
+n22: {
+  speaker: '',
+  text: '你沿着蜿蜒的山路来到后山。这里的雾气更加浓重，空气中弥漫着草药的苦香。远处传来"砰"的一声闷响，紧接着是一阵咳嗽声和骂骂咧咧的声音。\n\n"又炸了！这破炉子！"\n\n你循声走去，看到一个岩洞前烟雾缭绕。一个头发花白、胡子焦黑的老道士正从洞里踉跄走出，道袍上满是烟熏的痕迹。他手里还攥着一个碎成两半的丹炉。\n\n老道士看到你，先是一愣，随即哈哈大笑："哎呀，来客人了！好好好，五百年没见过活人了！来来来，进来坐，别嫌弃。"\n\n洞府里出乎意料地宽敞整洁，墙上挂满了各种草药和丹方。一张石桌上摆着棋盘、茶具和一壶酒。',
+  flag: 'met_daoshi',
+  choices: [
+    {text: '"道长在炼什么丹？"', next: 'n32', dao: 5},
+    {text: '"您在这里五百年了？能说说这仙境的事吗？"', next: 'n33'},
+    {text: '注意到墙上一张特殊的丹方', next: 'n34', dao: 3, cond: {flag: 'know_seal'}}
+  ]
+},
+n22b: {
+  speaker: '山魈',
+  text: '山魈左右看了看，确认没人偷听，才小声说道："那老道士五百年前误入仙境，一直想找办法出去。刚开始他还老老实实修炼，后来不知道从哪里得到了一本古书，就开始研究封印。"\n\n"他表面上说是要「修复封印」，可我偷偷看过他的笔记--他画的那些阵法，分明是要强行破开封印！你想想，石灵拼了命镇压的东西，他要放出来，这不是要命吗？"\n\n山魈挠挠头："不过也有可能是我看错了，毕竟我又不懂什么阵法。但我总觉得那老道士不对劲，你自己小心点。"\n\n"对了，你要是去找他，帮我顺一壶酒回来呗？"山魈又恢复了嬉皮笑脸的样子。',
+  choices: [
+    {text: '带着警惕去找老道士', next: 'n22', dao: 3},
+    {text: '先去找松翁商量', next: 'n31'},
+    {text: '去飞来石找石灵确认', next: 'n18'}
+  ]
+},
+n23: {
+  speaker: '石灵·磐石',
+  text: '石灵的巨大面孔在石面上微微动了动，那双由符文构成的眼睛上下打量着你。沉默了许久，他才缓缓开口，声音像是两块巨石碾磨发出的轰鸣。\n\n"有礼？哼，三千年来第一个对我说「有礼」的。那些仙人把我封在这里的时候，可没跟我讲什么礼数。"\n\n石灵的语气虽然不善，但你能感觉到他并没有恶意。三千年的孤独，换了谁都会变得暴躁。\n\n"你想知道什么？封印的事？出去的路？还是--"他突然停顿，符文眼睛猛地睁大，"等等，你体内……有东西在共鸣。你碰过封印核心？"\n\n石面上的符文开始剧烈闪烁，石灵的声音变得急促："不对，不是碰过。你身上天生就带着仙灵根的气息。你……你到底是什么人？"',
+  dao: 5,
+  choices: [
+    {text: '"我只是一个普通的登山客。"', next: 'n26'},
+    {text: '"仙灵根？请前辈详细说说。"', next: 'n26', dao: 3},
+    {text: '"你在封印里镇压着什么？"', next: 'n35', xian: 5}
+  ]
+},
+n24: {
+  speaker: '石灵·磐石',
+  text: '"出来？"石灵发出一声苦笑，整块飞来石都微微震动，"你以为我不想？我在这石头里困了三千年，连翻个身都做不到。"\n\n他的声音低沉下来："但我不能出来。我走了，封印就散了。封印散了，那东西就出来了。那东西出来了……"\n\n石灵没有说下去，但飞来石表面的温度骤然下降，你的呼吸都凝成了白雾。\n\n"我给你看一样东西。"石灵说着，石面上的符文重新排列，组成了一幅画面--那是一团漆黑的、不断蠕动的影子，被金色的锁链层层缠绕。影子中隐约可见一张扭曲的面孔，正在无声地嘶吼。\n\n"这就是我镇压了三千年的东西--「噬天魔」。上古时代的邪神残魂，一旦脱困，它会吞噬整个仙境的灵气，然后冲破结界，祸害人间。"\n\n【第二次反转：封印不只是困住仙境，更是在镇压远古邪神。】',
+  flag: 'know_demon',
+  xian: 5, dao: 5,
+  choices: [
+    {text: '"有没有办法彻底消灭它？"', next: 'n35'},
+    {text: '"所以你一直在牺牲自己……"', next: 'n36', xian: 8},
+    {text: '去找其他人商量对策', next: 'n31'}
+  ]
+},
+n25: {
+  speaker: '',
+  text: '你没有急着与石灵对话，而是蹲下身仔细研究石面上的符文。这些符文排列精妙，每一个都像是一个独立的阵法单元，彼此之间以肉眼几乎不可见的细线相连。\n\n你虽然不懂符文，但凭借直觉，你发现了一些规律--符文的排列方式像是一首诗的韵脚，有起有伏，有张有弛。而在石面的右下角，有几个符文明显暗淡了许多，像是即将熄灭的灯火。\n\n"你看出来了？"石灵的声音不再暴躁，反而带着几分惊讶，"那几个暗淡的符文，就是封印的薄弱之处。千年侵蚀，封印已经不完整了。"\n\n"你有一双好眼睛，凡人。"石灵的语气缓和了许多，"也许……你真的能帮上忙。封印需要修复，但修复的方法不在我这里。你需要去找云仙子--她手中有上古仙人留下的「补天诀」。"\n\n"不过我警告你，去云海的路上要小心。封印薄弱之处，已经有邪气渗出。"',
+  dao: 8,
+  flag: 'know_weakness',
+  choices: [
+    {text: '前往云海寻找云仙子', next: 'n20', xian: 3},
+    {text: '"邪气渗出会造成什么影响？"', next: 'n35'},
+    {text: '先去后山找老道士', next: 'n22', dao: 3}
+  ]
+},
+n26: {
+  speaker: '石灵·磐石',
+  text: '石灵沉默了很长时间，长到你以为他不会再开口。终于，他用一种从未有过的郑重语气说道：\n\n"仙灵根，是上古仙人血脉的遗传。三千年前，最后一批仙人飞升离去时，有一位仙人将自己的一缕仙魂注入了人间的血脉之中，代代相传，等待有朝一日能回到这里。"\n\n"你体内的仙灵根，说明你是那位仙人的后裔。这也解释了为什么仙境的迷雾会引导你进来--封印认出了你血脉中的仙人气息。"\n\n石灵的声音变得沉重："但这也意味着，你肩上的担子比你想象的要重得多。仙灵根的持有者，是唯一能同时与封印和被封印之物产生共鸣的人。你可以修复封印，也可以……彻底打破它。"\n\n"选择权在你手中。但我恳求你--"石灵的声音罕见地带上了恳求的意味，"在做决定之前，去见见所有人。听听每个人的故事。"',
+  xian: 10, dao: 5,
+  flag: 'know_lineage',
+  choices: [
+    {text: '去云海见云仙子', next: 'n20', xian: 5},
+    {text: '去后山见老道士', next: 'n22', dao: 5},
+    {text: '问石灵关于噬天魔的事', next: 'n35'}
+  ]
+},
+n27: {
+  speaker: '',
+  text: '你闭上眼睛，将注意力集中在体内那股温暖的力量上。它像一条沉睡的龙，盘踞在你的丹田深处。你试着用意念引导它，力量便顺从地沿着经脉流动，所过之处温热舒适。\n\n石灵惊讶地看着你："你竟然能自行引导仙灵根之力？这……这需要极高的悟性。当年那位仙人穷尽毕生才做到的事，你竟然无师自通。"\n\n你睁开眼，发现自己的双手正散发着淡淡的金光。周围的符文像是受到感召，纷纷亮了起来，整块飞来石都在嗡嗡作响。\n\n"停！快停下！"石灵急切地喊道，"你的力量在与封印共鸣，再继续下去，封印会被你激活--或者被你击碎！你还没准备好！"\n\n你连忙收回力量，金光渐渐消散。但你清楚地感觉到，体内的那股力量比之前更加活跃了。',
+  ling: 10, dao: 5,
+  flag: 'power_awakened',
+  choices: [
+    {text: '请石灵教你控制力量', next: 'n36', dao: 8},
+    {text: '去找云仙子学习补天诀', next: 'n20', xian: 5},
+    {text: '去找老道士，他或许懂修炼之法', next: 'n22'}
+  ]
+},
+n28: {
+  speaker: '云仙子',
+  text: '你轻轻叩响阁门，琴声戛然而止。片刻后，门缓缓打开，一阵清冷的花香扑面而来。\n\n阁内陈设简雅，四壁挂着水墨山水画，正中一张古琴横陈于玉案之上。而在古琴后面，一个身着白衣的女子正静静地看着你。\n\n她的容貌美得不似凡人--肌肤如凝脂，眉目如画，长发如瀑布般垂落。但最令你震撼的是，她的身体是半透明的，像是由云雾凝聚而成。阳光穿过她的身体，在地面投下斑驳的光影。\n\n"你来了。"她的声音轻柔如风，却带着三千年的沧桑，"我等了很久。"\n\n她伸出手，指尖几乎触到你的脸颊，却在最后一刻停住。你感到一阵冰凉的雾气拂过面庞。\n\n"你和他……好像。"她的眼中闪过一丝哀伤，随即恢复平静，"请坐，我有很多话想对你说。"',
+  xian: 8,
+  flag: 'met_yunxianzi',
+  choices: [
+    {text: '"您等的人是谁？"', next: 'n37', xian: 5},
+    {text: '"我听说您有补天诀，能修复封印？"', next: 'n38', dao: 5},
+    {text: '"您为什么选择留在这里？"', next: 'n39', xian: 8}
+  ]
+},
+n29: {
+  speaker: '云仙子',
+  text: '你推门而入，阁内的景象让你屏住了呼吸。\n\n整座凌霄阁的内部像是一个微缩的仙境--天花板上是流动的星河，地面是一池清澈的泉水，泉水中倒映着不属于这个世界的风景。四周的墙壁上，无数细小的光点如萤火虫般飘浮。\n\n一个白衣女子背对着你，站在泉水中央的一块玉石上。她的身体半透明，长发随着一股无形的风轻轻飘动。\n\n"冒失的孩子。"她没有回头，声音却清晰地传入你耳中，"推门而入，不怕里面有什么危险吗？"\n\n她转过身来，你看到她的面容绝美而哀伤。她的眼睛像是两汪深潭，里面倒映着三千年的孤独。\n\n"不过，能走到这里的人，本就不是普通人。"她微微一笑，如同乌云中透出的月光，"我是云仙子。你想知道什么？"',
+  xian: 5,
+  flag: 'met_yunxianzi',
+  choices: [
+    {text: '"我想知道如何修复封印。"', next: 'n38', dao: 5},
+    {text: '"这里好美……您一个人住在这里吗？"', next: 'n39', xian: 5},
+    {text: '"松翁让我来找您。"', next: 'n37', cond: {flag: 'met_songweng'}}
+  ]
+},
+n30: {
+  speaker: '',
+  text: '你没有急着进去，而是在门外静静聆听。琴声如泣如诉，时而激昂如山涧奔流，时而低回如月下独酌。你虽不懂音律，却能感受到琴声中蕴含的深沉情感--那是三千年的等待、思念与不甘。\n\n一曲终了，余音袅袅。阁内传来一声轻叹。\n\n"门外的客人，既然听完了一曲，何不进来饮一杯茶？"声音空灵如天籁。\n\n你推门而入，看到一位白衣如雪的女子正端坐于古琴前。她的身体半透明，像是随时会被风吹散的云雾。但她的眼神清澈而坚定，三千年的岁月并未磨灭她的意志。\n\n"你能听出琴中之意，说明你心性纯善。"云仙子为你斟了一杯茶，茶汤清澈，散发着淡淡的灵气，"这杯灵茶可以帮你打开灵窍，对你接下来的旅程有益。"\n\n你饮下灵茶，感到一股清凉之气从喉间直达丹田，神清气爽。',
+  dao: 8, ling: 5,
+  flag: 'met_yunxianzi',
+  choices: [
+    {text: '"多谢仙子。请问封印之事……"', next: 'n38', dao: 3},
+    {text: '"这首曲子叫什么名字？"', next: 'n37', xian: 5},
+    {text: '"仙子似乎在等什么人？"', next: 'n39', xian: 5}
+  ]
+},
+n31: {
+  speaker: '松翁',
+  text: '你回到迎客松前，将山魈告诉你的事情转述给松翁。老者听完，眉头紧锁，沉默良久。\n\n"山魈虽然顽劣，但他说的未必全是假话。"松翁缓缓说道，"老道士……我一直觉得他有些古怪。五百年来，他的修为进步得太快了，快得不正常。"\n\n松翁踱了几步，松枝拂尘在空中画出一道金色的弧线："但我也不能仅凭猜测就定他的罪。毕竟，他也为仙境做过不少事。"\n\n"这样吧--"松翁做出决定，"你去找老道士，试探一下他的真实意图。如果他真的想破坏封印，我们必须阻止他。但如果他是被冤枉的，我们也不能寒了他的心。"\n\n松翁从袖中取出一枚金色的松针："这枚松针能在危急时刻保护你一次。去吧，小心行事。"',
+  xian: 5,
+  flag: 'songweng_warning',
+  choices: [
+    {text: '带着松针去找老道士', next: 'n22', dao: 3},
+    {text: '先去云仙子那里了解更多', next: 'n20', xian: 3},
+    {text: '直接去飞来石查看封印状况', next: 'n18'}
+  ]
+},
+n32: {
+  speaker: '老道士',
+  text: '老道士擦了擦脸上的烟灰，不好意思地笑了笑："炼丹嘛，炼的是「破障丹」。这丹药能暂时提升灵力，帮助突破修炼瓶颈。我在半仙境界卡了三百年了，总得想想办法。"\n\n他招呼你坐下，倒了一杯茶："说起来，炼丹这事儿我还真有两下子。当年在山下我就是个药铺掌柜，对草药颇有研究。进了仙境之后，得了几本古方，就开始琢磨炼丹。"\n\n老道士得意地指了指墙上的丹方："这些都是我五百年来的心血。虽然成功率不高--好吧，非常不高--但偶尔也能炼出好东西。"\n\n他突然压低声音："对了，你想不想试试炼丹？我这里有一炉「回春丹」的材料，就差一个帮手。这丹药可是好东西，能大幅提升灵力。"',
+  dao: 5,
+  choices: [
+    {text: '答应帮忙炼丹', next: 'n32_alchemy', dao: 3},
+    {text: '"道长对封印有什么看法？"', next: 'n33'},
+    {text: '偷偷观察道士的洞府', next: 'n34b', dao: 3, cond: {flag: 'shanxiao_truth'}}
+  ]
+},
+n32_alchemy: {
+  speaker: '老道士',
+  text: '老道士兴奋地搓着手："好好好！来来来，我教你。"\n\n他从墙上取下一张泛黄的丹方，上面画着九种草药的图案和炼制步骤。"这回春丹需要三味主药，配比很关键。选错了药材，轻则丹毁，重则炉炸。"\n\n老道士把你带到洞府深处，那里有一座新的丹炉，比之前炸掉的那个大了一圈。炉身上刻着古朴的花纹，炉火幽蓝。\n\n"来，你来选药材。丹方上说：「取山之灵、火之果、天之砂」。我这里有九种药材，你看看哪三种对应丹方的描述。"',
+  minigame: 'alchemy',
+  onWin: 'n32_win',
+  onLose: 'n32_lose'
+},
+n32_win: {
+  speaker: '老道士',
+  text: '丹炉中金光大盛，一股浓郁的药香弥漫开来。老道士激动得胡子都在抖："成了！成了！五百年来第一次一炉就成！"\n\n他小心翼翼地从炉中取出一枚晶莹剔透的金色丹药，丹药表面流转着细密的纹路，散发着温暖的光芒。\n\n"回春丹，上品！"老道士爱不释手地看了又看，最终一咬牙递给你，"给你了。你的天赋比我强，这丹药对你更有用。"\n\n你服下回春丹，感到一股温热的力量在体内流转，灵力大增。老道士看着你的变化，眼中闪过一丝复杂的神色。\n\n"你果然不是普通人。"他喃喃道，"也许……是时候告诉你一些事情了。"',
+  ling: 15, xian: 5,
+  flag: 'alchemy_success',
+  choices: [
+    {text: '"道长请说。"', next: 'n33'},
+    {text: '"这和封印有关吗？"', next: 'n34', dao: 5}
+  ]
+},
+n32_lose: {
+  speaker: '老道士',
+  text: '丹炉剧烈震动，"砰"的一声巨响，炉盖飞出去砸在墙上。浓烟滚滚，呛得你和老道士连连咳嗽。\n\n"咳咳……又炸了。"老道士倒是见怪不怪，拍拍身上的灰，"没事没事，我都习惯了。五百年来炸了不下千次。"\n\n他安慰你："炼丹讲究天时地利人和，一次不成很正常。不过你的悟性不错，下次一定能成。"\n\n老道士收拾了一下残局，给你倒了杯茶："来，歇歇。对了，你来仙境是为了什么？想出去？还是想修仙？"',
+  ling: -3,
+  choices: [
+    {text: '"我想了解封印的事。"', next: 'n33'},
+    {text: '"两者都想。"', next: 'n34', dao: 3},
+    {text: '再试一次炼丹', next: 'n32_alchemy'}
+  ]
+},
+n33: {
+  speaker: '老道士',
+  text: '老道士的表情变得严肃起来，与之前的嘻嘻哈哈判若两人。他走到洞府最深处，从一个暗格中取出一本泛黄的古籍。\n\n"这本书，是我在西海大峡谷的一个隐秘洞穴中找到的。"他翻开书页，上面密密麻麻写满了古篆文，"这是上古仙人留下的笔记，记载了封印的真相。"\n\n"你以为封印只是为了隔绝仙境和人间？不。封印真正的目的，是镇压一个远古邪神的残魂--噬天魔。"\n\n老道士的声音低沉："三千年前的那场大劫，就是噬天魔试图挣脱封印引发的。仙人们倾尽全力才将它重新镇压，代价是整个仙境被封锁。"\n\n他合上书，看着你："但书中还记载了另一件事--封印不是永恒的。每过三千年，封印就会减弱一次。而现在，正是第一个三千年之期。"\n\n"如果不在封印彻底崩溃之前修复它，或者找到彻底消灭噬天魔的方法……后果你自己想。"',
+  dao: 8,
+  flag: 'know_truth',
+  choices: [
+    {text: '"书中有没有提到解决办法？"', next: 'n34'},
+    {text: '"你研究封印这么久，有什么发现？"', next: 'n34b'},
+    {text: '"我需要去见所有人，集合大家的力量。"', next: 'n40'}
+  ]
+},
+n34: {
+  speaker: '老道士',
+  text: '老道士翻到古籍的最后几页，那里画着一个复杂的阵法图。阵法由七个节点组成，每个节点旁边标注着不同的符号。\n\n"书中记载了两种方法。"老道士指着阵法图说道。\n\n"第一种：「补天之法」。集齐五位守护者的力量--松翁的木灵、石灵的土灵、云仙子的水灵、我的火灵，再加上一个拥有仙灵根之人的金灵--五行合一，重铸封印。这样可以再镇压三千年。"\n\n"第二种：「破而后立」。先打破封印释放噬天魔，然后以仙灵根之力将其彻底净化消灭。这样一劳永逸，仙境也能重新与人间相通。"\n\n老道士看着你，目光灼灼："但第二种方法风险极大。如果净化失败，噬天魔就会彻底脱困。而且--"\n\n他犹豫了一下："净化需要仙灵根持有者燃烧自己的全部生命力。换句话说，成功了，你就没了。"',
+  dao: 10,
+  flag: 'know_methods',
+  choices: [
+    {text: '"我选补天之法，修复封印。"', next: 'n40', xian: 5},
+    {text: '"破而后立……值得考虑。"', next: 'n40b', dao: 5},
+    {text: '"让我再想想，先去和其他人商量。"', next: 'n40'}
+  ]
+},
+n34b: {
+  speaker: '',
+  text: '趁老道士转身倒茶的间隙，你快速扫视洞府四周。墙上的丹方大多是普通的炼丹配方，但在角落里，一张被刻意遮挡的羊皮纸引起了你的注意。\n\n你悄悄揭开遮挡物，看到羊皮纸上画着一个复杂的阵法--与封印阵法极为相似，但关键节点的方向是反的。如果说封印阵法是"锁"，那这个阵法就是"钥匙"。\n\n旁边的笔记写道："破封之法已成，只差仙灵根之血为引。待外来者至，大事可成。"\n\n你的心猛地一沉。山魈说得没错，老道士确实在研究破解封印的方法。而且他需要的"仙灵根之血"--不就是你吗？\n\n"看够了吗？"老道士的声音从身后传来，平静得可怕。你转过身，发现他正端着两杯茶，面无表情地看着你。\n\n【第三次反转：老道士并非盟友，他一直在等待一个拥有仙灵根的人来到仙境。】',
+  flag: 'daoshi_exposed',
+  dao: 5,
+  choices: [
+    {text: '"道长，你想破开封印？"', next: 'n41'},
+    {text: '假装没看到，若无其事地接过茶', next: 'n42', dao: 5},
+    {text: '转身就走', next: 'n43'}
+  ]
+},
+n35: {
+  speaker: '石灵·磐石',
+  text: '石灵的声音变得沉重如山岳："噬天魔，上古时代最可怕的邪神之一。它没有实体，以吞噬灵气为生。三千年前它潜入黄山，企图吞噬整个仙境的灵脉。"\n\n"仙人们与它大战七天七夜，最终将它的残魂封印在飞来石之中。而我--"石灵苦笑，"我本是飞来石的器灵，被仙人们选中作为封印的载体。从那天起，我就与噬天魔共处一石，用自己的灵力压制它。"\n\n"三千年了。它每时每刻都在试图侵蚀我的意志，吞噬我的灵力。我能感觉到它在变强，而我在变弱。"\n\n石灵的符文眼睛直视着你："也许再过百年，也许只要几十年，我就压不住它了。到那时候……"\n\n飞来石深处传来一声低沉的咆哮，像是来自地狱深渊。石面上的符文疯狂闪烁了一瞬，随即恢复平静。\n\n"听到了吗？它知道你来了。它能感觉到你体内的仙灵根。对它来说，那是最美味的食物。"',
+  dao: 8, xian: 5,
+  flag: 'know_demon',
+  choices: [
+    {text: '"我会找到办法救你的。"', next: 'n36', xian: 10},
+    {text: '去找云仙子寻求补天诀', next: 'n20'},
+    {text: '去找老道士商议对策', next: 'n22', dao: 3}
+  ]
+},
+n36: {
+  speaker: '石灵·磐石',
+  text: '石灵沉默了许久。当他再次开口时，那低沉如雷的声音中竟带着一丝颤抖。\n\n"三千年来，没有人对我说过这样的话。"他的符文眼睛微微闪烁，像是在克制某种情绪，"那些仙人把我封在这里的时候说，这是我的使命，是我的荣耀。可荣耀能陪我度过三千年的孤独吗？"\n\n"我日夜与邪神搏斗，没有人来看我，没有人问我一声苦不苦。松翁偶尔来坐坐，但他也有自己的职责。云仙子……她自己都快撑不住了。"\n\n石灵的声音渐渐平复："你是第一个说要救我的人。不管你能不能做到，这句话……我记住了。"\n\n飞来石表面的符文突然全部亮起，一道温暖的金光笼罩了你。你感到体内的仙灵根与石灵产生了共鸣，灵力大幅提升。\n\n"这是我能给你的一点力量。"石灵说道，"去吧，去找到拯救所有人的方法。我在这里等你。"',
+  xian: 10, ling: 10,
+  flag: 'shiling_bond',
+  choices: [
+    {text: '前往云海寻找云仙子', next: 'n20'},
+    {text: '前往后山找老道士', next: 'n22'},
+    {text: '回去找松翁商议下一步', next: 'n40'}
+  ]
+},
+n37: {
+  speaker: '云仙子',
+  text: '云仙子的目光变得悠远，仿佛穿越了三千年的时光。\n\n"我等的人……是我的师兄。"她轻声说道，手指无意识地拨动琴弦，发出几个零落的音符，"三千年前大劫降临时，师兄带领众仙与噬天魔决战。最终他以自身为引，将噬天魔封入飞来石。"\n\n"临走前，他对我说：「三千年后，我的血脉后人会回到这里。届时，封印将迎来转机。你等着，我一定会回来。」"\n\n云仙子看着你，半透明的眼眸中泪光闪烁："你身上有他的气息。仙灵根……那是他留在人间的最后一缕仙魂。从某种意义上说，你就是他。"\n\n她站起身来，云雾般的身体微微飘动："所以我等了三千年。不是为了自己，是为了他的承诺。现在你来了，一切都可以结束了。"\n\n"或者--"她的声音低了下去，"一切才刚刚开始。"',
+  xian: 10,
+  flag: 'yunxianzi_story',
+  choices: [
+    {text: '"我不会辜负这份等待。"', next: 'n38', xian: 8},
+    {text: '"补天诀在哪里？我们开始吧。"', next: 'n38', dao: 5},
+    {text: '"如果封印修复了，你能恢复吗？"', next: 'n39b', xian: 5}
+  ]
+},
+n38: {
+  speaker: '云仙子',
+  text: '云仙子走到凌霄阁的深处，从一个玉匣中取出一卷散发着柔和白光的帛书。帛书展开，上面的文字像是活的，不断流动变幻。\n\n"这就是补天诀。"她将帛书递给你，"师兄临走前交给我保管的。三千年来，我一直在参悟其中的奥义，但以我残存的仙力，无法独自施展。"\n\n"补天诀的核心是「五行归元」--需要金、木、水、火、土五种灵力同时注入封印阵眼。松翁代表木，石灵代表土，我代表水，老道士代表火，而你的仙灵根……代表金。"\n\n云仙子的表情变得凝重："但有一个问题。五行归元需要五人同心协力，任何一人心存杂念，阵法就会崩溃。而且--"\n\n她看向后山的方向："老道士……这五百年来，他的心境变了。我能感觉到他体内有一股不属于他的力量在滋长。我怀疑……噬天魔的邪气已经渗透了他。"\n\n"如果他在施法时被邪气控制，后果不堪设想。"',
+  dao: 8, xian: 5,
+  flag: 'know_butian',
+  choices: [
+    {text: '"那我们必须先确认老道士的情况。"', next: 'n40'},
+    {text: '"有没有办法净化他体内的邪气？"', next: 'n39b', ling: 3},
+    {text: '"如果他不行，四个人能完成吗？"', next: 'n44'}
+  ]
+},
+n39: {
+  speaker: '云仙子',
+  text: '云仙子低下头，半透明的身体微微颤抖。窗外的云海似乎感应到她的情绪，开始剧烈翻涌。\n\n"为什么留下？"她重复着你的问题，苦笑一声，"因为我别无选择。"\n\n"大劫之时，仙境的灵脉即将崩溃。如果灵脉断裂，不仅仙境会毁灭，连带着封印也会瓦解，噬天魔就会脱困。我是当时唯一一个精通灵脉之术的仙人，只有我能维持灵脉运转。"\n\n"代价是我的仙体。"她伸出手，你看到她的指尖正在缓缓消散，化为细小的云雾粒子，"三千年来，我的身体一直在被灵脉消耗。现在你看到的我，只剩下全盛时期的一成不到。"\n\n"也许再过几百年，我就会彻底消散，化为黄山的云海。"她的声音平静得像在说别人的事，"但只要封印还在，只要那个人的后人还有可能回来，我就不会放弃。"\n\n她抬起头，看着你的眼睛："现在，你来了。"',
+  xian: 10,
+  flag: 'yunxianzi_sacrifice',
+  choices: [
+    {text: '"我一定会找到办法救你。"（拥抱云仙子）', next: 'n39b', xian: 10},
+    {text: '"补天诀能恢复你的仙体吗？"', next: 'n38', dao: 5},
+    {text: '"我们没有时间了，立刻行动吧。"', next: 'n40'}
+  ]
+},
+n39b: {
+  speaker: '云仙子',
+  text: '云仙子的身体微微一颤。你伸出手想要握住她的手，指尖却穿过了她云雾般的身体。一阵冰凉的触感，像是握住了一缕晨雾。\n\n"谢谢你。"她的声音微微发颤，半透明的眼眶中似乎有泪光闪烁--虽然她已经没有真正的泪水了，"三千年来，第一次有人想要握住我的手。"\n\n她深吸一口气，恢复了平静："如果封印能够修复，灵脉的压力会大大减轻。到那时，我或许能用几百年的时间慢慢恢复仙体。但如果选择「破而后立」--彻底消灭噬天魔--灵脉会在瞬间释放所有积蓄的能量，我的身体会立刻恢复。"\n\n"不过，"她看着你，目光中满是担忧，"「破而后立」需要你燃烧全部生命力。我不想用你的命来换我的身体。"\n\n她从发间取下一枚玉簪，递给你："这是我仅存的一件法器--「凝云簪」。它能在关键时刻为你凝聚一道护盾。无论你做什么选择，请活着。"',
+  xian: 8, ling: 8,
+  flag: 'yunxianzi_gift',
+  choices: [
+    {text: '接过凝云簪，前往光明顶集合众人', next: 'n40'},
+    {text: '"我会活着回来的。"前往后山', next: 'n22'},
+    {text: '"教我补天诀的修炼方法。"', next: 'n44', dao: 8}
+  ]
+},
+n40: {
+  speaker: '松翁',
+  text: '你来到光明顶，这里是黄山的最高峰，也是仙境灵脉的汇聚之处。松翁已经在此等候，他的身后是一片壮阔的云海，夕阳将云层染成金红色。\n\n"你都知道了。"松翁看着你的眼神，不是疑问，而是肯定，"封印、噬天魔、仙灵根……还有老道士的问题。"\n\n他长叹一声："三千年了，这一天终于来了。"\n\n松翁用拂尘在地面画出一个阵法图："我们有两条路。补天之法，安全但只能续命三千年。破而后立，一劳永逸但风险极大。"\n\n"不过在做选择之前，我们必须解决老道士的问题。"松翁的表情严肃，"如果他真的被邪气侵蚀，五行归元时他就是最大的隐患。"\n\n"我建议先去西海大峡谷。那里有一处上古仙人留下的「洗心池」，可以净化邪气。如果老道士愿意去洗心池净化，说明他还有救。如果他拒绝……"\n\n松翁没有说下去，但意思已经很明白了。',
+  dao: 5,
+  choices: [
+    {text: '去找老道士，劝他去洗心池', next: 'n41'},
+    {text: '先去西海大峡谷探路', next: 'n45'},
+    {text: '直接准备补天之法，不等老道士', next: 'n44'}
+  ]
+},
+n40b: {
+  speaker: '',
+  text: '你心中暗暗思量"破而后立"的可能性。彻底消灭噬天魔，让仙境重归自由，让云仙子恢复仙体，让石灵不再受苦……代价是你自己的生命。\n\n但真的只有这一条路吗？\n\n你回想起石灵说过的话--仙灵根的持有者能与封印和噬天魔同时产生共鸣。如果能找到一种方法，在不燃烧生命力的情况下净化噬天魔……\n\n也许答案就在西海大峡谷的洗心池中。也许老道士的古籍里还有未被发现的线索。也许云仙子的补天诀可以改良……\n\n你决定不急于做出最终选择，而是先集齐所有信息和力量。',
+  dao: 8,
+  choices: [
+    {text: '前往光明顶召集众人', next: 'n40'},
+    {text: '去西海大峡谷寻找洗心池', next: 'n45'},
+    {text: '回飞来石与石灵深入交流', next: 'n36'}
+  ]
+},
+n41: {
+  speaker: '老道士',
+  text: '你回到后山洞府，老道士正在整理药材。看到你回来，他笑着招呼："哟，又来了？想再试试炼丹？"\n\n你直截了当地说出了来意--洗心池，净化邪气。\n\n老道士的笑容僵在脸上。沉默了很长时间后，他缓缓放下手中的药材，背对着你说道：\n\n"你都知道了。"\n\n他转过身，你惊讶地发现他的眼中竟然有泪光："你以为我不知道自己被邪气侵蚀了吗？五百年了，我每天都能感觉到那股黑暗的力量在体内滋长。它在我耳边低语，许诺给我力量、自由、永生……"\n\n"我研究破封之法，不是为了释放噬天魔。"他的声音嘶哑，"我是想找到一种方法，在破开封印的同时消灭它。因为我知道，补天之法只是权宜之计。三千年后，同样的危机还会重演。"\n\n"但我失败了。邪气越来越强，我越来越控制不住自己。有时候我会在半夜醒来，发现自己站在飞来石前，手上画着破封的阵法……那不是我，是它在操控我。"\n\n他看着你，目光中满是恳求："带我去洗心池。趁我还能控制自己的时候。"',
+  flag: 'daoshi_truth',
+  xian: 8, dao: 5,
+  choices: [
+    {text: '带老道士前往西海大峡谷', next: 'n45'},
+    {text: '"你能撑到那里吗？"', next: 'n45', dao: 3},
+    {text: '不信任他，拒绝同行', next: 'n43'}
+  ]
+},
+n42: {
+  speaker: '老道士',
+  text: '你强装镇定，转身接过茶杯，若无其事地喝了一口。茶水温热，带着淡淡的草药香气。\n\n老道士在你对面坐下，也端起茶杯。两人之间的空气仿佛凝固了。\n\n"你的演技不错。"老道士突然开口，嘴角勾起一丝苦笑，"但你的手在抖。"\n\n你低头看了看自己的手，确实在微微颤抖。\n\n"别怕。"老道士放下茶杯，双手撑在膝盖上，像是一个疲惫的老人，"如果我想害你，刚才那杯茶里就下毒了。"\n\n"你看到的那张阵法图……是我五百年来的研究成果。是的，那是破封之法。但我研究它不是为了释放噬天魔--我是想找到一种方法，在破封的同时将它消灭。"\n\n他抬起头，你看到他的眼中布满血丝："可我失败了。不仅失败了，还被邪气侵蚀。现在的我，有时候连自己都控制不住。"\n\n"你来得正好。也许……你能做到我做不到的事。"',
+  flag: 'daoshi_truth',
+  dao: 8,
+  choices: [
+    {text: '"我带你去洗心池净化邪气。"', next: 'n45', xian: 5},
+    {text: '"把你的研究成果都给我看看。"', next: 'n34', dao: 5},
+    {text: '"你怎么证明你说的是真话？"', next: 'n41'}
+  ]
+},
+n43: {
+  speaker: '',
+  text: '你转身快步离开洞府。身后传来老道士的声音，沙哑而悲凉："走吧，走吧。不信我也正常。换了我，我也不信。"\n\n你沿着山路疾行，心中翻涌着复杂的情绪。老道士到底是敌是友？他的话有几分可信？\n\n正当你思绪纷乱之际，一个矮小的身影从路边的灌木丛中跳了出来。\n\n"嘿！"山魈拦住你的去路，表情罕见地严肃，"你从老道士那里出来了？他没对你怎么样吧？"\n\n山魈左右张望了一下："我刚才在洞府外面偷听了。他说的那些话……我觉得有一半是真的。他确实被邪气侵蚀了，这个我能闻出来。但他到底是想消灭噬天魔还是想释放它，我分不清。"\n\n"不过有一件事我可以确定--"山魈的绿眼睛闪烁着认真的光芒，"西海大峡谷的洗心池是真的存在。我去过。那地方的水能净化一切邪气。如果他愿意去，至少说明他还没完全被控制。"',
+  choices: [
+    {text: '回去带老道士去洗心池', next: 'n41', xian: 3},
+    {text: '让山魈带路，先去洗心池探路', next: 'n45'},
+    {text: '去光明顶找松翁商量', next: 'n40'},
+    {text: '独自钻入迷雾，逃离一切', next: 'n_trapped'}
+  ]
+},
+n44: {
+  speaker: '云仙子',
+  text: '云仙子摇了摇头："四个人不够。五行缺一，阵法不完整，强行施展只会适得其反。"\n\n她沉思片刻："不过……有一个变通的办法。如果你的仙灵根足够强大，理论上你可以同时承载金灵和火灵两种属性。但这需要极高的修为和对五行之力的深刻理解。"\n\n"在西海大峡谷深处，有一处上古仙人留下的修炼秘境--「五行试炼窟」。通过试炼的人，可以领悟五行相生相克的奥义。"\n\n云仙子从袖中取出一枚玉牌："这是进入试炼窟的令牌。但我必须警告你，试炼极其危险。上一个进去的人，是一千年前的一位半仙，他没能活着出来。"\n\n她看着你，目光中既有期待又有担忧："你确定要去吗？"\n\n你握紧玉牌，感受到上面传来的温热。这也许是唯一的出路--如果老道士真的不可信的话。',
+  dao: 10,
+  flag: 'know_trial',
+  choices: [
+    {text: '前往西海大峡谷五行试炼窟', next: 'n45'},
+    {text: '先去洗心池净化老道士再说', next: 'n45'},
+    {text: '回光明顶再做打算', next: 'n40'}
+  ]
+},
+n45: {
+  speaker: '',
+  text: '西海大峡谷，黄山最险峻、最神秘的所在。即便在仙境之中，这里也弥漫着一股与众不同的气息--更加原始，更加狂野，仿佛时间在这里不仅停滞了，还倒退了。\n\n峡谷两侧的绝壁高耸入云，怪石嶙峋，形态各异。有的像展翅的凤凰，有的像蜷伏的巨龙，有的像沉思的老僧。雾气在谷底翻涌，偶尔有几道金色的光柱从雾中射出，照亮峡谷的某个角落。\n\n你沿着一条几乎看不见的小径向谷底走去。路越来越窄，越来越陡，有些地方甚至需要手脚并用才能通过。\n\n终于，你来到了谷底。眼前是一个天然形成的石台，石台中央有一汪清泉，泉水清澈见底，散发着淡淡的银色光芒。泉水旁边，一块石碑上刻着三个古篆大字--"洗心池"。\n\n而在洗心池的对面，一个黑黝黝的洞口若隐若现，洞口上方刻着"五行试炼"四个字。',
+  choices: [
+    {text: '在洗心池中净化（如果带着老道士）', next: 'n46', cond: {flag: 'daoshi_truth'}},
+    {text: '进入五行试炼窟', next: 'n47', dao: 5},
+    {text: '先用洗心池的水试试自己', next: 'n46b', ling: 5}
+  ]
+},
+n46: {
+  speaker: '老道士',
+  text: '老道士站在洗心池边，望着那汪银色的泉水，身体微微发抖。你能看到他的额角有黑色的纹路在蠕动--那是邪气侵蚀的痕迹。\n\n"五百年了。"他喃喃道，"五百年的挣扎，今天该有个了断了。"\n\n他脱下道袍，露出布满黑色纹路的上身。那些纹路像是活的藤蔓，在他的皮肤下蠕动。老道士深吸一口气，一步踏入洗心池。\n\n银色的泉水瞬间沸腾。老道士发出一声撕心裂肺的惨叫，黑色的邪气从他体内被逼出，化为一团团黑雾在空中翻滚。泉水由银转黑，又由黑转银，反复数次。\n\n整个过程持续了将近一个时辰。当老道士从池中走出时，他像是年轻了二十岁。眼神清明，气息纯净，黑色纹路完全消失。\n\n"谢谢你。"他对你深深鞠了一躬，眼中满是感激和愧疚，"如果不是你来，我迟早会被邪气完全吞噬。"\n\n他站直身体，目光坚定："现在，我可以全心全意地帮你了。五行归元，算我一个。"',
+  xian: 10, dao: 8,
+  flag: 'daoshi_purified',
+  choices: [
+    {text: '带老道士回光明顶，准备五行归元', next: 'n48'},
+    {text: '顺便进五行试炼窟提升实力', next: 'n47'},
+    {text: '"道长，把你研究的破封之法也带上，也许用得到。"', next: 'n48', dao: 5}
+  ]
+},
+n46b: {
+  speaker: '',
+  text: '你蹲在洗心池边，掬起一捧银色的泉水。水入口中，清冽甘甜，像是融化的月光。一股清凉的力量从喉间直达丹田，你感到体内的仙灵根被激活，散发出柔和的金色光芒。\n\n洗心池的水面上浮现出一幅幅画面--那是你的记忆，从童年到现在，一幕幕如走马灯般闪过。在这些记忆的深处，你看到了一些不属于你的画面：\n\n一位白衣仙人站在飞来石前，将一缕金色的光芒注入石中。他转过身，面容与你有七分相似。他微笑着，嘴唇翕动，虽然听不到声音，但你读出了他的口型--\n\n"后人，拜托了。"\n\n画面消散，你从恍惚中回过神来。泉水恢复了平静，但你的内心却掀起了惊涛骇浪。那位仙人……就是三千年前封印噬天魔的人，也是你血脉的源头。\n\n你站起身，目光坚定。无论前方有什么在等着你，你都不会退缩。',
+  xian: 8, ling: 8, dao: 5,
+  flag: 'ancestor_vision',
+  choices: [
+    {text: '进入五行试炼窟', next: 'n47'},
+    {text: '回光明顶召集众人', next: 'n48'},
+    {text: '在洗心池边冥想修炼', next: 'n47b', dao: 8}
+  ]
+},
+n47: {
+  speaker: '',
+  text: '你走进五行试炼窟，洞口在你身后缓缓关闭。四周陷入一片黑暗，随即五种颜色的光芒依次亮起--金、绿、蓝、红、黄，分别代表金、木、水、火、土五行。\n\n一个威严的声音在洞窟中回荡："踏入此地者，需经五行试炼。通过者，可领悟五行归元之奥义；失败者，魂飞魄散。"\n\n"第一关：心境。"\n\n五色光芒汇聚成一面巨大的镜子，镜中映出的不是你的倒影，而是你内心深处的恐惧--你看到自己孤独地站在无尽的虚空中，所有认识的人都在远去，世界在你脚下崩塌。\n\n恐惧如潮水般涌来，你的双腿开始发软。但你想起了石灵三千年的孤独、云仙子三千年的等待、松翁三千年的守护……与他们相比，你的恐惧算什么？\n\n你深吸一口气，直视镜中的幻象，大声说道："我不怕。"\n\n镜子碎裂，化为漫天星光。第一关，通过。',
+  dao: 10,
+  choices: [
+    {text: '继续第二关试炼', next: 'n47_chess'}
+  ]
+},
+n47_chess: {
+  speaker: '',
+  text: '"第二关：智慧。"\n\n星光重新汇聚，在你面前形成一张棋盘。棋盘上摆着一个残局，黑白双方纠缠在一起，局势复杂至极。\n\n"此为上古仙人留下的棋局。破局者，可领悟阴阳相生之理。"\n\n你坐在棋盘前，仔细审视局面。这不是普通的围棋，棋子会发光，每走一步都会引发连锁反应。你需要在有限的步数内找到破局之法。',
+  minigame: 'chess',
+  onWin: 'n47_win',
+  onLose: 'n47_lose'
+},
+n47_win: {
+  speaker: '',
+  text: '最后一步棋落下，整个棋盘爆发出耀眼的金光。棋子化为光点，在空中旋转交织，最终汇聚成一个太极图案。\n\n"妙哉！"那威严的声音中带上了赞叹，"千年来第一个破局之人。你已领悟阴阳相生、五行归元之理。"\n\n太极图案飞入你的体内，你感到五种不同的力量在丹田中交汇融合--金的锐利、木的生机、水的柔韧、火的炽烈、土的厚重。五种力量不再互相排斥，而是和谐共存，形成一个完美的循环。\n\n"试炼完成。"洞窟的墙壁缓缓打开，阳光照射进来，"去吧，五行归元之力已在你体内。你现在可以独自承载五行之力，也可以引导他人合力施展。"\n\n你走出试炼窟，感觉整个世界都不一样了。空气中的灵气清晰可见，大地的脉动触手可及。你已经准备好了。',
+  dao: 15, ling: 15, xian: 10,
+  flag: 'trial_passed',
+  choices: [
+    {text: '前往光明顶，发起最终决战', next: 'n48'}
+  ]
+},
+n47_lose: {
+  speaker: '',
+  text: '棋局陷入僵局，你绞尽脑汁也找不到破解之法。就在你即将放弃之际，一个温柔的声音在你耳边响起--\n\n"别急，再看看。"\n\n那是云仙子的声音。你低头看到胸前的凝云簪正散发着柔和的白光。云仙子的一缕意识通过凝云簪与你相连。\n\n"棋局如人生，不必执着于胜负。有时候，最好的一步不是进攻，而是退让。"\n\n你恍然大悟，重新审视棋局。果然，当你放弃了一块看似重要的棋子后，整个局面豁然开朗。\n\n虽然没有完美破局，但你领悟了五行之理的核心--平衡与取舍。试炼窟的大门缓缓打开。\n\n"虽未完美，但已足够。"那威严的声音说道，"去吧，你的同伴会弥补你的不足。"',
+  dao: 8, ling: 5,
+  flag: 'trial_partial',
+  choices: [
+    {text: '前往光明顶召集众人', next: 'n48'}
+  ]
+},
+n47b: {
+  speaker: '',
+  text: '你盘膝坐在洗心池边，闭目冥想。银色的泉水散发出的灵气环绕着你，像是一层温柔的茧。\n\n在冥想中，你感受到了仙境的脉动。灵脉如同大地的血管，从光明顶出发，延伸到黄山的每一个角落。你能感觉到松翁的木灵在迎客松处沉稳地跳动，石灵的土灵在飞来石中艰难地支撑，云仙子的水灵在云海中微弱地闪烁……\n\n而在这一切之下，一股黑暗的力量在蠢蠢欲动。噬天魔的邪气像是一条巨蟒，缠绕在灵脉之上，缓缓收紧。\n\n你睁开眼睛，心中已有了决断。不能再等了。封印正在加速崩溃，每耽搁一刻，噬天魔就强大一分。\n\n你站起身，体内的仙灵根在冥想中得到了滋养，灵力比之前更加充沛。是时候做出最终的选择了。',
+  dao: 10, ling: 8,
+  choices: [
+    {text: '前往光明顶，召集所有人', next: 'n48'},
+    {text: '进入五行试炼窟', next: 'n47'}
+  ]
+},
+n48: {
+  speaker: '',
+  text: '光明顶上，夕阳如血，云海翻涌。你站在黄山之巅，俯瞰整个仙境。身后，松翁、云仙子、石灵（以符文投影的形式出现）依次到来。山魈蹲在一块石头上，难得地安静。\n\n如果老道士已经被净化，他也站在人群中，目光清明而坚定。\n\n松翁环顾众人，苍老的声音在山风中回荡："三千年了，我们终于等到了这一天。封印即将崩溃，噬天魔蠢蠢欲动。今日，我们必须做出选择。"\n\n他看向你："孩子，你是仙灵根的持有者，也是那位仙人的后裔。这个决定，由你来做。"\n\n云仙子的半透明身影在风中飘摇，她静静地看着你，目光中没有催促，只有信任。\n\n石灵的符文投影闪烁不定："无论你选什么，我都支持。三千年的孤独，我已经受够了。"\n\n山魈跳到你肩膀上，小声说："不管怎样，别死啊。我还没吃够巧克力呢。"',
+  choices: [
+    {text: '【补天之法】修复封印，再续三千年', next: 'n49_seal', xian: 5},
+    {text: '【破而后立】彻底消灭噬天魔', next: 'n49_break', dao: 5, cond: {dao: 30}},
+    {text: '【第三条路】我有一个新的想法……', next: 'n49_new', cond: {flag: 'trial_passed'}}
+  ]
+},
+n49_seal: {
+  speaker: '松翁',
+  text: '"补天之法。"松翁点头，"稳妥之选。"\n\n众人在光明顶上按照五行方位站定。松翁居东，代表木；石灵的投影居中偏北，代表土；云仙子居北，代表水；老道士（或你独自承担火灵）居南，代表火；你居西，代表金。\n\n松翁开始吟诵古老的咒语，补天诀的帛书在空中展开，文字化为金色的光芒笼罩众人。\n\n五种颜色的灵力从每个人体内涌出--翠绿、土黄、湛蓝、赤红、纯金--在空中交织缠绕，形成一个巨大的五行阵法。阵法的光芒照亮了整个仙境，连谷底的洗心池都泛起了涟漪。\n\n你感到体内的仙灵根在剧烈燃烧，金色的灵力源源不断地涌出。痛苦如潮水般袭来，但你咬紧牙关，不肯退缩。\n\n飞来石上的符文全部亮起，封印开始修复。裂痕一条条愈合，暗淡的符文重新焕发光芒。噬天魔发出愤怒的咆哮，黑色的邪气试图冲破封印，却被五行之力死死压制。\n\n整个过程持续了一个时辰。当最后一道裂痕愈合时，一道金色的光柱冲天而起，照亮了整个黄山。',
+  xian: 15, dao: 10,
+  choices: [
+    {text: '继续……', next: 'n50_seal'}
+  ]
+},
+n50_seal: {
+  speaker: '',
+  text: '光芒散去，一切归于平静。\n\n封印修复了。飞来石上的符文比三千年前更加明亮，噬天魔的咆哮声彻底消失。石灵的声音从飞来石中传来，带着如释重负的轻松："它安静了。第一次，三千年来第一次，它彻底安静了。"\n\n松翁瘫坐在地上，老迈的身躯微微颤抖，但脸上挂着欣慰的笑容："成了。又能撑三千年了。"\n\n云仙子的身体依然半透明，但似乎比之前凝实了一些。她走到你面前，轻轻在你额头印下一吻--冰凉的，像一缕晨雾。"谢谢你。虽然我还需要很长时间才能恢复，但至少……我不用再担心仙境崩溃了。"\n\n山魈在一旁擦眼泪："呜呜呜，太好了太好了。我还以为今天要完蛋了呢。"\n\n你站在光明顶上，望着重新焕发生机的仙境。封印修复了，但你知道，三千年后，同样的危机还会重演。也许到那时，你的后人会再次来到这里。\n\n松翁走到你身边："孩子，你该回去了。仙境的大门会为你打开一次。回到人间去吧，带着我们的祝福。"\n\n你最后看了一眼这个美丽而哀伤的仙境，转身走向松翁打开的光门。',
+  ending: 'return_mortal'
+},
+n49_break: {
+  speaker: '',
+  text: '你深吸一口气，说出了那个最危险的选择："破而后立。我要彻底消灭噬天魔。"\n\n众人沉默了。云仙子的身体剧烈颤抖，她想说什么，却最终没有开口。松翁闭上眼睛，长叹一声。石灵的符文投影闪烁了几下，低声说："你想清楚了？"\n\n"想清楚了。"你的声音平静而坚定，"补天之法只是拖延。三千年后，同样的事情还会发生。我不想让后人再承受这些。"\n\n你走到飞来石前，将双手贴上石面。仙灵根在体内疯狂运转，金色的光芒从你全身涌出。封印的符文在你的力量下开始松动，一条条裂痕重新出现。\n\n"来吧。"你对着石头深处的黑暗说道，"三千年了，该结束了。"\n\n封印碎裂的瞬间，一团漆黑的邪气冲天而起。噬天魔的残魂化为一个巨大的黑色漩涡，遮蔽了整个天空。它的笑声在山谷中回荡，阴冷刺骨。\n\n"自由了！终于自由了！"噬天魔的声音如同千万人同时嘶吼，"愚蠢的凡人，你以为你能消灭我？"',
+  dao: 10,
+  choices: [
+    {text: '燃烧仙灵根，发动净化之力', next: 'n50_break'}
+  ]
+},
+n50_break: {
+  speaker: '',
+  text: '你闭上眼睛，将体内所有的仙灵根之力汇聚于丹田。金色的光芒从你体内爆发，与噬天魔的黑暗正面碰撞。\n\n痛苦超越了你的想象。你感觉自己的生命力在飞速流逝，像是沙漏中的沙子，一粒一粒地消失。但你没有退缩。\n\n"不够！"噬天魔狂笑，"区区一个凡人的仙灵根，怎么可能净化我？"\n\n就在你即将支撑不住的时候，一股温暖的力量从身后涌来。你回头看去--\n\n松翁将自己的木灵注入你体内，翠绿的光芒与你的金光交融。"老朽守了三千年，今天就让这把老骨头再出一次力！"\n\n云仙子的水灵紧随其后，湛蓝的光芒温柔地包裹着你。"我等了三千年，不是为了看你一个人去死。"\n\n石灵的土灵从飞来石中涌出，厚重的黄色光芒为你筑起坚实的根基。"三千年的孤独，今天一笔勾销。"\n\n老道士的火灵最后加入，赤红的光芒燃烧着一切邪气。"五百年的罪孽，让我用这条命来赎。"\n\n五行归元。五种灵力在你体内完美融合，化为一道璀璨的白光。白光冲向噬天魔，将那团黑暗一寸一寸地净化、消融。\n\n噬天魔发出最后的嘶吼，声音中充满了恐惧和不甘。黑暗被白光彻底吞噬，化为虚无。\n\n天空重新放晴，阳光洒满黄山。',
+  choices: [
+    {text: '继续……', next: 'n51_break'}
+  ]
+},
+n51_break: {
+  speaker: '',
+  text: '你倒在光明顶上，全身的力量被抽空，意识在模糊的边缘徘徊。\n\n"孩子！"松翁的声音从很远的地方传来。\n\n你勉强睁开眼睛，看到了令人震撼的一幕--云仙子的身体正在凝实。她不再是半透明的云雾，而是一个真实的、有血有肉的女子。她的眼中满是泪水，晶莹剔透。\n\n"灵脉……灵脉释放了所有的能量。"她跪在你身边，双手握住你冰凉的手，"你的身体……"\n\n你低头看了看自己的手，发现它正在变得透明。你的生命力确实在消散，就像云仙子三千年来经历的那样。\n\n"不！"云仙子将自己刚刚恢复的仙力注入你体内，"我不允许你消失！"\n\n松翁、石灵、老道士纷纷将残余的灵力输送给你。山魈甚至咬破手指，将自己八百年的妖力挤了出来。\n\n五种力量再次汇聚，但这一次不是为了战斗，而是为了挽救一条生命。\n\n你感到温暖重新回到身体，透明的双手慢慢恢复了血色。你活过来了。\n\n"你这个傻瓜。"云仙子破涕为笑，泪珠落在你的手背上，温热的，"说好了要活着回来的。"\n\n噬天魔被消灭了。封印不再需要了。仙境的大门重新打开，与人间相通。\n\n你站在光明顶上，看着第一缕来自人间的阳光照进仙境。三千年的隔绝，终于结束了。',
+  ending: 'immortal'
+},
+n49_new: {
+  speaker: '',
+  text: '你看着众人，缓缓开口："我不选补天，也不选破而后立。我有第三条路。"\n\n众人惊讶地看着你。你在五行试炼窟中领悟的道理，让你看到了一种全新的可能。\n\n"五行归元的本质不是封印，也不是破坏，而是--转化。"你说道，"噬天魔是邪气的集合体，而邪气的本质是失控的灵气。如果我们不是消灭它，而是将它转化为纯净的灵气，重新注入仙境的灵脉……"\n\n松翁的眼睛亮了："转化……将邪化正，以毒攻毒！"\n\n云仙子若有所思："如果成功，不仅噬天魔会消失，仙境的灵脉还会因此变得更加强大。我的仙体也能恢复……"\n\n石灵的声音从飞来石中传来："这个方法……理论上可行。但需要极其精准的五行控制。稍有偏差，转化就会失败，邪气反噬。"\n\n你握紧拳头："我在五行试炼窟中已经领悟了五行归元之理。让我来引导。"\n\n"好。"松翁拍板，"就用你的方法。所有人，各就各位！"',
+  dao: 10, xian: 10,
+  choices: [
+    {text: '发动五行转化之术', next: 'n50_new'}
+  ]
+},
+n50_new: {
+  speaker: '',
+  text: '五人按照五行方位站定，你居中引导。仙灵根在你体内化为一个微型的五行阵法，精准地控制着每一缕灵力的流向。\n\n封印缓缓打开，噬天魔的邪气涌出。但这一次，邪气没有肆虐，而是被五行阵法牢牢锁定。\n\n你引导五种灵力形成一个巨大的漩涡，将邪气卷入其中。在漩涡中，邪气被五行之力层层剥离、净化、转化。黑色的邪气变成灰色，灰色变成白色，白色变成金色--那是纯净的灵气。\n\n噬天魔在转化中发出痛苦的嘶吼，但它已经无力反抗。三千年的封印已经削弱了它的力量，而五行转化之术正在从根本上改变它的存在。\n\n"不--我不想消失--"噬天魔的声音越来越微弱。\n\n"你不会消失。"你平静地说，"你会变成这片土地的一部分。从此以后，你的力量将滋养黄山的每一棵树、每一块石、每一朵云。"\n\n最后一缕邪气被转化为金色灵气，融入大地。噬天魔……不，它已经不再是噬天魔了。它成为了黄山灵脉的一部分，永远地、和平地存在着。\n\n光明顶上，金色的灵气如雨般洒落。仙境焕发出前所未有的生机--枯萎的灵草重新绽放，干涸的灵泉重新涌流，云海变得更加壮丽。\n\n云仙子的身体在灵气的滋养下完全恢复，她站在阳光下，三千年来第一次露出了真正的笑容。石灵从飞来石中走出，化为一个魁梧的中年男子，活动着僵硬了三千年的身体。松翁的迎客松焕发新绿，枝繁叶茂。\n\n仙境与人间的通道重新打开。你站在光明顶上，看着两个世界再次相连。',
+  ending: 'immortal'
+},
+n_trapped: {
+  speaker: '',
+  text: '你在迷雾中徘徊了不知多久。时间在这里失去了意义，白天与黑夜不再交替，只有永恒的灰白色雾气。\n\n你试过所有的方向，但每一条路都通向同一个地方--一片空旷的石台，四周是无尽的云海。松翁的声音偶尔在风中响起，但你再也找不到他。云仙子的琴声时远时近，却永远无法追上。\n\n渐渐地，你开始忘记自己是谁。你的名字、你的过去、你来这里的目的……一切都在雾气中慢慢消融。\n\n你坐在石台上，看着云海翻涌。不知过了多少年--也许是一天，也许是一千年--你发现自己的双脚已经生了根，扎入石缝之中。你的皮肤变得粗糙如树皮，手指间长出了细小的枝叶。\n\n你正在变成这仙境的一部分。一棵新的松树，一块新的怪石，一缕新的云雾。\n\n在意识消散的最后一刻，你听到山魈的声音从远处传来："又一个……唉，又一个迷路的人。"\n\n黄山仙境中，从此多了一棵无名的松树，在云海之上，在迷雾之中，永远地、沉默地伫立着。',
+  ending: 'trapped'
+}
+};
+
+// ========== 初始化 ==========
+window.addEventListener('resize', () => {
+  drawBackground();
+  const pc = document.getElementById('particles');
+  pc.width = window.innerWidth;
+  pc.height = window.innerHeight;
+});
+drawBackground();
+initParticles();
+animateParticles();
+</script>
+</body>
+</html>

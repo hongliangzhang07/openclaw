@@ -1,0 +1,17 @@
+{
+  "name": "xiangshan-game-server",
+  "version": "1.0.0",
+  "description": "海上仙山·象山奇遇 - 后端服务",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^4.18.2",
+    "jsonwebtoken": "^9.0.2",
+    "sql.js": "^1.14.0",
+    "uuid": "^9.0.0"
+  }
+}

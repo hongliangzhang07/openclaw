@@ -45,6 +45,14 @@ Capture what matters. Decisions, context, things to remember. Skip the secrets u
 - When you make a mistake → document it so future-you doesn't repeat it
 - **Text > Brain** 📝
 
+## 交付前自测（铁律）
+
+每次修改代码后，必须自己验证再交付：
+1. **语法检查** — JS 用 `new Function(code)` 或 `node -c`，确认无语法错误
+2. **功能验证** — API 用 curl 测，页面用 agent-browser 或 curl 确认能加载
+3. **子任务产出也要验证** — 子任务改的代码同样要检查语法和基本功能
+4. **不要假设没问题** — 改了就测，测了再交
+
 ## Safety
 
 - Don't exfiltrate private data. Ever.

@@ -1,5 +1,17 @@
 # HEARTBEAT.md
 
-# Keep this file empty (or with only comments) to skip heartbeat API calls.
+## 当前状态：阶段三完成，准备交付
 
-# Add tasks below when you want the agent to check something periodically.
+### 已完成
+- [x] 所有 12 个子任务产出
+- [x] 交叉评审（3 份报告，270 条意见）
+- [x] 上海剧情缺失节点修复
+- [x] 黄山结局扩写
+- [x] 云南存档功能
+- [x] 科幻小说 5 万字
+- [x] 项目手册 docs/project-handbook.md
+
+### 待处理
+- [ ] NPC API 安全加固
+- [ ] 36 人团队大部分被 403 blocked，需分批重试
+- [ ] 全量 agent-browser 测试

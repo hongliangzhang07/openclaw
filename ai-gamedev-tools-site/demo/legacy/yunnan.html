@@ -1,0 +1,692 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>七彩云南 · 民族风情</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@300;400;600;700&family=ZCOOL+XiaoWei&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+:root{
+  --bg:#1a3a2a;--bg2:#0d2818;--gold:#ffd700;--gold2:#ffaa00;--jade:#2ecc71;--red:#e74c3c;
+  --sky:#87ceeb;--cloud:#f0f8ff;--ink:#2c3e50;--cream:#faf8f5;
+}
+body{overflow:hidden;background:linear-gradient(135deg,var(--bg) 0%,var(--bg2) 100%);font-family:'Noto Serif SC',serif;color:var(--cream);}
+
+/* Loading */
+#loading{position:fixed;inset:0;background:linear-gradient(135deg,var(--bg) 0%,var(--bg2) 100%);z-index:1000;display:flex;align-items:center;justify-content:center;flex-direction:column;transition:opacity 1s;}
+#loading.hide{opacity:0;pointer-events:none;}
+#loading h1{font-family:'ZCOOL XiaoWei',serif;font-size:2.8rem;letter-spacing:14px;margin-bottom:6px;background:linear-gradient(90deg,var(--gold),var(--gold2));-webkit-background-clip:text;-webkit-text-fill-color:transparent;}
+#loading p{color:var(--jade);letter-spacing:8px;font-size:0.85rem;margin-bottom:24px;}
+.loader{width:40px;height:40px;border-radius:50%;border:3px solid rgba(255,215,0,0.2);border-top-color:var(--gold);animation:spin 1s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg);}}
+
+/* Map */
+#map-wrap{position:fixed;inset:0;overflow:hidden;cursor:grab;}
+#map-wrap:active{cursor:grabbing;}
+#map-inner{position:absolute;width:180%;height:180%;top:-40%;left:-40%;transition:transform 0.05s linear;}
+.map-bg{position:absolute;inset:0;}
+.map-bg img{width:100%;height:100%;object-fit:cover;filter:saturate(1.3) contrast(0.95) brightness(0.85);}
+
+/* Clouds */
+.clouds{position:absolute;inset:0;pointer-events:none;overflow:hidden;}
+.cloud{position:absolute;background:rgba(255,255,255,0.08);border-radius:50px;animation:floatCloud 20s linear infinite;}
+@keyframes floatCloud{from{transform:translateX(-100px);}to{transform:translateX(calc(100vw + 100px));}}
+
+/* Particles - rain drops */
+#particles{position:fixed;inset:0;z-index:2;pointer-events:none;}
+
+/* Vignette */
+.vignette{position:fixed;inset:0;z-index:3;pointer-events:none;background:radial-gradient(ellipse at center,transparent 50%,rgba(0,0,0,0.4) 100%);}
+
+/* Sun rays */
+.sun-rays{position:fixed;top:-50%;left:-50%;width:200%;height:200%;z-index:1;pointer-events:none;background:conic-gradient(from 0deg,transparent 0deg,rgba(255,215,0,0.03) 20deg,transparent 40deg,rgba(255,215,0,0.02) 60deg,transparent 80deg);animation:rotateRays 60s linear infinite;}
+@keyframes rotateRays{to{transform:rotate(360deg);}}
+
+/* POI markers */
+.poi{position:absolute;z-index:10;cursor:pointer;transform:translate(-50%,-50%);text-align:center;transition:transform 0.3s;}
+.poi:hover{transform:translate(-50%,-50%) scale(1.1);}
+.poi-ring{position:relative;width:70px;height:70px;border-radius:50%;margin:0 auto;display:flex;align-items:center;justify-content:center;}
+.poi-ring::before{content:'';position:absolute;inset:-4px;border-radius:50%;border:2px solid var(--gold);opacity:0.6;animation:ringPulse 2s ease-in-out infinite;}
+@keyframes ringPulse{0%,100%{transform:scale(1);opacity:0.6;}50%{transform:scale(1.15);opacity:0.3;}}
+.poi-ring img{width:64px;height:64px;border-radius:50%;object-fit:cover;border:3px solid var(--gold);box-shadow:0 4px 20px rgba(0,0,0,0.3);}
+.poi.visited .poi-ring img{border-color:var(--jade);}
+.poi.visited .poi-ring::before{border-color:var(--jade);}
+.poi-name{margin-top:6px;font-size:0.75rem;color:var(--cream);background:rgba(0,0,0,0.4);padding:3px 12px;border-radius:12px;backdrop-filter:blur(4px);letter-spacing:2px;}
+
+/* NPC markers */
+.npc-marker{position:absolute;z-index:11;cursor:pointer;transform:translate(-50%,-50%);text-align:center;animation:npcFloat 3s ease-in-out infinite;}
+@keyframes npcFloat{0%,100%{transform:translate(-50%,-50%) translateY(0);}50%{transform:translate(-50%,-50%) translateY(-6px);}}
+.npc-marker:hover{z-index:12;}
+.npc-ring{position:relative;width:60px;height:60px;border-radius:50%;margin:0 auto;}
+.npc-ring::before{content:'';position:absolute;inset:-3px;border-radius:50%;border:2px solid var(--jade);animation:ringP 2s ease-in-out infinite;}
+@keyframes ringP{0%,100%{transform:scale(1);opacity:0.5;}50%{transform:scale(1.1);opacity:0.8;}}
+.npc-ring img{width:54px;height:54px;border-radius:50%;object-fit:cover;border:2px solid rgba(255,255,255,0.9);box-shadow:0 3px 14px rgba(0,0,0,0.3);transition:transform 0.3s;}
+.npc-marker:hover .npc-ring img{transform:scale(1.08);}
+.npc-badge{position:absolute;top:-2px;right:-2px;width:22px;height:22px;background:var(--red);color:#fff;border-radius:50%;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(231,76,60,0.4);}
+.npc-name{margin-top:4px;font-size:0.68rem;color:var(--cream);background:rgba(0,0,0,0.4);padding:2px 8px;border-radius:8px;opacity:0;transition:opacity 0.3s;}
+.npc-marker:hover .npc-name{opacity:1;}
+
+/* UI */
+#ui{position:fixed;inset:0;z-index:20;pointer-events:none;}
+#ui>*{pointer-events:auto;}
+.top-bar{position:absolute;top:16px;left:16px;right:16px;display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;}
+.city-badge{background:rgba(0,0,0,0.4);backdrop-filter:blur(12px);border:1px solid rgba(255,215,0,0.2);border-radius:10px;padding:12px 20px;}
+.city-badge h1{font-family:'ZCOOL XiaoWei',serif;font-size:1.4rem;letter-spacing:6px;background:linear-gradient(90deg,var(--gold),var(--gold2));-webkit-background-clip:text;-webkit-text-fill-color:transparent;}
+.city-badge .sub{font-size:0.72rem;color:var(--jade);letter-spacing:3px;margin-top:2px;}
+.stats{display:flex;gap:8px;flex-wrap:wrap;}
+.stat-pill{background:rgba(0,0,0,0.4);backdrop-filter:blur(12px);border:1px solid rgba(255,215,0,0.15);border-radius:20px;padding:6px 14px;font-size:0.78rem;color:var(--cream);display:flex;align-items:center;gap:5px;}
+.prog-bar{width:60px;height:4px;background:rgba(255,255,255,0.1);border-radius:2px;overflow:hidden;}
+.prog-fill{height:100%;background:linear-gradient(90deg,var(--gold),var(--gold2));border-radius:2px;transition:width 0.5s;}
+
+.inv-bar{position:absolute;top:70px;right:16px;display:flex;gap:4px;flex-wrap:wrap;max-width:200px;justify-content:flex-end;}
+.inv-item{width:32px;height:32px;border-radius:8px;background:rgba(0,0,0,0.4);border:1px solid rgba(255,215,0,0.2);display:flex;align-items:center;justify-content:center;font-size:1.1rem;position:relative;animation:slotPop 0.4s cubic-bezier(0.16,1,0.3,1);backdrop-filter:blur(4px);}
+@keyframes slotPop{from{transform:scale(0);}}
+.inv-item .tip{position:absolute;bottom:110%;right:0;background:var(--ink);color:var(--cream);padding:3px 8px;border-radius:4px;font-size:0.6rem;white-space:nowrap;opacity:0;transition:opacity 0.2s;pointer-events:none;}
+.inv-item:hover .tip{opacity:1;}
+
+.zoom-ctrl{position:absolute;bottom:20px;left:16px;display:flex;flex-direction:column;gap:4px;}
+.zoom-btn{width:36px;height:36px;border-radius:8px;border:1px solid rgba(255,215,0,0.2);background:rgba(0,0,0,0.4);backdrop-filter:blur(8px);font-size:1.1rem;color:var(--gold);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all 0.2s;}
+.zoom-btn:hover{background:rgba(255,215,0,0.1);}
+.map-hint{position:absolute;bottom:20px;left:50%;transform:translateX(-50%);font-size:0.75rem;color:var(--jade);letter-spacing:2px;background:rgba(0,0,0,0.4);padding:6px 16px;border-radius:12px;}
+.stamp{position:absolute;bottom:20px;right:16px;width:50px;height:50px;border:2px solid var(--gold);border-radius:4px;display:flex;align-items:center;justify-content:center;color:var(--gold);font-size:0.5rem;writing-mode:vertical-rl;letter-spacing:3px;opacity:0.4;pointer-events:none;font-family:'ZCOOL XiaoWei',serif;}
+
+/* Panels */
+.panel-overlay{position:fixed;inset:0;z-index:30;display:none;align-items:center;justify-content:center;}
+.panel-overlay.open{display:flex;}
+.panel-bg{position:absolute;inset:0;background:rgba(0,0,0,0.5);backdrop-filter:blur(6px);}
+.panel-card{position:relative;background:linear-gradient(180deg,#2a4a3a 0%,#1a3a2a 100%);border:1px solid rgba(255,215,0,0.2);border-radius:12px;max-width:520px;width:92%;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,0.4);animation:cardIn 0.5s cubic-bezier(0.16,1,0.3,1);max-height:90vh;overflow-y:auto;}
+@keyframes cardIn{from{opacity:0;transform:scale(0.92) translateY(20px);}}
+.panel-card .p-img{width:100%;height:220px;object-fit:cover;display:block;}
+.panel-card .p-body{padding:20px 24px;}
+.panel-card h2{font-family:'ZCOOL XiaoWei',serif;font-size:1.4rem;letter-spacing:5px;margin-bottom:4px;color:var(--gold);}
+.panel-card .tag{display:inline-block;font-size:0.68rem;padding:3px 12px;border-radius:12px;background:rgba(46,204,113,0.15);color:var(--jade);margin-bottom:12px;letter-spacing:1px;}
+.panel-card p{font-size:0.88rem;line-height:1.9;color:var(--cream);opacity:0.9;margin-bottom:12px;}
+.panel-card .meta{font-size:0.76rem;color:var(--jade);display:flex;gap:14px;margin-bottom:14px;}
+.p-actions{display:flex;gap:8px;}
+.btn{padding:10px 18px;border-radius:8px;border:none;font-family:inherit;font-size:0.82rem;letter-spacing:2px;cursor:pointer;transition:all 0.2s;}
+.btn-primary{background:linear-gradient(135deg,var(--gold),var(--gold2));color:var(--ink);font-weight:600;}
+.btn-primary:hover{transform:translateY(-2px);box-shadow:0 4px 12px rgba(255,215,0,0.3);}
+.btn-jade{background:var(--jade);color:#fff;}
+.btn-jade:hover{background:#27ae60;}
+.btn-ghost{background:none;border:1px solid rgba(255,215,0,0.3);color:var(--gold);}
+.btn-ghost:hover{border-color:var(--gold);}
+.p-close{position:absolute;top:10px;right:12px;width:32px;height:32px;border-radius:50%;background:rgba(0,0,0,0.5);border:none;font-size:1rem;color:var(--cream);cursor:pointer;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(4px);}
+
+/* Dialogue */
+.dlg-overlay{position:fixed;inset:0;z-index:40;display:none;align-items:flex-end;justify-content:center;padding:0 16px 30px;}
+.dlg-overlay.open{display:flex;}
+.dlg-bg{position:absolute;inset:0;background:rgba(0,0,0,0.4);backdrop-filter:blur(4px);}
+.dlg-box{position:relative;width:100%;max-width:720px;background:linear-gradient(180deg,#2a4a3a 0%,#1a3a2a 100%);border:1px solid rgba(255,215,0,0.2);border-radius:12px;display:flex;gap:16px;padding:22px 24px;box-shadow:0 -4px 40px rgba(0,0,0,0.3);animation:dlgUp 0.5s cubic-bezier(0.16,1,0.3,1);}
+@keyframes dlgUp{from{opacity:0;transform:translateY(40px);}}
+.dlg-portrait{flex-shrink:0;text-align:center;width:100px;}
+.dlg-portrait img{width:80px;height:80px;border-radius:50%;object-fit:cover;border:3px solid var(--gold);box-shadow:0 4px 16px rgba(0,0,0,0.3);}
+.dlg-portrait .name{margin-top:6px;font-size:0.78rem;font-weight:600;letter-spacing:2px;color:var(--gold);}
+.dlg-content{flex:1;display:flex;flex-direction:column;justify-content:center;min-height:80px;}
+.dlg-text{font-size:0.92rem;line-height:1.9;letter-spacing:1px;margin-bottom:12px;min-height:40px;color:var(--cream);}
+.dlg-text .ch{opacity:0;animation:chIn 0.03s forwards;}
+@keyframes chIn{to{opacity:1;}}
+.dlg-choices{display:flex;flex-direction:column;gap:5px;}
+.dlg-choice{background:none;border:1px solid rgba(255,215,0,0.2);border-radius:8px;padding:10px 14px;text-align:left;font-family:inherit;font-size:0.85rem;color:var(--cream);cursor:pointer;transition:all 0.2s;letter-spacing:1px;display:flex;align-items:center;gap:7px;}
+.dlg-choice:hover{background:rgba(255,215,0,0.1);border-color:var(--gold);}
+.dlg-choice .num{width:20px;height:20px;border-radius:50%;background:rgba(255,215,0,0.15);display:flex;align-items:center;justify-content:center;font-size:0.68rem;flex-shrink:0;color:var(--gold);font-weight:600;}
+.dlg-close{position:absolute;top:8px;right:12px;background:none;border:none;font-size:1rem;color:var(--cream);cursor:pointer;padding:4px;opacity:0.7;}
+.dlg-close:hover{opacity:1;}
+
+/* Game */
+.game-overlay{position:fixed;inset:0;z-index:50;display:none;align-items:center;justify-content:center;}
+.game-overlay.open{display:flex;}
+.game-bg{position:absolute;inset:0;background:rgba(0,0,0,0.5);backdrop-filter:blur(6px);}
+.game-card{position:relative;background:linear-gradient(180deg,#2a4a3a 0%,#1a3a2a 100%);border:1px solid rgba(255,215,0,0.2);border-radius:12px;max-width:480px;width:92%;padding:28px 24px;box-shadow:0 20px 60px rgba(0,0,0,0.4);animation:cardIn 0.5s cubic-bezier(0.16,1,0.3,1);max-height:85vh;overflow-y:auto;}
+.game-card h3{font-family:'ZCOOL XiaoWei',serif;font-size:1.3rem;letter-spacing:4px;text-align:center;margin-bottom:4px;color:var(--gold);}
+.game-card .g-sub{text-align:center;font-size:0.78rem;color:var(--jade);margin-bottom:18px;letter-spacing:2px;}
+.game-card .g-close{position:absolute;top:10px;right:12px;background:none;border:none;font-size:1rem;color:var(--cream);cursor:pointer;opacity:0.7;}
+.game-card .g-close:hover{opacity:1;}
+
+/* Quiz */
+.quiz-q{font-size:0.95rem;line-height:1.8;margin-bottom:14px;padding:14px;background:rgba(0,0,0,0.2);border-radius:8px;border-left:3px solid var(--gold);color:var(--cream);}
+.quiz-opts{display:flex;flex-direction:column;gap:6px;margin-bottom:16px;}
+.quiz-opt{background:none;border:1px solid rgba(255,215,0,0.2);border-radius:8px;padding:11px 16px;text-align:left;font-family:inherit;font-size:0.88rem;color:var(--cream);cursor:pointer;transition:all 0.2s;letter-spacing:1px;}
+.quiz-opt:hover{background:rgba(255,215,0,0.1);border-color:var(--gold);}
+.quiz-opt.correct{background:rgba(46,204,113,0.2);border-color:var(--jade);color:var(--jade);}
+.quiz-opt.wrong{background:rgba(231,76,60,0.2);border-color:var(--red);color:var(--red);}
+.quiz-opt:disabled{cursor:default;opacity:0.7;}
+.quiz-score{text-align:center;font-size:0.85rem;color:var(--jade);margin-bottom:10px;}
+.quiz-progress{display:flex;gap:4px;justify-content:center;margin-bottom:14px;}
+.quiz-dot{width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,0.1);}
+.quiz-dot.done{background:var(--jade);}
+.quiz-dot.fail{background:var(--red);}
+.quiz-dot.cur{background:var(--gold);transform:scale(1.3);}
+
+/* Match */
+.match-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px;}
+.match-item{padding:12px;border:1px solid rgba(255,215,0,0.2);border-radius:8px;text-align:center;font-size:0.85rem;cursor:pointer;transition:all 0.2s;letter-spacing:1px;color:var(--cream);background:rgba(0,0,0,0.1);}
+.match-item:hover{border-color:var(--gold);background:rgba(255,215,0,0.05);}
+.match-item.selected{background:rgba(255,215,0,0.15);border-color:var(--gold);}
+.match-item.matched{background:rgba(46,204,113,0.15);border-color:var(--jade);color:var(--jade);cursor:default;}
+.match-item.wrong-flash{animation:wrongShake 0.4s ease;}
+@keyframes wrongShake{0%,100%{transform:translateX(0);}25%{transform:translateX(-4px);}75%{transform:translateX(4px);}}
+
+/* Poetry */
+.poem-line{font-size:1rem;line-height:2.2;text-align:center;letter-spacing:3px;margin-bottom:6px;color:var(--cream);}
+.poem-blank{display:inline-block;min-width:80px;border-bottom:2px solid var(--gold);margin:0 4px;text-align:center;color:var(--jade);font-weight:600;}
+.poem-opts{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:16px 0;}
+.poem-opt{padding:7px 16px;border:1px solid rgba(255,215,0,0.2);border-radius:16px;font-family:inherit;font-size:0.85rem;cursor:pointer;transition:all 0.2s;letter-spacing:2px;color:var(--cream);background:rgba(0,0,0,0.1);}
+.poem-opt:hover{border-color:var(--gold);background:rgba(255,215,0,0.05);}
+.poem-opt.picked{background:var(--jade);color:#fff;border-color:var(--jade);}
+.poem-opt.wrong-pick{background:rgba(231,76,60,0.15);border-color:var(--red);color:var(--red);}
+
+/* Result */
+.game-result{text-align:center;padding:16px 0;}
+.game-result .emoji{font-size:2.5rem;margin-bottom:8px;}
+.game-result h4{font-family:'ZCOOL XiaoWei',serif;font-size:1.2rem;letter-spacing:4px;margin-bottom:6px;color:var(--gold);}
+.game-result p{font-size:0.85rem;color:var(--cream);opacity:0.9;line-height:1.8;margin-bottom:14px;}
+.game-result .reward-tag{display:inline-flex;align-items:center;gap:5px;background:rgba(255,215,0,0.15);border:1px solid rgba(255,215,0,0.3);padding:6px 18px;border-radius:20px;font-size:0.82rem;color:var(--gold);margin-bottom:14px;}
+
+/* Notif */
+.notif{position:fixed;top:60px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,0.6);backdrop-filter:blur(8px);border:1px solid rgba(255,215,0,0.3);padding:10px 24px;border-radius:8px;font-size:0.85rem;letter-spacing:2px;z-index:60;color:var(--gold);box-shadow:0 4px 20px rgba(0,0,0,0.3);animation:nIn 0.3s ease,nOut 0.3s ease 2.5s forwards;}
+@keyframes nIn{from{opacity:0;transform:translateX(-50%) translateY(-10px);}}
+@keyframes nOut{to{opacity:0;transform:translateX(-50%) translateY(-10px);}}
+
+@media(max-width:768px){
+  .city-badge h1{font-size:1.1rem;}
+  .stats{display:none;}
+  .stamp{display:none;}
+  .dlg-box{flex-direction:column;align-items:center;padding:18px;gap:8px;}
+  .dlg-portrait{width:auto;}
+  .dlg-portrait img{width:60px;height:60px;}
+  .npc-marker .ring{width:50px;height:50px;}
+  .npc-marker .ring img{width:44px;height:44px;}
+}
+</style>
+</head>
+<body>
+
+<div id="loading">
+  <h1>七彩云南</h1>
+  <p>民 族 风 情</p>
+  <div class="loader"></div>
+</div>
+
+<div id="map-wrap"><div id="map-inner"><div class="map-bg"><img src="img/yunnan/panorama.png" alt="云南全景"></div></div></div>
+<div class="sun-rays"></div>
+<div class="clouds" id="clouds"></div>
+<canvas id="particles"></canvas>
+<div class="vignette"></div>
+
+<div id="ui">
+  <div class="top-bar">
+    <div class="city-badge"><div><h1>七彩云南</h1><div class="sub">民族风情 · 彩云之南</div></div></div>
+    <div class="stats">
+      <div class="stat-pill"><span>🏔️</span><span id="prog-text">0/6</span><div class="prog-bar"><div class="prog-fill" id="prog-fill" style="width:0%"></div></div></div>
+      <div class="stat-pill"><span>🎮</span><span id="game-text">0/4</span></div>
+      <div class="stat-pill"><span>🎒</span><span id="bag-text">0</span></div>
+    </div>
+  </div>
+  <div class="inv-bar" id="inv-bar"></div>
+  <div class="zoom-ctrl">
+    <button class="zoom-btn" onclick="zoomIn()">+</button>
+    <button class="zoom-btn" onclick="zoomOut()">−</button>
+    <button class="zoom-btn" onclick="resetView()" style="font-size:0.65rem">⟲</button>
+  </div>
+  <div class="map-hint">拖拽移动 · 点击景点探索 · 找到NPC玩小游戏</div>
+  <div class="stamp">彩云之南</div>
+</div>
+
+<!-- Detail -->
+<div class="panel-overlay" id="detail"><div class="panel-bg" onclick="closeDetail()"></div>
+  <div class="panel-card">
+    <button class="p-close" onclick="closeDetail()">✕</button>
+    <img class="p-img" id="det-img" src="" alt="">
+    <div class="p-body">
+      <h2 id="det-title"></h2><span class="tag" id="det-tag"></span>
+      <p id="det-desc"></p>
+      <div class="meta"><span id="det-addr"></span><span id="det-time"></span></div>
+      <div class="p-actions">
+        <button class="btn btn-jade" id="det-enter" style="display:none" onclick="enterStreet()">🚶 进入街道探索</button>
+        <button class="btn btn-primary" onclick="markVisited()">✓ 标记已游览</button>
+        <button class="btn btn-ghost" onclick="closeDetail()">返回地图</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Dialogue -->
+<div class="dlg-overlay" id="dlg"><div class="dlg-bg" onclick="closeDlg()"></div>
+  <div class="dlg-box">
+    <button class="dlg-close" onclick="closeDlg()">✕</button>
+    <div class="dlg-portrait"><img id="dlg-img" src="" alt=""><div class="name" id="dlg-name"></div></div>
+    <div class="dlg-content"><div class="dlg-text" id="dlg-text"></div><div class="dlg-choices" id="dlg-choices"></div></div>
+  </div>
+</div>
+
+<!-- Game -->
+<div class="game-overlay" id="game-ov"><div class="game-bg"></div>
+  <div class="game-card">
+    <button class="g-close" onclick="closeGame()">✕</button>
+    <h3 id="game-title"></h3>
+    <div class="g-sub" id="game-sub"></div>
+    <div id="game-body"></div>
+  </div>
+</div>
+
+<script>
+// ============================================================
+// POI DATA
+// ============================================================
+const POIS = [
+  {id:'dali',name:'大理',tag:'风花雪月',img:'img/yunnan/dali.png',
+   desc:'大理古城坐落于苍山洱海之间，白族文化在此传承千年。"下关风、上关花、苍山雪、洱海月"——风花雪月四绝让无数旅人流连忘返。环洱海骑行，看日出日落，是最惬意的旅行方式。',
+   addr:'📍 大理白族自治州',time:'🕐 建议2-3天',x:38,y:52},
+  {id:'lijiang',name:'丽江',tag:'纳西古韵',img:'img/yunnan/lijiang.png',
+   desc:'丽江古城是纳西族人的家园，小桥流水、青石板路、木楼飞檐。玉龙雪山终年积雪，守护着这座世界文化遗产。夜晚的四方街，篝火升起，纳西古乐悠扬，让人忘却时间。',
+   addr:'📍 丽江市古城区',time:'🕐 建议2-3天',x:35,y:40},
+  {id:'rainforest',name:'西双版纳',tag:'热带雨林',img:'img/yunnan/rainforest.png',
+   desc:'西双版纳是中国唯一的热带雨林自然保护区，这里有亚洲象、望天树、独木成林的奇观。傣族竹楼掩映在凤尾竹丛中，泼水节是最盛大的狂欢。空气中弥漫着热带花果的芬芳。',
+   addr:'📍 西双版纳傣族自治州',time:'🕐 建议3-4天',x:42,y:72},
+  {id:'yuanyang',name:'元阳梯田',tag:'哈尼奇迹',img:'img/yunnan/yuanyang.png',
+   desc:'元阳梯田是哈尼族人用1300年时间雕刻出的大地艺术。日出时分，万亩梯田灌满水，层层叠叠倒映天光，如同大地的镜子。这是人与自然和谐共生的最美见证。',
+   addr:'📍 红河哈尼族彝族自治州',time:'🕐 建议1-2天',x:50,y:65},
+  {id:'shilin',name:'石林',tag:'喀斯特奇观',img:'img/yunnan/shilin.png',
+   desc:'石林是2.7亿年前海底石灰岩经地壳运动和风化形成的奇观，被誉为"天下第一奇观"。灰色石柱如剑如笋，撒尼族姑娘阿诗玛的传说让这片石海充满了浪漫色彩。',
+   addr:'📍 昆明市石林县',time:'🕐 建议半天',x:55,y:55},
+  {id:'shangri_la',name:'香格里拉',tag:'人间净土',img:'img/yunnan/shangri-la.png',
+   desc:'香格里拉是詹姆斯·希尔顿笔下"消失的地平线"。普达措国家公园碧塔海如翡翠镶嵌在雪山草甸间，松赞林寺金碧辉煌，藏族牧民赶着牦牛走过花海，这里是离天堂最近的地方。',
+   addr:'📍 迪庆藏族自治州',time:'🕐 建议2-3天',x:32,y:30}
+];
+
+const NPCS = [
+  {id:'dai',name:'玉罕',title:'傣族少女',img:'img/yunnan/npc/dai.png',
+   x:46,y:68,game:'quiz',
+   intro:'萨瓦迪卡～我叫玉罕，是西双版纳的傣族姑娘。你来得正好，我们这里的热带雨林可神奇了！要不要来答几道关于版纳和傣族文化的题？',
+   introChoices:[{text:'来吧，考考我！',action:'startGame_quiz'},{text:'先聊聊版纳',next:'chat1'},{text:'下次再来',action:'close'}],
+   chat:[
+     {id:'chat1',text:'版纳的意思是"理想而神奇的乐土"。我们傣族人住竹楼，吃竹筒饭，跳孔雀舞。每年四月的泼水节，整个城市都变成水的世界，特别开心！',
+      choices:[{text:'泼水节听着好好玩！',next:'chat2'},{text:'来答题吧',action:'startGame_quiz'}]},
+     {id:'chat2',text:'泼水节是我们的新年，泼的水越多，祝福越多。你要是四月来，我保证把你浇成落汤鸡，哈哈！对了，你一定要尝尝我们的菠萝饭和酸笋鸡。',
+      choices:[{text:'一定要来！',action:'close'}]}
+   ]},
+  {id:'dongba',name:'和大爷',title:'纳西东巴祭司',img:'img/yunnan/npc/dongba.png',
+   x:32,y:36,game:'poetry',
+   intro:'年轻人，欢迎来到丽江。我是东巴祭司，守护纳西族的文字和经书已经四十年了。东巴文是世界上唯一活着的象形文字，你想了解一下吗？我这里有个诗词游戏。',
+   introChoices:[{text:'好呀，来对诗！',action:'startGame_poetry'},{text:'给我讲讲东巴文',next:'chat1'},{text:'改天再来',action:'close'}],
+   chat:[
+     {id:'chat1',text:'东巴文有一千多个字符，每个字都是一幅画。比如"水"就画成波浪，"山"就画成山峰。我们用它记录祭祀、历史和传说，已经传了上千年。',
+      choices:[{text:'太神奇了！',next:'chat2'},{text:'来对诗吧',action:'startGame_poetry'}]},
+     {id:'chat2',text:'玉龙雪山是纳西族的神山，我们叫它"波石欧鲁"。传说山上住着三朵神，保佑着纳西人。你去看雪山的时候，记得心怀敬意。',
+      choices:[{text:'记住了，谢谢和大爷',action:'close'}]}
+   ]},
+  {id:'bai',name:'金花',title:'白族姑娘',img:'img/yunnan/npc/bai.png',
+   x:42,y:48,game:'match',
+   intro:'你好呀，我叫金花，是大理的白族姑娘。我们白族人最讲究"三道茶"——一苦二甜三回味，就像人生一样。来玩个配对游戏，看你认不认得云南的特色美食！',
+   introChoices:[{text:'来玩配对！',action:'startGame_match'},{text:'先聊聊大理',next:'chat1'},{text:'下次来找你',action:'close'}],
+   chat:[
+     {id:'chat1',text:'大理有句话叫"大理三月好风光"，其实一年四季都美。苍山十九峰，洱海碧波万顷。我最喜欢骑车环洱海，风吹过来，头上的风花雪月帽都要飞了！',
+      choices:[{text:'风花雪月帽？',next:'chat2'},{text:'来玩配对吧',action:'startGame_match'}]},
+     {id:'chat2',text:'对呀！我们白族姑娘的帽子就叫"风花雪月"——垂下的穗子是下关风，帽顶的花是上关花，白色是苍山雪，弯弯的形状是洱海月。好看吧？',
+      choices:[{text:'太有意思了！',action:'close'}]}
+   ]},
+  {id:'yi',name:'阿黑',title:'彝族火把手',img:'img/yunnan/npc/yi.png',
+   x:58,y:50,game:'quiz2',
+   intro:'嘿！我是阿黑，彝族小伙。你来得好，再过几天就是火把节了！我们彝族人点起火把，围着篝火跳舞，通宵达旦。来答几道关于云南民族文化的题吧！',
+   introChoices:[{text:'好，来答题！',action:'startGame_quiz2'},{text:'跟我说说火把节',next:'chat1'},{text:'下次再来',action:'close'}],
+   chat:[
+     {id:'chat1',text:'火把节是我们彝族最重要的节日，农历六月二十四。传说是为了纪念英雄阿提拉巴用火把驱赶害虫。那天晚上，整个山寨都是火的海洋，壮观得很！',
+      choices:[{text:'听着就热血沸腾！',next:'chat2'},{text:'来答题吧',action:'startGame_quiz2'}]},
+     {id:'chat2',text:'我们还有斗牛、摔跤比赛。彝族小伙子要在姑娘面前展示勇气，赢了的人会得到姑娘绣的荷包。我去年赢了三个，嘿嘿！',
+      choices:[{text:'厉害了阿黑！',action:'close'}]}
+   ]}
+];
+
+// Quiz: 版纳/傣族
+const QUIZ_DATA = [
+  {q:'西双版纳的"版纳"在傣语中是什么意思？',opts:['美丽花园','理想乐土','千亩良田','神圣森林'],ans:1},
+  {q:'傣族泼水节在每年几月举行？',opts:['一月','四月','七月','十月'],ans:1},
+  {q:'西双版纳的标志性动物是？',opts:['大熊猫','金丝猴','亚洲象','孔雀'],ans:2},
+  {q:'傣族传统民居是什么样式？',opts:['窑洞','竹楼','四合院','吊脚楼'],ans:1},
+  {q:'望天树是热带雨林的标志，它最高能长到多少米？',opts:['30米','50米','70米','100米'],ans:2}
+];
+
+// Quiz2: 云南民族
+const QUIZ2_DATA = [
+  {q:'云南省有多少个少数民族？',opts:['15个','25个','36个','52个'],ans:1},
+  {q:'彝族火把节在农历几月举行？',opts:['正月十五','三月三','六月二十四','九月九'],ans:2},
+  {q:'纳西族的象形文字叫什么？',opts:['甲骨文','东巴文','女书','水书'],ans:1},
+  {q:'白族"三道茶"的顺序是？',opts:['甜苦回味','苦甜回味','回味苦甜','甜回味苦'],ans:1},
+  {q:'哈尼族梯田主要种植什么？',opts:['小麦','玉米','水稻','青稞'],ans:2}
+];
+
+// Match: 云南美食
+const MATCH_DATA = [
+  {left:'过桥米线',right:'鸡汤滚油保温'},
+  {left:'鲜花饼',right:'玫瑰花馅'},
+  {left:'汽锅鸡',right:'蒸汽凝水炖煮'},
+  {left:'菠萝饭',right:'糯米装入菠萝'},
+  {left:'饵块',right:'大米蒸熟舂打'}
+];
+
+// Poetry: 云南相关
+const POETRY_DATA = [
+  {lines:['彩云之南我心的方向','孔雀飞去____的地方'],blank:'回忆',answer:'回忆',opts:['回忆','梦想','故乡','远方']},
+  {lines:['苍山不墨千秋画','洱海无弦____古今'],blank:'万古',answer:'万古',opts:['万古','千年','悠扬','弹奏']},
+  {lines:['五百里滇池奔来眼底','____万千谁人领略'],blank:'披襟岸帻',answer:'披襟岸帻',opts:['披襟岸帻','登高望远','凭栏远眺','极目远望']},
+  {lines:['春城无处不____','寒食东风御柳斜'],blank:'飞花',answer:'飞花',opts:['飞花','春风','落叶','飘雪']}
+];
+
+const REWARDS = {
+  quiz:{icon:'🐘',name:'版纳象牙果'},
+  poetry:{icon:'📜',name:'东巴经卷'},
+  match:{icon:'🌸',name:'大理鲜花饼'},
+  quiz2:{icon:'🔥',name:'火把节令牌'}
+};
+
+// ============================================================
+// STATE
+// ============================================================
+let visited = new Set(), gamesWon = new Set(), bag = [];
+let currentPOI = null, currentNPC = null, inDlg = false;
+let scale = 1, panX = 0, panY = 0, dragging = false;
+let dragSX = 0, dragSY = 0, panSX = 0, panSY = 0;
+let typeTimer = null;
+// ============================================================
+// MAP RENDER
+// ============================================================
+const mapInner = document.getElementById('map-inner');
+const mapWrap = document.getElementById('map-wrap');
+
+function renderMap() {
+  mapInner.querySelectorAll('.poi,.npc-marker').forEach(e => e.remove());
+  POIS.forEach(poi => {
+    const el = document.createElement('div');
+    el.className = 'poi' + (visited.has(poi.id) ? ' visited' : '');
+    el.style.left = poi.x + '%'; el.style.top = poi.y + '%';
+    el.innerHTML = `<div class="poi-ring"><img src="${poi.img}" alt="${poi.name}"></div><div class="poi-name">${poi.name}</div>`;
+    el.onclick = e => { e.stopPropagation(); openDetail(poi); };
+    mapInner.appendChild(el);
+  });
+  NPCS.forEach(npc => {
+    const el = document.createElement('div');
+    el.className = 'npc-marker';
+    el.style.left = npc.x + '%'; el.style.top = npc.y + '%';
+    const won = gamesWon.has(npc.game);
+    el.innerHTML = `<div class="npc-ring"><img src="${npc.img}" alt="${npc.name}">${won ? '' : '<div class="npc-badge">🎮</div>'}</div><div class="npc-name">${npc.name} · ${npc.title}</div>`;
+    el.onclick = e => { e.stopPropagation(); openNPC(npc); };
+    mapInner.appendChild(el);
+  });
+}
+
+function updateMap() { mapInner.style.transform = `translate(${panX}px,${panY}px) scale(${scale})`; }
+
+// Pan & Zoom
+mapWrap.addEventListener('mousedown', e => { if (e.target.closest('.poi,.npc-marker')) return; dragging=true; dragSX=e.clientX; dragSY=e.clientY; panSX=panX; panSY=panY; });
+window.addEventListener('mousemove', e => { if (!dragging) return; panX=panSX+e.clientX-dragSX; panY=panSY+e.clientY-dragSY; updateMap(); });
+window.addEventListener('mouseup', () => dragging=false);
+let tId=null;
+mapWrap.addEventListener('touchstart', e => { if (e.target.closest('.poi,.npc-marker')||e.touches.length>1) return; tId=e.touches[0].identifier; dragSX=e.touches[0].clientX; dragSY=e.touches[0].clientY; panSX=panX; panSY=panY; dragging=true; });
+mapWrap.addEventListener('touchmove', e => { if (!dragging) return; const t=[...e.touches].find(t=>t.identifier===tId); if(!t) return; panX=panSX+t.clientX-dragSX; panY=panSY+t.clientY-dragSY; updateMap(); });
+mapWrap.addEventListener('touchend', () => dragging=false);
+mapWrap.addEventListener('wheel', e => { e.preventDefault(); scale=Math.max(0.5,Math.min(3,scale+(e.deltaY>0?-0.1:0.1))); updateMap(); }, {passive:false});
+window.zoomIn = () => { scale=Math.min(3,scale+0.2); updateMap(); };
+window.zoomOut = () => { scale=Math.max(0.5,scale-0.2); updateMap(); };
+window.resetView = () => { scale=1; panX=0; panY=0; updateMap(); };
+
+// ============================================================
+// UI
+// ============================================================
+function updateUI() {
+  document.getElementById('prog-text').textContent = `${visited.size}/${POIS.length}`;
+  document.getElementById('prog-fill').style.width = (visited.size/POIS.length*100)+'%';
+  document.getElementById('game-text').textContent = `${gamesWon.size}/${NPCS.length}`;
+  document.getElementById('bag-text').textContent = bag.length;
+  const inv = document.getElementById('inv-bar');
+  inv.innerHTML = bag.map(b => `<div class="inv-item">${b.icon}<span class="tip">${b.name}</span></div>`).join('');
+}
+function notify(text) { const n=document.createElement('div'); n.className='notif'; n.textContent=text; document.body.appendChild(n); setTimeout(()=>n.remove(),3000); }
+
+// ============================================================
+// DETAIL
+// ============================================================
+function openDetail(poi) {
+  currentPOI=poi;
+  document.getElementById('det-img').src=poi.img;
+  document.getElementById('det-title').textContent=poi.name;
+  document.getElementById('det-tag').textContent=poi.tag;
+  document.getElementById('det-desc').textContent=poi.desc;
+  document.getElementById('det-addr').textContent=poi.addr;
+  document.getElementById('det-time').textContent=poi.time;
+  const enterBtn=document.getElementById('det-enter');
+  const streetMap={dali:'dali-street.html'};
+  if(streetMap[poi.id]){enterBtn.style.display='';enterBtn.setAttribute('data-url',streetMap[poi.id]);}
+  else{enterBtn.style.display='none';}
+  document.getElementById('detail').classList.add('open');
+}
+window.enterStreet=()=>{const url=document.getElementById('det-enter').getAttribute('data-url');if(url)window.location.href=url;};
+window.closeDetail = () => { document.getElementById('detail').classList.remove('open'); currentPOI=null; };
+window.markVisited = () => {
+  if (!currentPOI) return;
+  if (!visited.has(currentPOI.id)) { visited.add(currentPOI.id); renderMap(); updateUI(); notify('🏔️ 已探索：'+currentPOI.name); }
+  closeDetail();
+  if (visited.size===POIS.length && gamesWon.size===NPCS.length) setTimeout(()=>notify('🎉 七彩云南全部通关！'),600);
+};
+
+// ============================================================
+// NPC DIALOGUE
+// ============================================================
+function openNPC(npc) {
+  if (inDlg) return; inDlg=true; currentNPC=npc;
+  document.getElementById('dlg-img').src=npc.img;
+  document.getElementById('dlg-name').textContent=npc.name;
+  typeText(npc.intro, ()=>showDlgChoices(npc.introChoices));
+  document.getElementById('dlg').classList.add('open');
+}
+function typeText(text, cb) {
+  const el=document.getElementById('dlg-text'); el.innerHTML='';
+  document.getElementById('dlg-choices').innerHTML='';
+  if (typeTimer) clearTimeout(typeTimer);
+  const chars=text.split(''); let i=0;
+  el.onclick=()=>{ if(i<chars.length){clearTimeout(typeTimer);el.innerHTML=text.replace(/\n/g,'<br>');i=chars.length;if(cb)cb();} };
+  function t(){if(i<chars.length){if(chars[i]==='\n')el.appendChild(document.createElement('br'));else{const s=document.createElement('span');s.className='ch';s.textContent=chars[i];el.appendChild(s);}i++;typeTimer=setTimeout(t,28);}else{if(cb)cb();}}
+  t();
+}
+function showDlgChoices(choices) {
+  const el=document.getElementById('dlg-choices'); el.innerHTML='';
+  choices.forEach((ch,idx)=>{const btn=document.createElement('button');btn.className='dlg-choice';btn.innerHTML=`<span class="num">${idx+1}</span>${ch.text}`;btn.onclick=()=>handleChoice(ch);el.appendChild(btn);});
+}
+function handleChoice(ch) {
+  if(ch.action){ch.action.split(',').forEach(a=>{if(a==='close')closeDlg();else if(a.startsWith('startGame_')){closeDlg();setTimeout(()=>startGame(a.replace('startGame_','')),300);}});return;}
+  if(ch.next&&currentNPC){const node=currentNPC.chat.find(n=>n.id===ch.next);if(node)typeText(node.text,()=>showDlgChoices(node.choices));}
+}
+window.closeDlg = () => { inDlg=false; currentNPC=null; if(typeTimer)clearTimeout(typeTimer); document.getElementById('dlg').classList.remove('open'); };
+
+// ============================================================
+// GAMES
+// ============================================================
+function startGame(type) {
+  if(type==='quiz') startQuiz(QUIZ_DATA,'quiz','版纳知多少','玉罕的热带雨林问答');
+  else if(type==='quiz2') startQuiz(QUIZ2_DATA,'quiz2','民族知多少','阿黑的云南民族文化问答');
+  else if(type==='match') startMatch();
+  else if(type==='poetry') startPoetry();
+}
+window.closeGame = () => { document.getElementById('game-ov').classList.remove('open'); };
+
+// Quiz
+let quizState={};
+function startQuiz(data,type,title,sub){
+  quizState={data,type,idx:0,score:0,results:[]};
+  document.getElementById('game-title').textContent=title;
+  document.getElementById('game-sub').textContent=sub;
+  document.getElementById('game-ov').classList.add('open');
+  renderQuiz();
+}
+function renderQuiz(){
+  const s=quizState,d=s.data[s.idx],body=document.getElementById('game-body');
+  let dots=s.data.map((_,i)=>`<div class="quiz-dot ${i<s.idx?(s.results[i]?'done':'fail'):i===s.idx?'cur':''}"></div>`).join('');
+  body.innerHTML=`<div class="quiz-progress">${dots}</div><div class="quiz-score">第 ${s.idx+1}/${s.data.length} 题</div><div class="quiz-q">${d.q}</div><div class="quiz-opts">${d.opts.map((o,i)=>`<button class="quiz-opt" onclick="pickQuiz(${i})">${o}</button>`).join('')}</div>`;
+}
+window.pickQuiz = i => {
+  const s=quizState,d=s.data[s.idx],btns=document.querySelectorAll('.quiz-opt');
+  btns.forEach((b,j)=>{b.disabled=true;if(j===d.ans)b.classList.add('correct');if(j===i&&i!==d.ans)b.classList.add('wrong');});
+  s.results[s.idx]=i===d.ans; if(i===d.ans)s.score++;
+  setTimeout(()=>{s.idx++;if(s.idx<s.data.length)renderQuiz();else showGameResult(s.type,s.score,s.data.length);},800);
+};
+
+// Match
+let matchState={};
+function startMatch(){
+  document.getElementById('game-title').textContent='云南美食连连看';
+  document.getElementById('game-sub').textContent='金花的美食配对挑战';
+  document.getElementById('game-ov').classList.add('open');
+  matchState={pairs:MATCH_DATA,left:[...MATCH_DATA].sort(()=>Math.random()-0.5),right:[...MATCH_DATA].sort(()=>Math.random()-0.5),selL:null,selR:null,matched:new Set()};
+  renderMatch();
+}
+function renderMatch(){
+  const s=matchState,body=document.getElementById('game-body');
+  body.innerHTML=`<div class="quiz-score">已配对 ${s.matched.size}/${s.pairs.length}</div><div class="match-grid"><div>${s.left.map((p,i)=>`<div class="match-item ${s.matched.has(p.left)?'matched':''} ${s.selL===i?'selected':''}" onclick="pickMatch('L',${i})" style="margin-bottom:6px">${p.left}</div>`).join('')}</div><div>${s.right.map((p,i)=>`<div class="match-item ${s.matched.has(p.right)?'matched':''} ${s.selR===i?'selected':''}" onclick="pickMatch('R',${i})" style="margin-bottom:6px">${p.right}</div>`).join('')}</div></div>`;
+}
+window.pickMatch = (side,idx) => {
+  const s=matchState;
+  if(side==='L'){if(s.matched.has(s.left[idx].left))return;s.selL=idx;}else{if(s.matched.has(s.right[idx].right))return;s.selR=idx;}
+  if(s.selL!==null&&s.selR!==null){
+    const pair=s.pairs.find(p=>p.left===s.left[s.selL].left);
+    if(pair&&pair.right===s.right[s.selR].right){s.matched.add(s.left[s.selL].left);s.matched.add(s.right[s.selR].right);s.selL=null;s.selR=null;renderMatch();if(s.matched.size===s.pairs.length*2)setTimeout(()=>showGameResult('match',s.pairs.length,s.pairs.length),500);}
+    else{renderMatch();document.querySelectorAll('.match-item.selected').forEach(e=>e.classList.add('wrong-flash'));setTimeout(()=>{s.selL=null;s.selR=null;renderMatch();},500);}
+  }else{renderMatch();}
+};
+
+// Poetry
+let poetryState={};
+function startPoetry(){
+  document.getElementById('game-title').textContent='云南诗词';
+  document.getElementById('game-sub').textContent='和大爷的诗词填空';
+  document.getElementById('game-ov').classList.add('open');
+  poetryState={data:POETRY_DATA,idx:0,score:0};
+  renderPoetry();
+}
+function renderPoetry(){
+  const s=poetryState,d=s.data[s.idx],body=document.getElementById('game-body');
+  let dots=s.data.map((_,i)=>`<div class="quiz-dot ${i<s.idx?'done':i===s.idx?'cur':''}"></div>`).join('');
+  const lines=d.lines.map(l=>`<div class="poem-line">${l.replace('____',`<span class="poem-blank" id="pblank">____</span>`)}</div>`).join('');
+  const opts=d.opts.sort(()=>Math.random()-0.5).map(o=>`<button class="poem-opt" onclick="pickPoem('${o}')">${o}</button>`).join('');
+  body.innerHTML=`<div class="quiz-progress">${dots}</div><div class="quiz-score">第 ${s.idx+1}/${s.data.length} 首</div><div style="padding:16px 0">${lines}</div><div class="poem-opts">${opts}</div>`;
+}
+window.pickPoem = val => {
+  const s=poetryState,d=s.data[s.idx],blank=document.getElementById('pblank'),btns=document.querySelectorAll('.poem-opt');
+  if(val===d.answer){s.score++;blank.textContent=val;blank.style.color='var(--jade)';btns.forEach(b=>{b.disabled=true;if(b.textContent===val)b.classList.add('picked');});}
+  else{blank.textContent=val;blank.style.color='var(--red)';btns.forEach(b=>{if(b.textContent===val)b.classList.add('wrong-pick');});setTimeout(()=>{blank.textContent=d.answer;blank.style.color='var(--jade)';btns.forEach(b=>{b.disabled=true;if(b.textContent===d.answer)b.classList.add('picked');});},600);}
+  setTimeout(()=>{s.idx++;if(s.idx<s.data.length)renderPoetry();else showGameResult('poetry',s.score,s.data.length);},1200);
+};
+
+// Result
+function showGameResult(type,score,total){
+  const pct=score/total,r=REWARDS[type],won=pct>=0.6,body=document.getElementById('game-body');
+  body.innerHTML=`<div class="game-result"><div class="emoji">${won?'🎉':'😅'}</div><h4>${won?'恭喜通关！':'再接再厉！'}</h4><p>答对 ${score}/${total} 题${won?'，表现出色！':'，下次一定行！'}</p>${won?`<div class="reward-tag">获得 ${r.icon} ${r.name}</div><br>`:''}<button class="btn ${won?'btn-jade':'btn-primary'}" onclick="closeGame()">${won?'收下奖励':'返回地图'}</button></div>`;
+  if(won&&!gamesWon.has(type)){gamesWon.add(type);bag.push(r);renderMap();updateUI();notify(`🎮 获得 ${r.icon} ${r.name}`);if(visited.size===POIS.length&&gamesWon.size===NPCS.length)setTimeout(()=>notify('🎉 七彩云南全部通关！'),800);}
+}
+// ============================================================
+// CLOUDS
+// ============================================================
+const cloudsEl = document.getElementById('clouds');
+for (let i = 0; i < 6; i++) {
+  const c = document.createElement('div');
+  c.className = 'cloud';
+  const w = 100 + Math.random() * 200;
+  c.style.cssText = `width:${w}px;height:${w*0.3}px;top:${5+Math.random()*30}%;left:${-200+Math.random()*100}px;animation-duration:${18+Math.random()*20}s;animation-delay:${-Math.random()*20}s;opacity:${0.04+Math.random()*0.06};`;
+  cloudsEl.appendChild(c);
+}
+
+// ============================================================
+// PARTICLES - Fireflies + Flower petals + Water drops
+// ============================================================
+const pCvs = document.getElementById('particles');
+const pCtx = pCvs.getContext('2d');
+let pW, pH;
+function resizeP() { pW = pCvs.width = innerWidth; pH = pCvs.height = innerHeight; }
+resizeP(); addEventListener('resize', resizeP);
+
+// Fireflies
+const fireflies = [];
+for (let i = 0; i < 30; i++) fireflies.push({
+  x: Math.random()*innerWidth, y: Math.random()*innerHeight,
+  s: Math.random()*2+1, vx: (Math.random()-0.5)*0.3, vy: (Math.random()-0.5)*0.2,
+  phase: Math.random()*Math.PI*2, brightness: 0
+});
+
+// Flower petals
+const petals = [];
+const petalColors = ['rgba(255,182,193,0.6)','rgba(255,218,185,0.5)','rgba(255,255,200,0.4)','rgba(200,230,255,0.4)'];
+for (let i = 0; i < 20; i++) petals.push({
+  x: Math.random()*innerWidth, y: -20-Math.random()*200,
+  s: Math.random()*4+2, vy: Math.random()*0.8+0.3, vx: Math.random()*0.5-0.1,
+  rot: Math.random()*360, rotV: (Math.random()-0.5)*2,
+  color: petalColors[Math.floor(Math.random()*petalColors.length)]
+});
+
+// Water drops (泼水节效果)
+const drops = [];
+for (let i = 0; i < 15; i++) drops.push({
+  x: Math.random()*innerWidth, y: Math.random()*innerHeight,
+  s: Math.random()*1.5+0.5, vy: Math.random()*2+1, o: Math.random()*0.3+0.1,
+  life: Math.random()
+});
+
+let tm = 0;
+function drawParticles() {
+  requestAnimationFrame(drawParticles); tm += 0.016;
+  pCtx.clearRect(0, 0, pW, pH);
+
+  // Fireflies
+  fireflies.forEach(f => {
+    f.x += f.vx + Math.sin(tm*0.5+f.phase)*0.3;
+    f.y += f.vy + Math.cos(tm*0.3+f.phase)*0.2;
+    f.brightness = 0.3 + Math.sin(tm*2+f.phase)*0.3;
+    if (f.x < -10) f.x = pW+10; if (f.x > pW+10) f.x = -10;
+    if (f.y < -10) f.y = pH+10; if (f.y > pH+10) f.y = -10;
+    const grd = pCtx.createRadialGradient(f.x,f.y,0,f.x,f.y,f.s*3);
+    grd.addColorStop(0, `rgba(255,215,0,${f.brightness})`);
+    grd.addColorStop(0.5, `rgba(255,215,0,${f.brightness*0.3})`);
+    grd.addColorStop(1, 'rgba(255,215,0,0)');
+    pCtx.beginPath(); pCtx.arc(f.x,f.y,f.s*3,0,Math.PI*2);
+    pCtx.fillStyle = grd; pCtx.fill();
+  });
+
+  // Petals
+  petals.forEach(p => {
+    p.y += p.vy; p.x += p.vx + Math.sin(tm*0.4+p.y*0.01)*0.3;
+    p.rot += p.rotV;
+    if (p.y > pH+20) { p.y = -20; p.x = Math.random()*pW; }
+    pCtx.save();
+    pCtx.translate(p.x, p.y);
+    pCtx.rotate(p.rot*Math.PI/180);
+    pCtx.beginPath();
+    pCtx.ellipse(0, 0, p.s, p.s*0.5, 0, 0, Math.PI*2);
+    pCtx.fillStyle = p.color;
+    pCtx.fill();
+    pCtx.restore();
+  });
+
+  // Water drops
+  drops.forEach(d => {
+    d.y += d.vy; d.life -= 0.003;
+    if (d.y > pH || d.life <= 0) { d.y = Math.random()*pH*0.3; d.x = Math.random()*pW; d.life = 1; }
+    pCtx.beginPath(); pCtx.arc(d.x, d.y, d.s, 0, Math.PI*2);
+    pCtx.fillStyle = `rgba(135,206,235,${d.o*d.life})`;
+    pCtx.fill();
+  });
+}
+drawParticles();
+
+// ============================================================
+// KEYBOARD
+// ============================================================
+addEventListener('keydown', e => {
+  if (e.key === 'Escape') { closeGame(); closeDlg(); closeDetail(); }
+  if (e.key === '+' || e.key === '=') zoomIn();
+  if (e.key === '-') zoomOut();
+});
+
+// ============================================================
+// INIT
+// ============================================================
+renderMap(); updateUI();
+setTimeout(() => document.getElementById('loading').classList.add('hide'), 600);
+</script></body></html>

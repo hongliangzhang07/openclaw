@@ -1,0 +1,774 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
+<title>雨林蛊事 — 西双版纳恐怖探险</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+@keyframes flicker{0%,100%{opacity:1}50%{opacity:.3}}
+@keyframes shake{0%,100%{transform:translate(0)}10%{transform:translate(-4px,2px)}20%{transform:translate(4px,-2px)}30%{transform:translate(-2px,4px)}40%{transform:translate(2px,-4px)}50%{transform:translate(-4px,2px)}60%{transform:translate(4px,-2px)}70%{transform:translate(-2px,4px)}80%{transform:translate(2px,-4px)}90%{transform:translate(-4px,2px)}}
+@keyframes bloodDrip{0%{height:0;opacity:.8}100%{height:120px;opacity:0}}
+@keyframes shadowPass{0%{right:-80px;opacity:0}30%{opacity:.6}70%{opacity:.6}100%{right:110%;opacity:0}}
+@keyframes pulse{0%,100%{text-shadow:0 0 4px #8b0000}50%{text-shadow:0 0 20px #ff0000,0 0 40px #8b0000}}
+@keyframes fadeInUp{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
+@keyframes countdownPulse{0%,100%{transform:scale(1);color:#ff4444}50%{transform:scale(1.3);color:#ff0000}}
+body{background:#0a0a0a;color:#c8c8c8;font-family:"PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif;min-height:100vh;overflow-x:hidden;position:relative}
+body.shake{animation:shake .5s ease-in-out}
+#blood-overlay{position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:999}
+.blood-drip{position:absolute;top:0;width:3px;background:linear-gradient(to bottom,#8b0000,transparent);animation:bloodDrip 3s ease-in forwards;opacity:0}
+#shadow-figure{position:fixed;top:30%;right:-80px;width:60px;height:180px;background:rgba(0,0,0,.9);border-radius:30px 30px 0 0;filter:blur(2px);z-index:998;pointer-events:none;opacity:0}
+#game-container{max-width:700px;margin:0 auto;padding:20px;min-height:100vh;position:relative;z-index:10}
+#title-screen{text-align:center;padding-top:15vh}
+#title-screen h1{font-size:2.5em;color:#8b0000;animation:pulse 3s infinite;margin-bottom:10px;letter-spacing:8px}
+#title-screen .subtitle{color:#666;font-size:.9em;margin-bottom:40px}
+#start-btn{background:none;border:1px solid #8b0000;color:#8b0000;padding:15px 50px;font-size:1.1em;cursor:pointer;transition:all .3s;font-family:inherit;letter-spacing:4px}
+#start-btn:hover{background:#8b0000;color:#fff;box-shadow:0 0 30px rgba(139,0,0,.5)}
+#story-panel{display:none}
+#story-text{font-size:1.05em;line-height:2;min-height:200px;margin-bottom:20px;white-space:pre-wrap}
+#story-text .char{opacity:0;display:inline;animation:fadeInUp .05s forwards}
+#choices{display:flex;flex-direction:column;gap:12px;margin-top:20px}
+.choice-btn{background:rgba(139,0,0,.1);border:1px solid #4a0000;color:#c8c8c8;padding:14px 20px;font-size:1em;cursor:pointer;transition:all .3s;text-align:left;font-family:inherit;line-height:1.6;position:relative;overflow:hidden}
+.choice-btn:hover{background:rgba(139,0,0,.3);border-color:#8b0000;transform:translateX(5px)}
+.choice-btn:active{background:rgba(139,0,0,.5)}
+.choice-btn.disabled{opacity:.4;pointer-events:none}
+#countdown-bar{height:3px;background:#8b0000;transition:width linear;margin-bottom:15px;display:none}
+#countdown-text{text-align:center;font-size:1.5em;color:#ff4444;display:none;margin-bottom:10px;animation:countdownPulse 1s infinite}
+#inventory{position:fixed;top:10px;right:10px;background:rgba(10,10,10,.9);border:1px solid #333;padding:10px;border-radius:4px;z-index:100;font-size:.8em;min-width:120px}
+#inventory h3{color:#8b0000;margin-bottom:8px;font-size:.9em}
+#inventory-list{list-style:none}
+#inventory-list li{padding:3px 0;color:#888;border-bottom:1px solid #1a1a1a}
+#inventory-list li.owned{color:#c8c8c8}
+#inventory-list li.owned::before{content:"✦ ";color:#8b0000}
+#sanity-bar{position:fixed;top:10px;left:10px;background:rgba(10,10,10,.9);border:1px solid #333;padding:10px;border-radius:4px;z-index:100;font-size:.8em}
+#sanity-bar .label{color:#666;margin-bottom:5px}
+#sanity-fill{width:100px;height:6px;background:#1a1a1a;border-radius:3px;overflow:hidden}
+#sanity-fill-inner{height:100%;background:linear-gradient(90deg,#8b0000,#ff4444);transition:width .5s;width:100%}
+#node-counter{position:fixed;bottom:10px;left:10px;color:#333;font-size:.7em;z-index:100}
+.flash-overlay{position:fixed;top:0;left:0;width:100%;height:100%;background:#fff;z-index:9999;pointer-events:none;animation:flashOut .3s forwards}
+@keyframes flashOut{0%{opacity:.8}100%{opacity:0}}
+@media(max-width:600px){
+#game-container{padding:15px}
+#title-screen h1{font-size:1.8em}
+#story-text{font-size:.95em;line-height:1.9}
+.choice-btn{padding:12px 15px;font-size:.95em}
+#inventory{top:auto;bottom:60px;right:5px;padding:8px;min-width:100px}
+#sanity-bar{top:auto;bottom:60px;left:5px;padding:8px}
+}
+/* 场景图片优化 */
+#scene-image{position:relative;width:100%;margin:0 0 16px 0;text-align:center;border-radius:8px;background:linear-gradient(135deg,rgba(139,0,0,0.05),transparent)}
+#scene-image img{display:block;width:100%;height:auto;max-height:40vh;object-fit:cover;border-radius:6px;box-shadow:0 4px 20px rgba(0,0,0,0.4);transition:all 0.3s ease;filter:brightness(0.85) contrast(1.1)}
+#scene-image img:hover{transform:scale(1.01);box-shadow:0 6px 30px rgba(139,0,0,0.5)}
+#scene-image.loading::before{content:'加载中...';display:block;padding:60px 20px;color:rgba(200,200,200,0.3);font-size:0.9em}
+#scene-image.error::after{content:'🖼️ 图片加载失败';display:block;padding:40px 20px;color:rgba(200,200,200,0.2);font-size:0.85em}
+#scene-image{animation:fadeInUp 0.5s ease}
+#story-text{max-height:35vh;overflow-y:auto;scroll-behavior:smooth}
+#story-text::-webkit-scrollbar{width:5px}
+#story-text::-webkit-scrollbar-track{background:rgba(139,0,0,0.1);border-radius:3px}
+#story-text::-webkit-scrollbar-thumb{background:rgba(139,0,0,0.4);border-radius:3px}
+#story-text::-webkit-scrollbar-thumb:hover{background:rgba(139,0,0,0.6)}
+@media(max-width:768px){#scene-image img{max-height:35vh}#story-text{max-height:30vh}}
+@media(max-width:600px){#scene-image img{max-height:30vh}#story-text{max-height:25vh}}
+@media(max-height:600px) and (orientation:landscape){#scene-image img{max-height:50vh}#story-text{max-height:35vh}}
+</style>
+</head>
+<body>
+<div id="blood-overlay"></div>
+<div id="shadow-figure"></div>
+<div id="game-container">
+<div id="title-screen">
+<h1>雨林蛊事</h1>
+<p class="subtitle">西双版纳 · 废弃傣寨 · 不可名状之物</p>
+<p style="color:#444;font-size:.75em;margin-bottom:30px">⚠ 本游戏含恐怖元素，请在安静黑暗环境中体验</p>
+<button id="start-btn" onclick="startGame()">踏 入 雨 林</button>
+<br><button id="load-btn" style="margin-top:15px;background:none;border:1px solid #444;color:#666;padding:10px 30px;font-size:.9em;cursor:pointer;font-family:inherit;letter-spacing:2px;display:none" onclick="loadGame()">📂 读取存档</button>
+</div>
+<div id="story-panel">
+<div id="save-load-bar" style="text-align:right;margin-bottom:10px">
+<button onclick="saveGame()" style="background:none;border:1px solid #333;color:#888;padding:5px 12px;font-size:.75em;cursor:pointer;font-family:inherit;margin-left:6px">💾 存档</button>
+<button onclick="loadGame()" style="background:none;border:1px solid #333;color:#888;padding:5px 12px;font-size:.75em;cursor:pointer;font-family:inherit;margin-left:6px">📂 读档</button>
+</div>
+<div id="countdown-text"></div>
+<div id="countdown-bar"></div>
+<div id="story-text"></div>
+<div id="choices"></div>
+</div>
+</div>
+<div id="inventory" style="display:none">
+<h3>📦 物品</h3>
+<ul id="inventory-list"></ul>
+</div>
+<div id="sanity-bar" style="display:none">
+<div class="label">🧠 理智</div>
+<div id="sanity-fill"><div id="sanity-fill-inner"></div></div>
+</div>
+<div id="node-counter"></div>
+<script>
+// ===== Audio Engine =====
+var audioCtx=null;
+function initAudio(){if(!audioCtx)audioCtx=new(window.AudioContext||window.webkitAudioContext)()}
+function playTone(freq,dur,type,vol){
+if(!audioCtx)return;var o=audioCtx.createOscillator(),g=audioCtx.createGain();
+o.type=type||'sine';o.frequency.value=freq;g.gain.value=vol||.15;
+o.connect(g);g.connect(audioCtx.destination);o.start();
+g.gain.exponentialRampToValueAtTime(.001,audioCtx.currentTime+dur);
+o.stop(audioCtx.currentTime+dur);
+}
+function playDrone(){
+if(!audioCtx)return;
+[55,58,73,87].forEach(function(f){
+var o=audioCtx.createOscillator(),g=audioCtx.createGain();
+o.type='sawtooth';o.frequency.value=f;g.gain.value=.02;
+o.connect(g);g.connect(audioCtx.destination);o.start();
+o.frequency.linearRampToValueAtTime(f*1.02,audioCtx.currentTime+4);
+g.gain.exponentialRampToValueAtTime(.001,audioCtx.currentTime+6);
+o.stop(audioCtx.currentTime+6);
+});
+}
+function playCreepy(){
+if(!audioCtx)return;
+for(var i=0;i<5;i++){setTimeout(function(){
+var f=200+Math.random()*800;playTone(f,.3,'square',.05);
+},i*150);}
+}
+function playHeartbeat(){
+if(!audioCtx)return;
+[0,150].forEach(function(d){setTimeout(function(){playTone(40,.2,'sine',.3)},d)});
+}
+function playWhisper(){
+if(!audioCtx)return;
+var buf=audioCtx.createBuffer(1,audioCtx.sampleRate*2,audioCtx.sampleRate);
+var data=buf.getChannelData(0);
+for(var i=0;i<data.length;i++){data[i]=(Math.random()*2-1)*Math.sin(i/data.length*Math.PI)*.15;}
+var src=audioCtx.createBufferSource(),g=audioCtx.createGain(),flt=audioCtx.createBiquadFilter();
+src.buffer=buf;flt.type='bandpass';flt.frequency.value=800;flt.Q.value=5;
+g.gain.value=.2;src.connect(flt);flt.connect(g);g.connect(audioCtx.destination);
+src.start();g.gain.exponentialRampToValueAtTime(.001,audioCtx.currentTime+2);
+}
+function playScream(){
+if(!audioCtx)return;
+var o=audioCtx.createOscillator(),g=audioCtx.createGain();
+o.type='sawtooth';o.frequency.value=600;g.gain.value=.25;
+o.connect(g);g.connect(audioCtx.destination);o.start();
+o.frequency.exponentialRampToValueAtTime(1200,audioCtx.currentTime+.3);
+o.frequency.exponentialRampToValueAtTime(200,audioCtx.currentTime+1);
+g.gain.exponentialRampToValueAtTime(.001,audioCtx.currentTime+1.2);
+o.stop(audioCtx.currentTime+1.2);
+}
+function playGong(){
+if(!audioCtx)return;
+[130,260,390].forEach(function(f){
+var o=audioCtx.createOscillator(),g=audioCtx.createGain();
+o.type='sine';o.frequency.value=f;g.gain.value=.1;
+o.connect(g);g.connect(audioCtx.destination);o.start();
+g.gain.exponentialRampToValueAtTime(.001,audioCtx.currentTime+3);
+o.stop(audioCtx.currentTime+3);
+});
+}
+
+// ===== Visual Effects =====
+function triggerShake(){document.body.classList.add('shake');setTimeout(function(){document.body.classList.remove('shake')},500)}
+function triggerFlash(){var d=document.createElement('div');d.className='flash-overlay';document.body.appendChild(d);setTimeout(function(){d.remove()},300)}
+function triggerBloodDrip(){
+var ov=document.getElementById('blood-overlay');
+for(var i=0;i<5;i++){
+var d=document.createElement('div');d.className='blood-drip';
+d.style.left=Math.random()*100+'%';d.style.animationDelay=Math.random()*2+'s';
+ov.appendChild(d);setTimeout(function(el){el.remove()}.bind(null,d),5000);
+}
+}
+function triggerShadow(){
+var s=document.getElementById('shadow-figure');
+s.style.animation='none';s.offsetHeight;
+s.style.animation='shadowPass 2s ease-in-out forwards';
+}
+var droneInterval=null;
+function startDroneLoop(){if(droneInterval)return;playDrone();droneInterval=setInterval(playDrone,6000)}
+function stopDroneLoop(){if(droneInterval){clearInterval(droneInterval);droneInterval=null}}
+
+// ===== Game State =====
+var state={
+sanity:100,
+items:{flashlight:false,charm:false,diary1:false,diary2:false,diary3:false,knife:false,idol:false,herbs:false},
+flags:{},
+currentNode:'',
+visitedNodes:[],
+countdownTimer:null
+};
+var itemNames={flashlight:'🔦 手电筒',charm:'📿 傣族符咒',diary1:'📄 日记碎片·壹',diary2:'📄 日记碎片·贰',diary3:'📄 日记碎片·叁',knife:'🔪 生锈匕首',idol:'🗿 石像碎片',herbs:'🌿 驱蛊草药'};
+
+function addItem(id){state.items[id]=true;updateInventory();triggerFlash()}
+function hasItem(id){return state.items[id]===true}
+function setFlag(f){state.flags[f]=true}
+function hasFlag(f){return state.flags[f]===true}
+function changeSanity(n){
+state.sanity=Math.max(0,Math.min(100,state.sanity+n));
+document.getElementById('sanity-fill-inner').style.width=state.sanity+'%';
+if(state.sanity<=30){document.getElementById('sanity-fill-inner').style.background='linear-gradient(90deg,#ff0000,#ff4444)'}
+if(state.sanity<=0)goTo('ending_insane');
+}
+function updateInventory(){
+var ul=document.getElementById('inventory-list');ul.innerHTML='';
+Object.keys(itemNames).forEach(function(k){
+var li=document.createElement('li');li.textContent=itemNames[k];
+if(state.items[k])li.className='owned';ul.appendChild(li);
+});
+}
+// ===== Save/Load =====
+function saveGame(){
+var d={sanity:state.sanity,items:state.items,flags:state.flags,currentNode:state.currentNode,visitedNodes:state.visitedNodes};
+localStorage.setItem('yunnan_save',JSON.stringify(d));
+var b=document.querySelector('#save-load-bar button');b.textContent='✅ 已存档';setTimeout(function(){b.textContent='💾 存档'},1200);
+}
+function loadGame(){
+var raw=localStorage.getItem('yunnan_save');if(!raw){alert('没有找到存档');return}
+var d=JSON.parse(raw);
+state.sanity=d.sanity;state.items=d.items;state.flags=d.flags;state.visitedNodes=d.visitedNodes;
+document.getElementById('sanity-fill-inner').style.width=state.sanity+'%';
+if(state.sanity<=30)document.getElementById('sanity-fill-inner').style.background='linear-gradient(90deg,#ff0000,#ff4444)';
+updateInventory();
+// ensure game UI is visible
+document.getElementById('title-screen').style.display='none';
+document.getElementById('story-panel').style.display='block';
+document.getElementById('inventory').style.display='block';
+document.getElementById('sanity-bar').style.display='block';
+initAudio();startDroneLoop();
+goTo(d.currentNode);
+}
+// show load button on title if save exists
+if(localStorage.getItem('yunnan_save'))document.getElementById('load-btn').style.display='inline-block';
+
+// ===== Text Reveal & Navigation =====
+var revealTimer=null;
+function revealText(text,cb){
+var el=document.getElementById('story-text');el.innerHTML='';
+if(revealTimer)clearInterval(revealTimer);
+var pages=text.split('\n\n').filter(function(p){return p.trim()});
+if(pages.length<=1){revealSingle(text,cb);return}
+var pageIdx=0;
+function showPage(){
+if(pageIdx>=pages.length){if(cb)cb();return}
+var pg=pages[pageIdx];
+el.innerHTML='';
+var i=0;
+revealTimer=setInterval(function(){
+if(i>=pg.length){
+clearInterval(revealTimer);revealTimer=null;
+pageIdx++;
+if(pageIdx<pages.length){
+var cont=document.createElement('button');cont.className='choice-btn';cont.textContent='▼ 继续';
+cont.style.cssText='margin:12px auto;display:block;opacity:0.7;font-size:0.9em;padding:8px 24px';
+cont.onclick=function(){cont.remove();showPage()};
+el.parentNode.insertBefore(cont,el.nextSibling);
+}else{if(cb)cb()}
+return}
+var ch=pg[i];
+if(ch==='\n'){el.innerHTML+='<br>'}
+else{var sp=document.createElement('span');sp.className='char';sp.textContent=ch;sp.style.animationDelay=(i*12)+'ms';el.appendChild(sp)}
+i++},12);
+}
+showPage();
+}
+function revealSingle(text,cb){
+var el=document.getElementById('story-text');el.innerHTML='';
+var i=0;
+revealTimer=setInterval(function(){
+if(i>=text.length){clearInterval(revealTimer);revealTimer=null;if(cb)cb();return}
+var ch=text[i];
+if(ch==='\n'){el.innerHTML+='<br>'}
+else{var sp=document.createElement('span');sp.className='char';sp.textContent=ch;sp.style.animationDelay=(i*12)+'ms';el.appendChild(sp)}
+i++},12);
+}
+function skipReveal(text){
+if(revealTimer){clearInterval(revealTimer);revealTimer=null;}
+var el=document.getElementById('story-text');
+el.innerHTML=text.replace(/\n/g,'<br>');
+}
+
+function showChoices(choices){
+var box=document.getElementById('choices');box.innerHTML='';
+choices.forEach(function(c){
+if(c.condition&&!c.condition())return;
+var btn=document.createElement('button');btn.className='choice-btn';btn.textContent=c.text;
+btn.onclick=function(){
+if(c.onSelect)c.onSelect();
+goTo(c.next);
+};
+box.appendChild(btn);
+});
+}
+
+function startCountdown(seconds,defaultNode){
+var bar=document.getElementById('countdown-bar');
+var txt=document.getElementById('countdown-text');
+bar.style.display='block';txt.style.display='block';
+bar.style.width='100%';
+var left=seconds;txt.textContent=left;
+bar.style.transition='width '+seconds+'s linear';
+setTimeout(function(){bar.style.width='0%'},50);
+state.countdownTimer=setInterval(function(){
+left--;txt.textContent=left;
+if(left<=3)playHeartbeat();
+if(left<=0){
+clearInterval(state.countdownTimer);state.countdownTimer=null;
+bar.style.display='none';txt.style.display='none';
+goTo(defaultNode);
+}
+},1000);
+}
+function clearCountdown(){
+if(state.countdownTimer){clearInterval(state.countdownTimer);state.countdownTimer=null}
+document.getElementById('countdown-bar').style.display='none';
+document.getElementById('countdown-text').style.display='none';
+}
+
+var NODE_IMAGES={start:'yn_protagonist',node_tree:'yn_rainforest',node_camp:'yn_jungle',node_retreat:'yn_village',node_photo:'yn_monster',node_stele:'yn_ritual',node_fall:'yn_cave',node_weapon:'yn_protagonist',node_follow_guide:'yn_village',node_tell_voice:'yn_shaman',node_denial:'yn_gu_jar',node_rescue:'yn_cave',node_explore_pit:'yn_gu_jar',node_diary_first:'yn_diary',node_treat_wound:'yn_shaman',node_diary_search:'yn_diary',node_camp_outside:'yn_village',node_village_enter:'yn_village',node_lured:'yn_night_ritual',node_temple_enter:'yn_temple_ruin',enter_temple:'yn_temple_ruin',node_check_well:'yn_well',node_search_houses:'yn_village',node_candlelight:'yn_monster',node_rush_through:'yn_escape',deep_forest:'yn_rainforest',check_fungus:'yn_monster',check_tree:'yn_eldritch',descend_well:'yn_well',node_grab_stone:'yn_eldritch',node_peek_well:'yn_eldritch',node_reseal:'yn_well',node_resist_song:'yn_shaman',node_night_move:'yn_night_ritual',node_detour:'yn_jungle',call_figure:'yn_shaman',sneak_figure:'yn_protagonist',charm_repel:'yn_gu_jar',ending_insane:'yn_monster',ending_assimilate:'yn_eldritch',ending_sacrifice:'yn_night_ritual',ending_escape:'yn_escape',ending_truth:'yn_eldritch'};
+var NODE_VIDEOS={start:'yn_rainforest_video',node_follow_guide:'yn_rainforest_video',node_village_enter:'yn_village_night_video',node_camp_outside:'yn_village_night_video',node_lured:'yn_ritual_video',node_temple_enter:'yn_village_night_video',enter_temple:'yn_ritual_video',node_denial:'yn_gu_video',node_explore_pit:'yn_gu_video',descend_well:'yn_cave_video',node_grab_stone:'yn_eldritch_video',node_peek_well:'yn_eldritch_video',node_rush_through:'yn_escape_video',ending_escape:'yn_escape_video',ending_truth:'yn_eldritch_video',ending_assimilate:'yn_eldritch_video',ending_insane:'yn_eldritch_video',deep_forest:'yn_rainforest_video',check_tree:'yn_eldritch_video',charm_repel:'yn_gu_video',node_night_move:'yn_cave_video'};
+var _imgCache={};
+function preloadImages(){var seen={};for(var k in NODE_IMAGES){var v=NODE_IMAGES[k];if(!seen[v]){seen[v]=1;var img=new Image();img.src='images/'+v+'.png';_imgCache[v]=img}}}
+function showNodeImage(nodeId){
+  var el=document.getElementById('scene-image');
+  if(!el){el=document.createElement('div');el.id='scene-image';el.style.cssText='text-align:center;margin:0 -16px 12px;overflow:hidden;max-height:260px;position:relative';var sp=document.getElementById('story-text');sp.parentNode.insertBefore(el,sp)}
+  var vid=NODE_VIDEOS[nodeId];
+  if(vid){el.innerHTML='<video src="images/'+vid+'.mp4" autoplay loop muted playsinline style="width:100%;display:block;object-fit:cover;max-height:260px;filter:brightness(0.85) contrast(1.1)"></video><div style="position:absolute;bottom:0;left:0;right:0;height:60px;background:linear-gradient(transparent,#0a0a0a);pointer-events:none"></div>';el.style.display='block';return}
+  var img=NODE_IMAGES[nodeId];
+  if(img){el.innerHTML='<img src="images/'+img+'.png" style="width:100%;display:block;object-fit:cover;max-height:260px;opacity:0;transition:opacity 0.8s ease;filter:brightness(0.85) contrast(1.1)" onload="this.style.opacity=1" alt=""><div style="position:absolute;bottom:0;left:0;right:0;height:60px;background:linear-gradient(transparent,#0a0a0a);pointer-events:none"></div>';el.style.display='block'}
+  else{el.innerHTML='';el.style.display='none'}
+}
+preloadImages();
+function goTo(nodeId){
+clearCountdown();
+var node=storyNodes[nodeId];
+if(!node){console.error('Missing node:',nodeId);return}
+state.currentNode=nodeId;
+if(state.visitedNodes.indexOf(nodeId)===-1)state.visitedNodes.push(nodeId);
+document.getElementById('node-counter').textContent='节点 '+state.visitedNodes.length+'/'+Object.keys(storyNodes).length;
+document.getElementById('choices').innerHTML='';
+if(node.effect)node.effect();
+showNodeImage(nodeId);
+revealText(node.text,function(){
+if(node.choices)showChoices(node.choices);
+if(node.countdown)startCountdown(node.countdown.seconds,node.countdown.defaultNode);
+});
+}
+
+function startGame(){
+initAudio();startDroneLoop();
+document.getElementById('title-screen').style.display='none';
+document.getElementById('story-panel').style.display='block';
+document.getElementById('inventory').style.display='block';
+document.getElementById('sanity-bar').style.display='block';
+updateInventory();
+playGong();
+setTimeout(function(){goTo('start')},500);
+}
+
+// ===== Ambient Effects =====
+setInterval(function(){if(state.currentNode&&Math.random()<.15)playWhisper()},8000);
+setInterval(function(){if(state.currentNode&&Math.random()<.1)triggerShadow()},15000);
+setInterval(function(){if(state.currentNode&&Math.random()<.08)triggerBloodDrip()},12000);
+setInterval(function(){if(state.sanity<=40&&state.currentNode)playHeartbeat()},3000);
+
+// ===== Story Nodes =====
+var storyNodes={
+
+'start':{
+text:'八月的西双版纳，空气像一块被拧不干的湿毛巾，黏腻地贴在皮肤上，每一次呼吸都像是在喝温水。\n\n你叫林远，一个独自旅行了三年的背包客。这次你跟着一个本地向导老岩和另外两个驴友——摄影师小周、植物学研究生阿瑶——深入勐腊县的原始雨林。老岩五十多岁，皮肤黝黑，手臂上有一道很长的旧疤，从不解释那道疤的来历。\n\n老岩说这片林子里有一个被遗弃了六十年的傣族村寨，"文革前就没人了，连地图上都找不到。当地人管那片区域叫鬼林子，采药的猎人宁可多绕二十公里也不从那边过。"\n\n下午四点，天色已经暗得不正常。头顶的树冠密得像一口倒扣的铁锅，偶尔漏下来的光线是一种病态的黄绿色。老岩停下脚步，看着GPS皱眉："信号全没了。指南针也不对——你们看，指针在转圈。"\n\n小周擦了擦镜头上的水雾："要不先扎营？这光线没法拍照了。"\n\n阿瑶蹲在一棵巨大的榕树旁，突然叫了起来："你们快来看这个——"',
+choices:[
+{text:'走过去看阿瑶发现了什么',next:'node_tree'},
+{text:'建议先扎营，天黑前搭好帐篷',next:'node_camp'}
+],
+effect:function(){playDrone();changeSanity(-5)}
+},
+
+'node_tree':{
+text:'阿瑶指着榕树的气根。那些粗壮的根须之间，嵌着一块石碑，上面刻满了你看不懂的文字——不是傣文，也不是汉字，更像是某种螺旋形的符号。\n\n"这不是任何已知的东南亚文字系统，"阿瑶的声音在发抖，"但这些螺旋纹……我在一篇论文里见过类似的，是在太平洋深处的海底遗迹里发现的。"\n\n老岩的脸色变了。他从背包里掏出一把生锈的匕首，在石碑前比划了一下，嘴里念念有词。\n\n"走，现在就走。"老岩说，"这个地方不对。"\n\n就在这时，小周的相机自动拍了一张照片。闪光灯亮起的瞬间，你看到榕树的树冠里似乎有什么东西在动——一个巨大的、不该出现在树上的轮廓。\n\n然后，GPS发出一声刺耳的蜂鸣，彻底死机了。',
+choices:[
+{text:'听老岩的话，立刻原路返回',next:'node_retreat'},
+{text:'让小周把照片放大看看树冠里是什么',next:'node_photo'},
+{text:'仔细研究石碑上的符号',next:'node_stele'}
+],
+effect:function(){playCreepy();changeSanity(-5)}
+},
+
+'node_camp':{
+text:'你们在一块相对平坦的地方搭起了两顶帐篷。老岩生了火，但火焰的颜色不太对——偏绿，像是燃烧着某种矿物质。火光映在周围的树干上，投下的影子似乎比物体本身多了几个，而且那些多出来的影子在缓慢地移动。\n\n"这里的土有问题，"老岩说，用树枝拨弄着火堆，"烧出来的火不正常。我以前只在一个地方见过这种绿火——就是二十年前来这片林子的时候。"\n\n晚饭后，阿瑶去附近采集植物样本，小周跟着去拍照。你和老岩守着营地。虫鸣声在某个时刻突然全部停了，像是有人按下了静音键，整片雨林陷入一种不自然的死寂。\n\n老岩突然压低声音："小林，我跟你说实话。这片林子我二十年前来过一次，那次……死了人。我们一行五个人进来，只有两个人出去。另外三个人不是迷路了，是被这片林子……吞掉了。我发过誓再也不来，但这次有人出了大价钱，而且我老婆治病需要钱。"\n\n他还没说完，林子深处传来阿瑶的尖叫。那声尖叫在寂静的雨林中格外刺耳，惊起了一群看不见的鸟，翅膀扑棱的声音像是无数只手在鼓掌。\n\n然后是小周的喊声："快来！快来！她掉下去了！"\n\n你抓起手电筒冲了出去。手电筒的光柱在浓密的树丛间跳跃，照亮了一张张扭曲的树影。',
+choices:[
+{text:'朝尖叫的方向跑去',next:'node_fall'},
+{text:'先问老岩拿武器防身',next:'node_weapon'}
+],
+effect:function(){addItem('flashlight');playScream();triggerShake()}
+},
+
+'node_retreat':{
+text:'你们转身往回走，但不到十分钟，老岩就停了下来。\n\n"不对。"他的声音很平静，但你能看到他握着匕首的手在抖，"我做了标记的树……标记没了。"\n\n你回头看，来时的路已经完全变了样。那些你确定走过的藤蔓和倒木消失了，取而代之的是一条你从未见过的小径——两旁整齐地排列着腐烂的木桩，像是某种古老的路标。\n\n"有人在引我们走，"老岩说，"或者……不是人。"\n\n小径的尽头，隐约可以看到建筑的轮廓。\n\n阿瑶举起手机的手电筒照过去："那是……房子？"\n\n一排黑黢黢的吊脚楼出现在雨雾中，像一排蹲伏的巨兽。\n\n你们找到了那个废弃的傣族村寨。\n\n只是，不是你们找到了它——是它找到了你们。',
+choices:[
+{text:'硬着头皮进入村寨',next:'node_village_enter'},
+{text:'在村寨外围扎营，天亮再探索',next:'node_camp_outside'}
+],
+effect:function(){playDrone();triggerShadow();changeSanity(-10)}
+},
+
+'node_photo':{
+text:'小周把相机屏幕递过来，你们围在一起看那张照片。\n\n照片里的榕树树冠中，有一个人形的东西倒挂着。它的四肢以不可能的角度弯折，头部向后扭转了一百八十度，正对着镜头。\n\n最恐怖的是——它在笑。\n\n"这他妈是什么……"小周的声音变了调。\n\n你再抬头看树冠，什么都没有。只有密密麻麻的树叶在无风的情况下沙沙作响。\n\n老岩一把抢过相机，删掉了照片。"不要看！看了就会被记住！"\n\n"被什么记住？"阿瑶问。\n\n老岩没有回答。他开始快步往前走，不是往回走的方向，而是更深入雨林。\n\n"跟上，"他说，"现在回头已经来不及了。唯一的办法是穿过去。"\n\n"穿过什么？"你追问。\n\n"穿过它的领地。"',
+choices:[
+{text:'跟着老岩走',next:'node_follow_guide'},
+{text:'坚持原路返回',next:'node_retreat'}
+],
+effect:function(){triggerFlash();triggerShake();playScream();changeSanity(-15)}
+},
+
+'node_stele':{
+text:'你蹲下来仔细观察石碑。那些螺旋形的符号似乎在微微发光——不，不是发光，是你的眼睛在适应之后，能看到符号表面有一层极淡的荧光物质。\n\n你伸手触摸石碑，指尖传来一阵冰凉。\n\n然后你听到了声音。\n\n不是从耳朵听到的，是直接出现在脑子里的——像是无数人在同时低语，用一种你不认识但somehow能理解的语言：\n\n"……回来了……终于……新的容器……"\n\n你猛地缩回手。石碑上的符号排列似乎变了，但你说不清哪里不同。\n\n阿瑶在你身后说："你的鼻子在流血。"\n\n你擦了一下，果然。鲜红的血滴落在石碑上，被那些符号的凹槽迅速吸收，像干燥的海绵吸水一样。\n\n石碑发出一声低沉的嗡鸣。\n\n远处的雨林深处，有什么东西回应了这声嗡鸣。',
+choices:[
+{text:'告诉大家你听到的声音',next:'node_tell_voice'},
+{text:'假装什么都没发生，建议离开',next:'node_retreat'}
+],
+effect:function(){playGong();triggerShake();changeSanity(-20);setFlag('touched_stele')}
+},
+
+'node_fall':{
+text:'你冲到声音传来的方向，发现地面上有一个被藤蔓遮盖的洞口。阿瑶掉了下去。\n\n小周趴在洞口边喊："阿瑶！阿瑶你还好吗！"\n\n下面传来阿瑶微弱的声音："我没事……但这里……这里有台阶。这不是天然的洞，是人挖的。"\n\n你用手电筒往下照。洞大约三米深，阿瑶站在一个石砌的平台上。平台连接着一段向下延伸的石阶，消失在黑暗中。\n\n石阶两侧的墙壁上刻满了壁画——描绘着某种仪式：一群人围着一个巨大的、模糊的形体跪拜，那形体有太多的触手和眼睛。\n\n"这是什么地方？"你问老岩。\n\n老岩赶到了，看了一眼洞口，脸色惨白："蛊窖。养蛊的地方。"\n\n他从背包里掏出一捆绳子："先把人拉上来。那下面的东西，不是给活人看的。"',
+choices:[
+{text:'先救阿瑶上来',next:'node_rescue'},
+{text:'让阿瑶先探索一下下面的情况',next:'node_explore_pit'}
+],
+effect:function(){playCreepy();triggerBloodDrip()}
+},
+
+'node_weapon':{
+text:'老岩从包里掏出那把生锈的匕首递给你："拿着，比没有强。"\n\n你接过匕首，入手比预想的沉。刀刃虽然锈迹斑斑，但刃口依然锋利，指尖轻轻一碰就感到刺痛。刀柄上刻着奇怪的花纹，和石碑上的螺旋符号有几分相似，纹路的凹槽里嵌着一种暗红色的物质，不知道是铁锈还是别的什么。\n\n"这刀哪来的？"你问。\n\n"二十年前从这片林子里带出去的，"老岩说，眼神闪过一丝阴翳，"当时以为是古董，拿去给文物贩子看，人家死活不肯收，说这东西‘不干净’。后来我找了个懂行的傣族老人，他看了一眼就变了脸色，说这是巫师的祭器，专门用来对付那些东西的。"\n\n"什么东西？"\n\n老岩没回答，已经朝尖叫的方向跑去了。你紧跟其后，手里攥着匕首，刀柄上的螺旋纹路硌着你的掌心，隐隐有一种温热的触感，像是握着一只活物的骨头。\n\n你们找到了小周和阿瑶。阿瑶掉进了一个藤蔓遮盖的地洞里，但她自己爬了上来。她的手臂上有几道划伤，血珠沿着皮肤滑落，在手电筒的光下显得格外鲜红。但更让你注意的是她手里攥着的东西——一张发黄的纸片，边缘焦黑，像是从火里抢出来的。\n\n"下面有很多这种纸，"阿瑶说，声音还在发抖，"像是某种日记。散落了一地，大部分都烂了。"',
+choices:[
+{text:'看看纸片上写了什么',next:'node_diary_first'},
+{text:'先处理阿瑶的伤口',next:'node_treat_wound'}
+],
+effect:function(){addItem('knife');changeSanity(-5)}
+},
+
+'node_follow_guide':{
+text:'你们跟着老岩在黑暗的雨林中穿行。他走得很快，似乎对这片林子了如指掌——尽管他说二十年没来过了。\n\n走了大约四十分钟，雨林突然变得稀疏。一股腐烂和焚香混合的气味扑面而来。\n\n眼前出现了一片空地，空地上矗立着十几座吊脚楼。木质结构已经严重腐朽，但基本框架还在。最中央是一座比其他建筑大得多的建筑——像是某种祠堂或庙宇。\n\n"到了，"老岩说，"穿过这个村子，另一边就能出去。"\n\n"你确定？"小周问。\n\n"不确定。但留在林子里是死路一条。"\n\n阿瑶指着最近的一座吊脚楼："那个窗户里……是不是有光？"\n\n你们都看过去。确实，二楼的窗户里有微弱的、忽明忽暗的光芒，像是烛火。\n\n一个废弃了六十年的村子里，不应该有烛火。',
+choices:[
+{text:'直接穿过村子，不要停留',next:'node_rush_through'},
+{text:'去有光的吊脚楼看看',next:'node_candlelight'},
+{text:'绕过村子从外围走',next:'node_detour'}
+],
+effect:function(){playDrone();triggerShadow();changeSanity(-5)}
+},
+
+'node_tell_voice':{
+text:'"我听到了声音，"你说，"从石碑里传出来的。它们说……新的容器。"\n\n所有人都沉默了。\n\n老岩的表情变得极其复杂。他看着你，像是在看一个已经被判了死刑的人。\n\n"你碰了石碑？"他问。\n\n"碰了。"\n\n"血沾上去了？"\n\n你点头。\n\n老岩闭上眼睛，深深吸了一口气："那就没有回头路了。它已经标记了你。我们必须在天亮前找到村子里的祠堂，那里有办法解除标记——如果那些东西还在的话。"\n\n"什么标记？什么东西？你到底在说什么？"小周急了。\n\n老岩睁开眼："六十年前，这个村子的人发现了一种古老的蛊术——不是苗疆那种小把戏，是真正的、来自地底深处的东西。他们用它召唤了不该存在于这个世界的存在。整个村子一夜之间消失，官方记录是瘟疫。"\n\n他看着雨林深处："但那个东西还在。它一直在等新的……容器。"\n\n远处，吊脚楼的轮廓在雨雾中若隐若现。',
+choices:[
+{text:'跟老岩去祠堂',next:'node_village_enter'},
+{text:'你不信这些，坚持要回去',next:'node_denial'}
+],
+effect:function(){playWhisper();changeSanity(-10);setFlag('marked')}
+},
+
+'node_denial':{
+text:'你转身就走。"我不信这些封建迷信，我要回去。"\n\n老岩在身后喊你的名字，但你没有停。你加快脚步，拨开挡路的藤蔓，朝着你记忆中来时的方向走去。手电筒的光在树丛间跳跃，每一棵树看起来都一模一样。\n\n你走了不到二十步。\n\n脚下的地面开始变软，像是踩在某种活物的皮肤上。那种触感让你的胃猛地收缩——不是泥土的松软，而是一种有弹性的、温热的柔软，像是踩在一只巨大动物的腹部。你低头看——泥土在蠕动，无数细小的、白色的虫子从土里钻出来，朝你的鞋子爬去。它们的速度快得不正常，像是被什么力量驱使着，目标明确地朝你涌来。\n\n你惊叫着跳开，但虫子越来越多，像潮水一样从四面八方涌来。它们覆盖了你脚下的每一寸地面，发出细密的沙沙声，像是下雨打在枯叶上。\n\n"别动！"老岩冲过来，从口袋里掏出一把灰色的粉末撒在你脚边。虫子接触到粉末后发出嘶嘶的声响，身体迅速卷曲、发黑，像是被烧焦了一样退去。\n\n"这是驱蛊的草药，"老岩说，喘着粗气，"我只剩最后一点了。现在你信了吗？"\n\n你看着地上那些还在蠕动的白色虫子，借着手电筒的光仔细看——它们每一只都有一个微小的、像人脸一样的头部。五官模糊但可辨，嘴巴一张一合，像是在无声地说着什么。\n\n你信了。',
+choices:[
+{text:'跟老岩去村寨',next:'node_village_enter'}
+],
+effect:function(){triggerShake();playCreepy();changeSanity(-15);addItem('herbs')}
+},
+
+'node_rescue':{
+text:'你和小周用绳子把阿瑶拉了上来。她浑身是土，但没有受伤。\n\n"下面的壁画……"阿瑶的眼神有些恍惚，"画的不是人类的历史。那些图案描述的是某种……降临。从天上，或者从地底，有什么东西来到了这片雨林。"\n\n她手里攥着一样东西——一块巴掌大的石头碎片，上面刻着一只眼睛。不是人的眼睛，瞳孔是水平的长条形，像山羊的眼睛，但周围有放射状的触须纹路。\n\n"放下那个！"老岩厉声说。\n\n但阿瑶像是没听到，她把石片翻过来，背面刻着几个汉字——看笔迹是后来加上去的：\n\n"勿开祠门 勿饮井水 勿应夜声"\n\n老岩沉默了很久，然后说："走吧。天黑之前我们必须找到那个村子。"\n\n"你不是说要避开那个村子吗？"小周问。\n\n"现在不一样了。那个洞被打开了，它们知道我们在这里。村子里至少还有墙和门。"',
+choices:[
+{text:'带着石片一起走',next:'node_follow_guide',onSelect:function(){addItem('idol')}},
+{text:'把石片扔回洞里',next:'node_follow_guide'}
+],
+effect:function(){playGong();changeSanity(-5)}
+},
+
+'node_explore_pit':{
+text:'"阿瑶，你能看到下面有什么吗？"你喊道。手电筒的光柱射入洞中，在潮湿的石壁上投下摇晃的光斑。洞底比你预想的要深，至少有四五米，空气中飘上来一股陈腐的霉味，混杂着某种说不清的甜腻气息。\n\n"有……有很多罐子，"阿瑶的声音从洞底传来，带着明显的回音，"陶罐，密封的，排成一圈。罐子上刻着那种螺旋符号。还有……等等，墙上有字。"\n\n沉默了几秒。你能听到她的脚步声在石面上回响，然后脚步声停了。\n\n"阿瑶？"\n\n"这些字是用血写的，"她的声音开始发抖，"笔画很大，像是用手指直接蘸着血写上去的。写的是……‘它在井里。它一直在井里。不要让它出来。不要——’后面的字被刮掉了，墙面上留着深深的抓痕，像是写字的人被什么东西拖走了。"\n\n突然，洞底传来陶罐碎裂的声音。不是一个，是连续好几个，像是有什么沉重的东西在罐子之间移动，把它们一个接一个地撞碎。\n\n"什么东西碰到我的脚了！"阿瑶尖叫起来，"拉我上去！快！快拉我上去！"\n\n你们手忙脚乱地把绳子扔下去，阿瑶死死抓住绳子，你和小周拼命往上拽。她的身体离开洞口的瞬间，你看到她的小腿上有一圈鲜红的印记，像是被什么冰冷的东西紧紧缠绕过。印记在慢慢消退，但那个形状清晰可辨——是螺旋形的。\n\n和石碑上的符号一模一样。\n\n洞底传来沉闷的撞击声，一下，又一下，像是有什么大型的东西在试图爬上来。石壁上的泥土簌簌落下，洞口的边缘出现了裂纹。\n\n"跑！"老岩喊道，一把拽起还在发抖的阿瑶就往雨林深处冲。',
+choices:[
+{text:'拼命跑向雨林深处',next:'node_follow_guide'}
+],
+effect:function(){playScream();triggerShake();triggerFlash();changeSanity(-20);setFlag('pit_opened')}
+},
+
+'node_diary_first':{
+text:'纸片已经发黄变脆，但上面的钢笔字迹还能辨认。是繁体中文：\n\n"民国三十八年 九月十二日\n\n我不该来这里。李教授说这个傣族村寨保存着一种失传的蛊术，与东南亚其他地区的巫术完全不同。他说这种蛊术的源头可能比人类文明还要古老。\n\n我以为他在说疯话。\n\n但我亲眼看到了。今晚的仪式上，村里的巫师打开了祠堂地下的石门。门后面是一口井，井水是黑色的，会自己流动。\n\n巫师往井里投了一只活鸡。鸡没有沉下去，而是被什么东西从下面……吸收了。不是吃掉，是吸收。鸡的身体像融化一样消失在黑水中。\n\n李教授兴奋得发抖。他说这证实了他的理论——这口井连接着‘另一边’。\n\n我只想离开这里。"',
+choices:[
+{text:'继续寻找更多日记碎片',next:'node_diary_search'},
+{text:'把日记收好，先去村寨',next:'node_follow_guide'}
+],
+effect:function(){addItem('diary1');playWhisper();changeSanity(-5)}
+},
+
+'node_treat_wound':{
+text:'你从背包里翻出急救包，给阿瑶处理伤口。划伤不深，但你注意到伤口周围的皮肤颜色不太对——微微发黑，像是被什么污染了。\n\n"疼吗？"你问。\n\n"不疼，"阿瑶说，"反而有点……麻。而且我总觉得有人在看我。"\n\n你抬头环顾四周。雨林里除了你们四个人，什么都没有。但那种被注视的感觉确实存在——像是有无数双眼睛藏在树叶后面。\n\n老岩走过来看了一眼阿瑶的伤口，脸色一变。他从口袋里掏出一个布包，里面是一些干燥的草药，碾碎后敷在伤口上。\n\n"这是驱蛊草药，"他说，"那个洞里有蛊虫。如果不处理，三天之内蛊虫会顺着血管爬到心脏。"\n\n阿瑶的脸白了。\n\n"别怕，敷了药就没事。但我们得尽快找到村子——那里应该还有更多的草药。"',
+choices:[
+{text:'看看阿瑶捡到的纸片',next:'node_diary_first'},
+{text:'立刻出发去村寨',next:'node_follow_guide'}
+],
+effect:function(){addItem('herbs');changeSanity(-5)}
+},
+
+'node_diary_search':{
+text:'你让大家等一下，自己趴在洞口边，用手电筒照着，试图找到更多纸片。洞底的空气潮湿而阴冷，手电筒的光在石壁上映出摇曳的影子。散落的纸片有十几张，大部分已经被地下水浸泡得面目全非，墨迹化成了一团团灰色的污渍。你用一根长树枝小心翼翼地拨弄，终于够到了两张保存相对完整的。\n\n第二张写着：\n"九月十五日 李教授疯了。他说要下到井里去。村里的巫师拼命阻止他，说井里的东西不是神，是‘旧日的主人’，人类在它面前连蝼蚁都不如。巫师跪在地上磕头，额头都磕出了血，求他不要打开那扇门。但李教授不听。他的眼睛里有一种我从未见过的狂热，瞳孔似乎比正常人大了一圈。他说他已经和井里的东西建立了‘联系’，它在他梦里告诉他真相——我们的世界只是一层皮，皮下面才是真正的现实。他说他每晚都能听到它的呼唤，像母亲在叫孩子回家。"\n\n第三张写着：\n"九月十八日 李教授下井了。他是自己跳下去的，甚至没有用绳子。我们冲到井口往下看，黑水吞没了他，连水花都没溅起来。然后我们听到他在下面笑，笑了整整一个小时，笑声从井底传上来，在石壁之间反复回荡。后来笑声变成了别的声音——不是人能发出的声音，像是金属在弯曲，又像是无数张嘴同时在低语。巫师封了井口，用四十九块刻了符文的石头压住石板，然后带着全村人连夜离开。他说这个村子已经‘不属于这个世界了’。我跟着他们走了。回头看的时候，我看到村子上空的天……裂开了。裂缝里是一片漆黑的虚空，虚空中有无数只眼睛在转动。"',
+choices:[
+{text:'收好日记，出发去村寨',next:'node_follow_guide'}
+],
+effect:function(){addItem('diary2');addItem('diary3');playCreepy();triggerShadow();changeSanity(-10);setFlag('know_well_secret')}
+},
+
+'node_camp_outside':{
+text:'你们在村寨外围五十米的地方扎营。没人想靠近那些黑黢黢的吊脚楼。从这个距离看，那些建筑的轮廓像是一排蹲伏在雨雾中的巨兽，偶尔有风吹过，腐朽的木板发出呻吟般的声响。\n\n老岩生了火，但火焰依然是那种诡异的绿色。你们轮流守夜，每人两小时。小周第一班，阿瑶第二班，你第三班，老岩殿后。\n\n凌晨两点，轮到你守夜。小周拍了拍你的肩膀，什么都没说，眼神里全是疲惫和恐惧。\n\n一切都很安静——太安静了。雨林里应该有虫鸣、蛙叫、夜鸟的声音，但现在什么都没有。像是所有的生物都在屏息，像是整片雨林都在等待什么即将发生的事情。你甚至能听到自己血液流动的声音。\n\n然后你听到了歌声。\n\n从村寨的方向传来的，一个女人的声音，唱着一首你听不懂的歌。旋律很美，带着一种催眠般的韵律，让你的眼皮不由自主地变沉。但有什么地方不对——你仔细听，发现歌声是倒着唱的，像是把正常的歌曲录下来然后倒放。每一个音节都是反的，但组合在一起却形成了一种诡异的和谐。\n\n你叫醒了老岩。他听了几秒，脸色大变，一把抓住你的手腕。\n\n"那不是人在唱歌，"他说，声音压得极低，"那是‘叫魂’。它在引诱我们进去。不管听到什么，不要跟着走。"\n\n歌声越来越近了。你感觉到它不只是从耳朵传入，而是从四面八方渗透进来，从地面、从空气、从你自己的骨头里。',
+countdown:{seconds:15,defaultNode:'node_lured'},
+choices:[
+{text:'捂住耳朵，坚决不听',next:'node_resist_song'},
+{text:'叫醒所有人，立刻转移',next:'node_night_move'},
+{text:'循着歌声走过去',next:'node_lured'}
+],
+effect:function(){playWhisper();playDrone();changeSanity(-10)}
+},
+
+'node_village_enter':{
+text:'你们走进了废弃的傣族村寨。\n\n近距离看，这些吊脚楼比远处看到的更加诡异。木柱上刻满了螺旋形的符号，和石碑上的一模一样。每座房子的门口都挂着一串串干枯的东西——你一开始以为是干花，走近才发现是风干的动物内脏。\n\n"六十年了还没腐烂？"小周举起相机拍了一张。\n\n"这里的时间不一样，"老岩说了一句莫名其妙的话。\n\n村子的中央是一口井，井口用一块巨大的石板盖着，石板上压着七七四十九块石头，每块石头上都刻着不同的符号。\n\n"就是这口井，"老岩说，"绝对不能打开。"\n\n井的旁边就是祠堂——村子里最大的建筑。门是关着的，门上贴着已经褪色的符咒。\n\n阿瑶突然说："你们有没有闻到……烧香的味道？"\n\n确实有。新鲜的檀香味，从祠堂里飘出来。\n\n一个废弃了六十年的祠堂里，不应该有新鲜的檀香味。',
+choices:[
+{text:'推开祠堂的门',next:'node_temple_enter'},
+{text:'先检查井口的封印',next:'node_check_well'},
+{text:'搜索周围的吊脚楼',next:'node_search_houses'}
+],
+effect:function(){playGong();triggerBloodDrip();changeSanity(-5)}
+},
+
+'node_lured':{
+text:'歌声像丝线一样缠绕着你的意识。你不由自主地站起来，朝村寨走去。\n\n老岩在身后喊你的名字，但声音越来越远，像是隔着一层水。\n\n你走进了村寨。月光下，那些吊脚楼不再是废墟——它们看起来是新的，木头散发着新鲜的松脂味，窗户里透出温暖的灯光。\n\n村子中央的空地上，一群人在跳舞。他们穿着传统的傣族服饰，围着一口井转圈。领舞的是一个年轻女人，美得不像真人。\n\n她看到你，笑了。\n\n"你终于来了，"她说，用一种你不该能听懂的语言，"我们等了很久。"\n\n她伸出手。你注意到她的手指有六根。\n\n"来，看看井里的东西。它也在等你。"\n\n你的手不受控制地伸了出去——\n\n"醒醒！"一巴掌打在你脸上。是老岩。\n\n你回过神来。村寨还是废墟，没有灯光，没有舞蹈，没有六指女人。但你正站在井口旁边，双手搭在那块封印的石板上。\n\n石板上的一块石头已经被你推开了。',
+choices:[
+{text:'赶紧把石头放回去',next:'node_reseal'},
+{text:'你想看看井里到底有什么',next:'node_peek_well'}
+],
+effect:function(){triggerFlash();triggerShake();playScream();changeSanity(-20);setFlag('well_disturbed')}
+},
+
+'node_temple_enter':{
+text:'你推开祠堂的门，腐朽的木头发出令人牙酸的吱嘎声。门上的符咒在你触碰的瞬间化为灰烬，像是等待了六十年只为这一刻的崩解。\n\n祠堂内部比外面看起来大得多——这不合理，从外面看这座建筑最多能容纳三十人，但里面的空间像是一个小型体育馆。天花板高得看不清楚，手电筒的光照上去就被黑暗吞噬了。\n\n正中央是一座神龛，但供奉的不是佛像或傣族的神灵。那是一尊黑色的石雕，大约两米高，形状让你的大脑拒绝理解——它同时像是一棵树、一条蛇、一只眼睛和一个漩涡。你越看越觉得它在动，在呼吸，在注视着你。\n\n神龛前的供桌上，三炷香正在燃烧。烟雾不是向上飘的，而是向下沉，贴着地面蔓延，像是有什么东西在地板下面吸着这些烟。\n\n"谁点的香？"小周的声音在空旷的祠堂里回荡。\n\n老岩走到供桌前，拿起一个落满灰尘的木盒。打开后，里面是一串傣族风格的符咒手链，每一颗珠子上都刻着微小的经文。\n\n"这是镇蛊符，"老岩说，"六十年了还有灵力……说明这里的‘气’一直没散。"他把符咒递给你，"戴上，能保你一时平安。"\n\n供桌的抽屉里还有一本手抄的经书，纸张保存得异常完好。阿瑶翻开看了几页，脸色越来越白。\n\n"这不是经书，"她说，"这是一本……操作手册。教人怎么打开井下的通道，怎么和‘那个东西’沟通。最后一页写着——‘若封印破损，需以自愿之血重铸。非自愿之血只会喂养它。’"\n\n祠堂深处传来一声沉闷的响动，像是巨大的心脏跳了一下。\n\n地板上的烟雾开始旋转。',
+choices:[
+{text:'拿走符咒和经书，赶紧离开祠堂',next:'node_search_houses',onSelect:function(){addItem('charm')}},
+{text:'研究经书上的封印方法',next:'enter_temple'},
+{text:'循着响动去祠堂深处看看',next:'descend_well'}
+],
+effect:function(){playGong();triggerShadow();changeSanity(-10);addItem('charm')}
+},
+
+'enter_temple':{
+text:'你坐在供桌前，借着三炷香微弱的光仔细研读那本手抄经书。文字是用朱砂写的，历经六十年依然鲜红如血。\n\n经书的前半部分记载了一种古老的封印术。根据描述，村寨下方的井连接着一个"间隙"——不是通往地下水的普通井，而是两个"层面"之间的裂缝。六十年前的巫师用四十九块刻有封印符文的石头压住井口，再以祠堂作为"锚点"，将整个村寨变成了一个巨大的封印阵。\n\n"所以这些吊脚楼的排列不是随意的，"阿瑶指着经书上的图示，"它们构成了一个几何阵型，每座房子都是封印的一个节点。"\n\n经书的后半部分语气突然变了，像是换了一个人在写。字迹变得潦草、扭曲，有些地方墨迹晕开，像是书写者的手在剧烈颤抖：\n\n"它在和我说话。它说封印只是暂时的，因为封印的材料是这个世界的物质，而它不属于这个世界。它说时间对它没有意义。它可以等。它一直在等。\n\n它给我看了真相。我们的世界像一张纸，纸的背面是它的世界。井是纸上的一个洞。它的一根触须已经穿过了这个洞。\n\n我现在闭上眼睛就能看到它。它太大了。大到没有形状。大到——"\n\n文字到这里戛然而止。最后一页只画了一个符号——一个巨大的螺旋，螺旋的中心是一只竖瞳的眼睛。\n\n你盯着这只眼睛看了太久。你发誓它眨了一下。\n\n老岩拍了拍你的肩膀："看够了吗？经书上说重铸封印需要三样东西——巫师的符咒、自愿者的血、和井底的‘心石’。符咒我们有了，但心石……得下井去取。"',
+choices:[
+{text:'准备下井取心石',next:'descend_well'},
+{text:'先去搜索其他房屋找更多线索',next:'node_search_houses'},
+{text:'这太危险了，试试直接逃离村寨',next:'node_rush_through'}
+],
+effect:function(){playWhisper();changeSanity(-15);setFlag('know_seal_method')}
+},
+
+'node_check_well':{
+text:'你走到井口旁边，蹲下来检查封印。\n\n四十九块石头整齐地排列在井盖的石板上，每块都有成年人的拳头大小，表面刻满了密密麻麻的符文。大部分石头看起来完好，但你注意到有三块石头上的符文已经模糊了——像是被什么东西从内部腐蚀的。\n\n你把耳朵贴近石板。\n\n一开始什么都听不到。然后，很微弱的，你听到了水声——不是普通的流水声，更像是某种粘稠的液体在缓慢搅动。\n\n然后你听到了呼吸声。\n\n沉重的、缓慢的呼吸，每一次吸气都伴随着石板微不可察的震动。\n\n"有东西在下面，"你站起来说，"活的。而且很大。"\n\n老岩点头："我知道。六十年前它就在下面了。封印还在撑着，但不会太久——你看那三块石头，符文已经快消失了。等四十九块石头的符文全部消失……"\n\n他没有说完，但所有人都明白了。\n\n就在这时，井盖下面传来一声闷响。石板裂开了一条细缝，一缕黑色的雾气从缝隙中渗出来。雾气贴着地面蔓延，碰到你的鞋子时，你感到一阵刺骨的寒冷。\n\n"它知道我们在这里了，"老岩说，"我们得做个决定——是修复封印，还是趁它还没完全醒来赶紧跑。"\n\n黑雾越来越浓，开始向村寨四周扩散。',
+choices:[
+{text:'去祠堂寻找修复封印的方法',next:'node_temple_enter'},
+{text:'立刻逃离村寨',next:'node_rush_through'},
+{text:'试着把松动的石头重新压好',next:'node_reseal'}
+],
+effect:function(){playDrone();triggerShake();changeSanity(-10);setFlag('well_cracked')}
+},
+
+'node_search_houses':{
+text:'你们分头搜索村寨周围的吊脚楼。老岩警告说不要单独行动，但村子不大，彼此之间喊一声就能听到。\n\n你走进最近的一座吊脚楼。木质楼梯踩上去嘎吱作响，每一步都像是踩在某种活物的骨头上。楼梯的扶手上覆盖着一层灰绿色的霉斑，触感冰凉而潮湿。二楼是一个单间，里面的陈设保存得诡异地完好——竹席、陶碗、甚至墙角还有一双草鞋，鞋底的泥土还没有完全干透，像是主人几天前才刚刚离开。但你知道这里已经荒废了六十年。\n\n空气中弥漫着一股奇怪的气味，不是腐朽的霉味，而是一种类似于旧书和焚香混合的干燥气息。竹席下面压着一本发黄的笔记本，封面上用毛笔写着"田野调查手记"。你翻开看，是一个叫"周德明"的人写的：\n\n"这个村寨的蛊术与我之前研究的所有蛊术都不同。苗疆蛊术的核心是‘以毒攻毒’，利用毒虫之间的相克关系。但这里的蛊术根本不涉及毒虫——他们养的‘蛊’是一种……概念性的存在。巫师说，真正的蛊不是虫子，是‘念’。是一种来自井底的、能够改变现实的意志力。"\n\n你翻到最后几页，字迹变得越来越难以辨认，笔画扭曲得像是书写者的手在剧烈痉挛：\n\n"我开始做梦了。每天晚上都梦到同一个地方——一片无边无际的黑色海洋，海面上漂浮着无数的眼睛。它们都在看我。我知道那不是梦，那是井底世界的真实景象。它在邀请我。白天的时候我也能听到它的声音了，像是有人在我耳边呢喃，用一种我不认识却能理解的语言。"\n\n笔记本的最后一页只有一句话，用力到几乎划破了纸："不要回应它。不要回应它。不要回应它。不要回应它。不要回应它。"\n\n你合上笔记本，发现自己的手在发抖。窗外的月光突然暗了一瞬，像是有什么巨大的东西从天空掠过。\n\n楼下传来小周的喊声："我找到了一些有用的东西！"',
+choices:[
+{text:'下楼去找小周',next:'node_candlelight'},
+{text:'继续搜索这间屋子',next:'deep_forest'}
+],
+effect:function(){playCreepy();changeSanity(-10)}
+},
+
+'node_candlelight':{
+text:'你下楼找到小周。他站在隔壁吊脚楼的门口，脸色很不好看。\n\n"你得自己来看，"他说。\n\n你跟他走进去。这座吊脚楼的二楼被改造成了某种……实验室。墙上钉满了手绘的解剖图，但画的不是人体——那些图描绘的生物有太多的肢体和器官，结构完全不符合任何已知的生物学规律。\n\n房间中央有一张石桌，桌上放着十几个玻璃罐子，里面浸泡着各种标本。大部分已经浑浊得看不清内容，但有一个罐子里的液体还是清澈的。\n\n罐子里是一只手。\n\n人的手，但有六根手指。指甲是黑色的，指尖长着细小的、像触须一样的肉质突起。手腕处的切口很整齐，像是被手术刀切下来的。\n\n"这是那个李教授的实验室，"阿瑶从角落里走出来，手里拿着一沓文件，"这些文件记录了他的实验——他试图用井水改造生物体。先是植物，然后是动物，最后……"\n\n她没有说下去，但把文件递给你。最后一页是一张照片——一个人的背影，但他的脊柱外面长着一排骨质的突起，像是某种鱼鳍。照片背面写着："第七次注射后。效果超出预期。疼痛已经消失，取而代之的是一种前所未有的……清明。我能听到它的声音了。"\n\n小周指着窗户："还有，你看外面。"\n\n你走到窗前往外看。月光下，村寨中央的井口周围，黑色的雾气已经蔓延成了一个完整的圆环。雾气中有什么东西在移动——不是走，是滑行，像是没有腿的人形轮廓在雾中游泳。\n\n"我们得走了，"老岩的声音从楼下传来，"现在就走。"',
+choices:[
+{text:'从村寨正面冲出去',next:'node_rush_through'},
+{text:'回祠堂研究封印术',next:'enter_temple'},
+{text:'从村寨后方的雨林撤退',next:'deep_forest'}
+],
+effect:function(){triggerBloodDrip();playCreepy();changeSanity(-15)}
+},
+
+'node_rush_through':{
+text:'你们决定不再耽搁，直接穿过村寨从另一边离开。\n\n老岩带头，你们四个人沿着村寨中央的土路快步前行。两旁的吊脚楼像沉默的巨人注视着你们。你不敢看那些黑洞洞的窗户，但余光里总觉得有东西在窗后移动。\n\n走到村寨尽头时，你们看到了出路——一条被雨林半吞噬的小径，通向远处的山坡。\n\n"快！"老岩加快了脚步。\n\n但小径走了不到五十米就断了。不是被植物堵住了，而是地面消失了——前方是一个巨大的天坑，直径至少有三十米，深不见底。天坑的边缘长满了一种你从未见过的植物：纯白色的藤蔓，没有叶子，表面覆盖着细密的绒毛，像是某种深海生物被移植到了陆地上。\n\n"这条路不通了，"小周说，"绕路吧。"\n\n老岩蹲下来看着天坑，脸色铁青："这不是天然的坑。这是它挖的。它在把村寨围起来。"\n\n你回头看，村寨方向的黑雾已经漫过了吊脚楼的屋顶，正在缓慢地向你们这边推进。\n\n"我们被困住了，"阿瑶说出了所有人都在想的话。\n\n老岩站起来："还有一个办法。封印。只要重新封住井口，它就会退回去。但需要有人下井去取心石。"\n\n天坑边缘的白色藤蔓开始缓慢地蠕动，朝你们的方向伸展。',
+choices:[
+{text:'回去尝试封印',next:'descend_well'},
+{text:'试着绕过天坑从雨林中找路',next:'deep_forest'},
+{text:'检查天坑边缘的奇怪植物',next:'check_fungus'}
+],
+effect:function(){playDrone();triggerShadow();changeSanity(-10)}
+},
+
+'deep_forest':{
+text:'你们钻进了村寨后方的密林。这片雨林和你们之前走过的完全不同——树木的形态扭曲得不自然，树干上长满了螺旋形的瘤状突起，树叶是一种不健康的灰绿色，边缘卷曲发黑，像是被某种看不见的火焰灼烧过。\n\n地面上覆盖着厚厚的落叶层，踩上去发出湿润的咕叽声。空气中弥漫着一股甜腻的腐败气味，像是熟透的水果和腐肉的混合物。\n\n"这些树不对劲，"阿瑶停下来观察一棵巨大的榕树，"你们看树皮的纹路——这不是正常的生长模式。这些螺旋纹和石碑上的符号一样。整棵树像是被某种力量重新塑造过。"\n\n她掰下一小块树皮，断面渗出的不是树汁，而是一种暗红色的粘稠液体。\n\n"这是……血？"小周凑过来看。\n\n"不是血，"阿瑶说，"但成分可能类似。这些树已经不是普通的植物了。它们被井里渗出的东西改变了。"\n\n老岩用匕首在树干上刻了一个标记："别碰这些树。它们是‘它’的延伸——眼睛和耳朵。我们在这片林子里做的每一件事，它都知道。"\n\n你们继续深入。走了大约二十分钟，前方出现了一小片空地。空地中央有一棵与众不同的树——不是榕树，而是一棵巨大的菩提树，树干通体漆黑，树冠却是纯白色的，在月光下发出幽幽的荧光。\n\n菩提树下坐着一个人。\n\n不，不是坐着——是被树根缠绕着，半嵌入了树干。那个人的下半身已经和树融为一体，但上半身还保持着人形。他穿着一件已经破烂不堪的中山装，胸前的口袋里插着一支钢笔。\n\n他的眼睛是睁着的。\n\n而且他在看着你们。',
+choices:[
+{text:'靠近那个人，看他是否还活着',next:'check_tree'},
+{text:'检查周围的变异植物',next:'check_fungus'},
+{text:'绕过这片空地继续前进',next:'node_detour'}
+],
+effect:function(){playCreepy();triggerShadow();changeSanity(-15);playDrone()}
+},
+
+'check_fungus':{
+text:'你蹲下来观察那些白色的藤蔓状植物。近距离看，它们更像是某种巨型真菌——表面的绒毛其实是密密麻麻的菌丝，每一根都在独立地蠕动，像是在感知周围的环境。\n\n阿瑶凑过来，职业本能让她忘记了恐惧："这不是任何已知的真菌物种。菌丝的结构……它不是放射状生长的，而是螺旋状的。和那些符号一样。"\n\n她用树枝戳了一下最近的一簇菌丝。\n\n菌丝立刻做出了反应——所有的绒毛同时转向树枝的方向，像是无数只微小的手在抓握。然后，菌丝开始沿着树枝快速攀爬。\n\n阿瑶惊叫着扔掉树枝。菌丝在几秒钟内就覆盖了整根树枝，将它分解成一团灰色的粉末。\n\n"它能分解有机物，"阿瑶的声音在发抖，"速度快得不可思议。如果碰到皮肤……"\n\n你注意到地面上有一条没有被菌丝覆盖的小径——像是有什么东西经常从这里经过，把菌丝踩死了。小径通向两个方向：一个方向回到村寨，另一个方向通向雨林更深处，那里隐约可以看到一座石头建筑的轮廓。\n\n老岩看着那座石头建筑："那是傣族的老庙。比村寨还要古老。如果有什么东西能帮我们，可能在那里。"\n\n脚下的菌丝开始朝你们的方向蔓延，速度越来越快。\n\n"别站着了，"老岩说，"选一条路，快。"',
+choices:[
+{text:'沿小径去那座古老的石庙',next:'enter_temple'},
+{text:'沿小径回村寨',next:'node_village_enter'},
+{text:'试着采集一些菌丝样本带走',next:'node_detour'}
+],
+effect:function(){playCreepy();changeSanity(-10)}
+},
+
+'check_tree':{
+text:'你慢慢靠近那棵黑色的菩提树。嵌在树中的人一直盯着你，眼珠跟随你的移动而转动。他的嘴唇在微微颤动，像是在说什么。\n\n你走到他面前两米的地方停下。现在你能看清他的脸了——一个六十多岁的男人，面容枯槁但五官端正。他的皮肤呈现出一种不自然的灰色，上面布满了细小的裂纹，裂纹里渗出和树皮断面一样的暗红色液体。\n\n他的嘴终于发出了声音，沙哑得像是砂纸摩擦："你们……不该来这里。"\n\n"你是谁？"你问。\n\n"周德明……中科院……民族学研究所……"他每说一个词都像是用尽了全身的力气，"一九六三年……来做田野调查……走不了了……"\n\n"六十年了？你在这里六十年了？"\n\n他的嘴角抽搐了一下，不知道是在笑还是在哭："时间……在这里没有意义。它不让我死。它需要我……做锚点。我的意识连接着封印……如果我死了……封印就彻底……"\n\n他突然剧烈咳嗽起来，嘴里喷出黑色的液体。树根收紧了对他的缠绕，像是在安抚一个不听话的孩子。\n\n"听着，"他用尽最后的力气说，"井底有一块心石……拿到它……重铸封印……但下井的人……回不来。心石需要一个活人的意识作为载体……永远留在下面……"\n\n他的眼睛突然瞪大："它来了。快走。快——"\n\n菩提树的白色树冠突然剧烈摇晃，无数白色的叶片像雪一样飘落。每一片叶子落地后都变成了一只白色的飞蛾，扑扇着翅膀朝你们飞来。\n\n飞蛾的翅膀上都长着一只眼睛。',
+choices:[
+{text:'跑回村寨',next:'node_village_enter'},
+{text:'问周德明更多关于心石的信息',next:'descend_well'},
+{text:'用符咒尝试保护周德明',next:'charm_repel'}
+],
+effect:function(){playScream();triggerFlash();triggerShake();changeSanity(-20);setFlag('met_zhou')}
+},
+
+'descend_well':{
+text:'回到村寨中央的井口，黑雾已经浓得像实体一样。老岩用驱蛊草药在井口周围画了一个圈，暂时阻挡了黑雾的侵蚀。\n\n"我下去，"老岩说着开始往腰上系绳子。\n\n"不行，"你拦住他，"你是唯一懂这些东西的人。如果你出了事，我们都得死在这里。我下去。"\n\n老岩看了你很久，最终点了头。他把匕首、符咒和最后一点驱蛊草药都给了你。\n\n"听好了。井深大约五十米，底部是一个石室。石室中央有一块发光的石头，那就是心石。拿到它就往上爬，不要看井壁上的东西，不要回应任何声音，不要停下来。明白吗？"\n\n你点头，开始下井。\n\n井壁是湿滑的石头，上面刻满了螺旋符文，在你的手电筒光下微微发光。越往下，温度越低，空气中的腐败甜味越浓。\n\n下到大约二十米的时候，你听到了声音——不是从下面传来的，而是从井壁里传来的。无数细小的声音在石头内部低语，像是被困在墙里的灵魂。\n\n你想起老岩的话，不去理会，继续往下。\n\n三十米。井壁上开始出现壁画——和阿瑶在地洞里看到的一样，描绘着某种降临仪式。但这里的壁画更加详细，你能看到那个被召唤的存在的全貌：一团巨大的、不断变形的黑暗，中心有无数只眼睛，边缘伸出无数条触须，每条触须的末端都是一张人脸。\n\n四十米。空气变得粘稠，呼吸困难。手电筒的光开始变暗，不是因为电池没电，而是因为这里的黑暗太浓了，光线被吸收了。\n\n五十米。你的脚触到了地面。\n\n你站在一个圆形的石室里。石室的墙壁上没有壁画，而是密密麻麻地刻满了那种螺旋符文，每一个符文都在发出微弱的红光。石室中央，一块拳头大小的石头悬浮在半空中，散发着苍白的光芒。\n\n心石。\n\n但心石的下方，地面上有一个黑色的水潭。水面平静如镜，倒映出的不是石室的天花板，而是一片星空——不是你认识的星空，那些星星的排列方式完全陌生，而且它们在移动，在旋转，像是无数只眼睛在转动。\n\n水潭中央，有什么东西在缓慢上升。',
+choices:[
+{text:'立刻抓住心石往上爬',next:'node_grab_stone'},
+{text:'等一下，看看水潭里升起的是什么',next:'node_peek_well'}
+],
+effect:function(){playDrone();playHeartbeat();triggerShake();changeSanity(-25)}
+},
+
+'node_grab_stone':{
+text:'你不再犹豫，猛地伸手抓住了心石。\n\n心石入手的瞬间，一股剧烈的寒意从掌心蔓延到全身。你的视野瞬间变白，然后变成了一片混沌的色彩——你看到了不属于这个世界的景象：无边无际的虚空中，一个巨大到无法用语言描述的存在正在沉睡。它的身体——如果那能叫身体的话——由无数层叠的维度构成，每一层都有不同的形态：有的像海洋，有的像星云，有的像一张巨大的、不断蠕动的脸。\n\n它的一只眼睛微微睁开了。\n\n那只眼睛比太阳还大，瞳孔是一个旋转的螺旋，螺旋的深处是绝对的虚无。它看到了你。\n\n你感到自己的意识像一张纸一样被它的目光穿透。它在读你——你的记忆、你的恐惧、你的名字、你存在的每一个瞬间，都在它的注视下变得透明。\n\n然后它笑了。不是用嘴，是用整个存在的震动来表达一种古老的、超越情感的愉悦。\n\n"有趣的小东西，"一个声音在你脑海中响起，不是语言，是纯粹的概念传递，"你想封住我？用你们世界的石头和符号？"\n\n你拼命攥紧心石，开始往上爬。手臂像灌了铅一样沉重，每一步都像是在对抗整个地球的引力。井壁上的符文全部亮了起来，发出刺眼的红光。\n\n"去吧，"那个声音说，"带着你的小石头。封印只是时间的游戏，而我有无限的时间。"\n\n你爬到井口的时候，老岩和小周一起把你拉了上来。你瘫倒在地上，手里死死攥着心石。\n\n"拿到了，"你喘着气说，"但它……它醒了。"\n\n老岩接过心石，脸色凝重："我知道。现在我们必须完成封印仪式。需要一个人自愿献血——不是死，是把血滴在心石上，用自己的生命力激活封印。"\n\n他看着你们三个人。',
+choices:[
+{text:'你来献血，你碰过石碑，这是你的责任',next:'ending_sacrifice'},
+{text:'让老岩做决定',next:'ending_escape'}
+],
+effect:function(){triggerFlash();triggerShake();playScream();changeSanity(-20)}
+},
+
+'node_peek_well':{
+text:'你没有立刻去拿心石，而是盯着水潭看。\n\n水面下升起的东西越来越清晰——那是一张脸。一张巨大的、苍白的脸，占据了整个水潭的面积。五官的比例是人类的，但每一个细节都微妙地错误：眼睛太大，瞳孔是水平的长条形；鼻子的位置偏低了几厘米；嘴唇的弧度是反的，像是把微笑倒过来。\n\n那张脸浮出了水面。\n\n它不是实体，更像是水本身凝聚成了面孔的形状。黑色的水构成了它的皮肤，水面的波纹构成了它的表情。\n\n它开口说话了。声音像是无数水滴同时落入深潭的回响：\n\n"你是第三个下来的人类。第一个是巫师，他用自己的灵魂换取了封印的力量。第二个是那个叫李的学者，他想理解我，最后他成为了我的一部分。"\n\n水面的脸微微歪了歪头，像是在打量你："你呢？你想要什么？"\n\n你的嘴不受控制地张开了。你想说"我什么都不想要"，但从喉咙里发出的声音是："我想知道真相。"\n\n那张脸笑了。水面泛起涟漪，像是整个水潭都在颤抖。\n\n"真相？真相是你们的世界是一个气泡，漂浮在我的梦境之上。当我醒来的时候，气泡就会破裂。你们所有人——你们的历史、你们的文明、你们的星星——都只是我一个梦的碎片。"\n\n它的眼睛直视着你："我可以让你看到气泡之外的世界。你想看吗？"\n\n心石在你头顶悬浮着，发出越来越微弱的光。',
+choices:[
+{text:'拒绝它，抓住心石逃跑',next:'node_grab_stone'},
+{text:'你想看',next:'ending_assimilate'}
+],
+effect:function(){playWhisper();playDrone();triggerBloodDrip();changeSanity(-30)}
+},
+
+'node_reseal':{
+text:'你手忙脚乱地把被推开的石头搬回原位。石头比看起来重得多，像是有什么力量在从下面拉扯它。\n\n你用尽全力把石头压回去的瞬间，井盖下面传来一声尖锐的嘶叫——不是人的声音，也不是任何动物的声音，更像是金属被撕裂时发出的尖啸。\n\n石板上的裂缝还在，黑色的雾气仍然在渗出，但速度慢了一些。\n\n"封印还在，但撑不了多久了，"老岩检查了一下石头上的符文，"有一块石头的符文已经完全消失了。我们需要找到替代的方法来加固封印。"\n\n阿瑶突然说："经书。祠堂里应该有记载封印术的经书。如果我们能找到原始的封印方法——"\n\n"那需要时间，"老岩打断她，"而我们可能没有多少时间了。"\n\n井盖下面又传来一声闷响，这次更重了。整个地面都在震动。\n\n远处的雨林中，你听到了树木倒塌的声音——不是一棵，是很多棵，像是有什么巨大的东西正在穿过雨林向村寨移动。\n\n老岩的脸色变得前所未有的严肃："它派东西来了。我们必须在它到达之前做出选择——要么修复封印，要么逃跑。没有第三个选项了。"',
+choices:[
+{text:'去祠堂找封印的方法',next:'node_temple_enter'},
+{text:'趁还来得及赶紧逃',next:'node_rush_through'}
+],
+effect:function(){playScream();triggerShake();changeSanity(-15)}
+},
+
+'node_resist_song':{
+text:'你用力捂住耳朵，但歌声像是能穿透骨头——它不是通过空气传播的，而是直接在你的颅骨内部共振。\n\n你咬紧牙关，拼命想着其他事情：家里的地址、妈妈的电话号码、小学课文的内容——任何能让你保持清醒的东西。\n\n老岩从背包里掏出驱蛊草药，点燃后塞进每个人的耳朵里。草药燃烧产生的烟雾有一种辛辣的气味，像是芥末和艾草的混合物。歌声终于变得模糊了，像是隔着一堵厚墙。\n\n"这只能撑一个小时，"老岩说，"草药烧完之后，歌声会更强。它会记住我们的抵抗，下次会用更有针对性的方式。"\n\n"什么意思？"小周问。\n\n"它会用你最想听到的声音来叫你。可能是你死去的亲人，可能是你最爱的人。到时候你还能抵抗吗？"\n\n没有人回答。\n\n你们围坐在篝火旁，绿色的火焰在黑暗中跳动。火光照不到五米之外的地方，五米之外是纯粹的、凝固的黑暗。\n\n黑暗中有东西在移动。你看不清形状，但能感觉到——很多个，从四面八方缓慢地靠近。\n\n"天亮还有多久？"阿瑶问。\n\n老岩看了看表："六个小时。"\n\n六个小时。在这片被诅咒的雨林里，六个小时像是六个世纪。\n\n篝火突然矮了一截，像是有什么东西在吸走火焰的能量。',
+choices:[
+{text:'天亮前必须行动，去村寨找出路',next:'node_village_enter'},
+{text:'守住营地等天亮',next:'node_night_move'}
+],
+effect:function(){playHeartbeat();playDrone();changeSanity(-10)}
+},
+
+'node_night_move':{
+text:'你们决定守住营地，但黑暗中的东西越来越近了。\n\n凌晨三点，篝火彻底熄灭了。不是燃料烧完了——木柴还在，但火焰像是被一只无形的手掐灭的。\n\n黑暗瞬间吞没了一切。\n\n你打开手电筒，光柱在浓稠的黑暗中只能照出不到两米的距离。光线的边缘处，你看到了它们——\n\n人形的轮廓，但不是人。它们的身体是半透明的，像是用黑色的玻璃雕刻而成。没有五官，头部只有一个光滑的椭圆形表面。它们的四肢比正常人长得多，手指几乎垂到了膝盖。\n\n它们有十几个，围成一个圈，正在缓慢地收缩包围圈。\n\n"不要跑，"老岩的声音异常平静，"跑会激发它们的追猎本能。慢慢地，跟着我，往村寨的方向走。它们不会进入村寨的封印范围。"\n\n你们背靠背，缓慢地移动。那些黑色的人形始终保持着固定的距离跟着你们，像是在护送，又像是在驱赶。\n\n走了大约二十分钟——也许更久，在这种恐惧中你完全失去了时间感——村寨的轮廓终于出现在前方。\n\n你们跨过村寨边缘的那一刻，身后传来一阵刺耳的嘶叫。你回头看，那些黑色人形停在了村寨的边界上，像是撞上了一堵无形的墙。\n\n它们站在那里，一动不动地注视着你们。\n\n"封印还在起作用，"老岩说，"但不会太久了。天亮之前，我们必须做出选择。"',
+choices:[
+{text:'去祠堂寻找封印方法',next:'node_temple_enter'},
+{text:'搜索村寨找逃生路线',next:'node_rush_through'},
+{text:'去井口检查封印状态',next:'node_check_well'}
+],
+effect:function(){triggerShadow();playCreepy();changeSanity(-15)}
+},
+
+'node_detour':{
+text:'你们决定绕过村寨，从外围的雨林中寻找出路。\n\n老岩带着你们沿着村寨的边缘行走，尽量保持和吊脚楼之间五十米的距离。月光透过树冠的缝隙洒下来，在地面上形成斑驳的光影。\n\n走了大约十五分钟，你注意到一件奇怪的事情：你们一直在走，但村寨始终在你们的左边，距离没有任何变化。\n\n"我们在绕圈，"小周看了看手机上的指南针——指针在疯狂旋转，"方向完全乱了。"\n\n老岩停下脚步，用匕首在一棵树上刻了一个记号。你们继续走了五分钟，又看到了那个记号。\n\n"空间被扭曲了，"阿瑶说，"这个村寨就像一个黑洞，我们在它的事件视界上绕圈，永远也走不出去。"\n\n"不是走不出去，"老岩纠正她，"是它不让我们走。它需要我们。"\n\n就在这时，前方的雨林中出现了一个人影。\n\n那个人影站在月光照不到的阴影里，只能看到一个模糊的轮廓——身材高大，穿着某种长袍，头部的形状不太对，像是戴着一顶很高的帽子，又像是头部本身就是那个形状。\n\n它一动不动地站在那里，面朝你们。\n\n"别动，"老岩压低声音，"那是‘守林人’。村寨的守护者。如果它认为我们是入侵者，我们就完了。"\n\n"那怎么办？"\n\n"两个选择：主动靠近它，表示我们没有恶意；或者悄悄绕过去，祈祷它没有注意到我们。"',
+choices:[
+{text:'主动靠近那个人影',next:'call_figure'},
+{text:'悄悄绕过去',next:'sneak_figure'}
+],
+effect:function(){triggerShadow();playWhisper();changeSanity(-10)}
+},
+
+'call_figure':{
+text:'你深吸一口气，朝那个人影走去。\n\n"你好，"你的声音在寂静的雨林中显得格外单薄，"我们是路过的旅行者，迷路了。我们没有恶意。"\n\n人影没有回应。你继续靠近。\n\n五米。你能看到更多细节了——那不是帽子，那个人的头部确实是向上延伸的，像是一个拉长的锥形。他穿的长袍是用某种动物皮缝制的，上面绘满了螺旋符号。\n\n三米。你看到了他的脸。\n\n那不是一张脸。那是一个面具——木质的，雕刻着一张扭曲的、介于人和兽之间的面孔。面具上的眼睛是两个空洞的黑洞，但黑洞深处有微弱的光在闪烁。\n\n面具后面传来声音，像是树枝折断的噼啪声组成的语言。你听不懂，但老岩听懂了。\n\n"他问我们为什么来这里，"老岩翻译道，"他说这个地方已经被献给了‘深处的主人’，活人不应该踏入。"\n\n"告诉他我们想离开，"你说。\n\n老岩用同样的噼啪声回答了守林人。对话持续了几分钟。\n\n最后，老岩转向你们，表情复杂："他说有一条路可以出去，但需要代价。我们四个人中，必须有一个人留下来，代替他成为新的守林人。他已经守了六十年，他想解脱。"\n\n守林人伸出一只手。他的手指有六根，指甲是黑色的。\n\n"如果我们拒绝呢？"小周问。\n\n老岩没有翻译这个问题，但守林人似乎听懂了。他缓慢地摇了摇头，然后指向村寨的方向。\n\n村寨中央的井口方向，一道黑色的光柱冲天而起，照亮了半边天空。\n\n"封印破了，"老岩的声音在颤抖，"我们没有时间讨价还价了。"',
+choices:[
+{text:'你愿意留下来',next:'ending_sacrifice'},
+{text:'拒绝，冲回村寨尝试重铸封印',next:'descend_well'},
+{text:'问守林人有没有其他办法',next:'enter_temple'}
+],
+effect:function(){playGong();triggerFlash();changeSanity(-15);setFlag('met_guardian')}
+},
+
+'sneak_figure':{
+text:'你们压低身体，尽量不发出声响地从人影的侧面绕过去。\n\n老岩走在最前面，用匕首拨开挡路的藤蔓。你们一个接一个地在灌木丛中穿行，每一步都小心翼翼地避开干枯的树枝和落叶。\n\n你的心跳声大得像鼓，你确信那个人影一定能听到。但它始终一动不动地站在原地，像一尊雕像。\n\n你们绕过了它。\n\n就在你以为安全了的时候，小周踩到了一根枯枝。\n\n"咔嚓"一声，在寂静的雨林中响得像一声枪响。\n\n所有人都僵住了。\n\n你缓慢地转头看向那个人影。\n\n它的头转过来了。之前它面朝你们来的方向，现在它的头——只有头——转了一百八十度，面朝你们现在的位置。木质面具上那两个空洞的眼睛直直地盯着你们。\n\n然后它开始移动。\n\n不是走——是滑行。它的脚没有离开地面，整个身体像是被一根无形的线拖着，以不自然的速度朝你们滑过来。它的长袍在无风的空气中猎猎作响，面具上的空洞眼睛里射出两道暗红色的光。\n\n"跑！"老岩喊道。\n\n你们拼命地跑。树枝抽打着你的脸，藤蔓缠绕着你的脚踝，但恐惧给了你超越极限的力量。\n\n身后的滑行声越来越近。你不敢回头看。\n\n前方出现了村寨的轮廓。你们冲进了最近的一座吊脚楼，老岩反手关上门，用匕首在门板上刻了一个符号。\n\n门外的滑行声停了。\n\n然后是敲门声。缓慢的、有节奏的敲门声。一下。两下。三下。\n\n"不要开门，"老岩喘着气说，"不要回应。它进不来——只要封印还在。"\n\n敲门声持续了整整一个小时才停止。',
+choices:[
+{text:'等它离开后去祠堂',next:'node_temple_enter'},
+{text:'从吊脚楼的窗户观察外面的情况',next:'node_candlelight'},
+{text:'在吊脚楼里搜索有用的东西',next:'node_search_houses'}
+],
+effect:function(){playHeartbeat();playScream();triggerShake();changeSanity(-20)}
+},
+
+'charm_repel':{
+text:'你从脖子上取下傣族符咒手链，举在周德明面前。符咒上的经文在接近菩提树时开始发出微弱的金色光芒——这是你第一次看到它有反应。\n\n金光触及缠绕周德明的树根时，树根像被烫到一样猛地收缩。周德明发出一声痛苦的呻吟，但他的身体从树干中松动了几厘米。\n\n"有用！"阿瑶喊道。\n\n你把符咒贴在最粗的一根树根上。金光变得更强了，树根开始冒出黑色的烟雾，发出嘶嘶的声响。周德明的上半身又松动了一些。\n\n但菩提树不会坐以待毙。\n\n树冠发出一声低沉的轰鸣，像是一头巨兽被激怒了。白色的树叶开始疯狂飘落，每一片都变成了飞蛾，密密麻麻地朝你扑来。飞蛾翅膀上的眼睛全部睁开，射出针一样细的红色光线。\n\n光线刺中你的手臂，像被烧红的针扎了一下。你咬牙忍住疼痛，继续把符咒往树根上按。\n\n"不要……"周德明突然说，"不要救我。如果我离开这棵树……封印会立刻崩溃。我的意识是封印的一部分……六十年了……我已经不完全是人了。"\n\n他看着你，眼睛里有一种超越恐惧的平静："去井底拿心石。重铸封印。让我……终于可以死。这是你能给我的最好的解脱。"\n\n符咒的金光开始减弱——它的灵力在快速消耗。飞蛾越来越多，几乎遮蔽了月光。\n\n老岩拉住你的胳膊："他说得对。我们帮不了他，但我们可以完成封印。走！"\n\n你最后看了周德明一眼。他对你微微点头，嘴角似乎有一丝笑意。\n\n然后树根重新收紧，将他完全吞没。',
+choices:[
+{text:'回村寨去井底取心石',next:'descend_well'},
+{text:'去祠堂研究封印术',next:'enter_temple'}
+],
+effect:function(){playGong();triggerBloodDrip();changeSanity(-15);setFlag('zhou_farewell')}
+},
+
+'ending_insane':{
+text:'你的理智彻底崩溃了。\n\n世界在你眼中变成了一幅不断扭曲的画——颜色在流动，形状在融化，声音变成了可以触摸的实体。你看到空气中漂浮着无数透明的水母，每一只都有一张人脸。你看到地面在呼吸，像一只巨大的肺。你看到天空裂开了一条缝，缝隙后面是一只占据整个天穹的眼睛。\n\n你开始笑。\n\n你笑是因为你终于理解了——这个世界从来就不是真实的。那些所谓的"物理定律"、"因果关系"、"时间的流逝"，都只是一层薄薄的幻觉，用来遮盖底下那个真正的、混沌的、不可名状的现实。\n\n你一直生活在一个谎言里，而现在你看到了真相。\n\n真相是美丽的。真相是恐怖的。真相是——\n\n老岩找到你的时候，你正蹲在井口旁边，用手指在地上画螺旋形的符号。你的眼睛睁得很大，瞳孔已经扩散到几乎看不到虹膜。你的嘴角挂着一丝微笑，嘴里不停地重复着同一句话：\n\n"我看到了……我看到了……它好大……好大……"\n\n三天后，搜救队在雨林边缘找到了你。你还活着，但你再也没有说过别的话。\n\n医院的诊断是"急性应激障碍导致的精神分裂"。没有人相信你说的关于井、关于村寨、关于那个存在的一切。\n\n但每天晚上，当你闭上眼睛的时候，你都能看到它。它在对你微笑。\n\n它说："别担心。等我醒来的时候，所有人都会看到我。"\n\n你知道它说的是真的。\n\n\n—— 结局：疯狂的真相 ——\n\n你的理智归零，意识永远困在了两个世界的夹缝中。\n也许疯狂才是唯一能承受真相的方式。',
+choices:[
+{text:'🔄 重新开始',next:'start'}
+],
+effect:function(){stopDroneLoop();playScream();triggerShake();triggerFlash();triggerBloodDrip()}
+},
+
+'ending_assimilate':{
+text:'"我想看。"你说出这句话的时候，声音平静得连你自己都感到意外。\n\n水潭中的脸露出了满意的表情。黑色的水开始上涨，漫过石室的地面，漫过你的脚踝、膝盖、腰部。水是冰冷的，但接触到皮肤的瞬间，冰冷变成了一种奇异的温暖——像是回到了母亲的子宫。\n\n水漫过你的胸口。你没有挣扎。\n\n水漫过你的脖子。你深吸了最后一口气。\n\n水漫过你的头顶。\n\n然后你看到了。\n\n气泡之外的世界。\n\n那是一片无边无际的海洋——不是水的海洋，是意识的海洋。无数个世界像气泡一样漂浮在这片海洋中，每一个气泡里都有自己的星系、自己的文明、自己的物理定律。而在气泡之间的海洋中，游弋着那些古老的存在——它们比任何气泡中的文明都要古老，比时间本身还要古老。\n\n你看到了"它"的全貌。它不是一个生物，它是一种……状态。一种存在的方式。它是海洋本身的一部分，是意识的原始形态，是所有梦境的源头。\n\n它很美。\n\n你的身体在黑水中溶解，像糖融化在茶里。你的意识脱离了肉体的束缚，融入了那片海洋。你不再是林远，你是海洋的一滴水，是无限意识的一个碎片。\n\n你感到了前所未有的平静。\n\n在井口上方，老岩拉着绳子喊你的名字。绳子的另一端是空的——你的身体已经消失了，只剩下衣服和背包漂浮在黑色的水面上。\n\n心石缓缓沉入水底，光芒熄灭。\n\n封印彻底崩溃了。\n\n黑水开始从井口涌出，像一只巨大的手从地底伸出来。老岩、小周、阿瑶拼命地跑，但黑水的蔓延速度远超人类的奔跑速度。\n\n而在黑水深处，你——或者曾经是你的那个意识——正在微笑。\n\n你终于回家了。\n\n\n—— 结局：同化 ——\n\n你选择了真相，代价是你的人性。\n你成为了深渊的一部分，而深渊正在醒来。\n世界的气泡开始颤抖。',
+choices:[
+{text:'🔄 重新开始',next:'start'}
+],
+effect:function(){stopDroneLoop();playDrone();triggerShake();triggerBloodDrip();triggerFlash()}
+},
+
+'ending_sacrifice':{
+text:'你站了出来。\n\n"我来。"\n\n老岩看着你，眼神复杂。他想说什么，但最终只是点了点头。\n\n小周抓住你的胳膊："你疯了？不行！"\n\n"我碰过石碑，"你说，"它已经标记了我。就算我逃出去，它也会找到我。与其一辈子活在恐惧中，不如在这里做一件有意义的事。"\n\n阿瑶哭了。你拍了拍她的肩膀："帮我告诉我妈，我在旅行中遇到了意外。别告诉她真相，她承受不了。"\n\n老岩把心石放在井口的石板上，开始布置封印阵。他用驱蛊草药在地上画了四十九个螺旋符号，每个符号对应一块封印石。然后他把符咒手链缠绕在心石上，念了一段你听不懂的经文。\n\n"现在，"他说，"把你的血滴在心石上。然后把心石放回井底。你需要亲自带下去——封印需要活人的意识作为锚点。"\n\n"就像周德明一样？"\n\n"是的。但这次不同。周德明是被迫的，他的意识在痛苦中维持了六十年。你是自愿的——自愿的牺牲会让封印强大十倍。也许……能撑六百年。"\n\n你用匕首在掌心划了一道口子。鲜血滴在心石上，心石爆发出耀眼的白光。你感到一股力量从心石中涌入你的身体——温暖的、坚定的、像是大地本身的力量。\n\n你抱着心石走到井口，回头最后看了一眼你的同伴们。\n\n"活着出去，"你说，"替我看看外面的世界。"\n\n然后你跳了下去。\n\n下落的过程中，你没有感到恐惧。心石的光芒包裹着你，像一个温暖的茧。你看到井壁上的符文全部亮了起来，一个接一个，像是在欢迎你。\n\n你落在石室的地面上，没有受伤。黑色的水潭还在，但水面上的那张脸已经消失了——它在退缩，在畏惧心石的光芒。\n\n你把心石放在水潭中央。\n\n白光爆发，充满了整个石室。你感到自己的意识在扩展——不是消散，是扩展。你的意识融入了封印，融入了石壁，融入了整个村寨的每一块石头、每一根木头、每一寸土地。\n\n你成为了新的封印。\n\n在井口上方，老岩看到白光从井中冲天而起，然后缓缓消散。井盖上的四十九块石头全部焕然一新，符文清晰如初刻。\n\n黑雾退去了。雨林恢复了正常的声音——虫鸣、蛙叫、夜鸟的啼鸣。\n\n天亮了。\n\n老岩带着小周和阿瑶走出了雨林。他们再也没有回来过。\n\n但每年的清明节，老岩都会在勐腊县的雨林边缘烧一炷香，朝着那个再也找不到的村寨的方向，深深地鞠一个躬。\n\n而在地底深处，你的意识守护着封印，守护着那个不该被打开的门。你不再有身体，不再有时间的概念，但你有一个永恒的使命。\n\n偶尔，当雨林中有迷路的旅行者经过村寨附近时，他们会听到一个温柔的声音在风中低语：\n\n"别走这条路。回去。"\n\n他们不知道那是谁的声音。但他们都会听从。\n\n\n—— 结局：永恒的守望者 ——\n\n你用自己的意识重铸了封印，成为了村寨永恒的守护者。\n这是最崇高的牺牲，也是最孤独的命运。\n但世界因你而安全。至少再过六百年。',
+choices:[
+{text:'🔄 重新开始',next:'start'}
+],
+effect:function(){stopDroneLoop();playGong();triggerFlash()}
+},
+
+'ending_escape':{
+text:'老岩沉默了很久，然后做出了决定。\n\n"我来。"\n\n"老岩——"\n\n"别废话，"他打断你，"我二十年前就该死在这片林子里。那次我活着出去了，但我欠这个地方一条命。现在是还债的时候了。"\n\n他从你手里接过心石，动作快得不容你反对。然后他用匕首在自己的掌心划了一道深深的口子，血滴在心石上，白光瞬间亮起。\n\n"带他们走，"老岩对你说，"从祠堂后面有一条暗道，通向山的另一边。我年轻的时候走过。"\n\n"老岩……"\n\n"走！"他吼道，然后跳进了井里。\n\n白光从井中爆发的瞬间，整个村寨都在震动。吊脚楼的木柱上刻着的螺旋符号全部亮了起来，发出嗡嗡的共鸣声。黑雾像退潮一样迅速消散。\n\n你拉着小周和阿瑶冲进祠堂。祠堂的后墙上果然有一扇暗门，门后是一条狭窄的石头通道，向上倾斜。\n\n你们在通道里跑了不知道多久。通道越来越窄，空气越来越新鲜。最后，你们从一个被藤蔓遮盖的洞口钻了出来。\n\n清晨的阳光刺痛了你的眼睛。你站在一座山的半腰上，脚下是一片正常的、美丽的热带雨林。远处能看到公路和村庄。\n\n你回头看那个洞口。它正在缓慢地关闭——石壁在自行合拢，像是一道正在愈合的伤口。\n\n几秒钟后，洞口完全消失了。只剩下一面光滑的石壁，上面长满了青苔。\n\n小周瘫坐在地上，大口喘气。阿瑶靠在一棵树上，浑身发抖。\n\n你站在那里，看着那面石壁，想着老岩。想着周德明。想着那口井，和井底那个沉睡的、等待的存在。\n\n封印重铸了。但它不是永恒的。\n\n总有一天，符文会再次模糊，石头会再次松动，黑水会再次上涨。\n\n到那时候，会有另一个人走进这片雨林，发现那个不该被发现的村寨。\n\n你希望那一天永远不会到来。\n\n但你知道它会。\n\n\n—— 结局：幸存者 ——\n\n你活着走出了雨林，但老岩永远留在了井底。\n封印暂时恢复了，世界暂时安全了。\n但"暂时"这个词，在永恒面前，轻如鸿毛。',
+choices:[
+{text:'🔄 重新开始',next:'start'},
+{text:'📄 追查真相——日记碎片揭示的秘密不止于此',next:'ending_truth',condition:function(){return hasItem('diary1')&&hasItem('diary2')&&hasItem('diary3')}}
+],
+effect:function(){stopDroneLoop();playGong()}
+},
+
+'ending_truth':{
+text:'一切结束了。\n\n你们四个人都活着走出了雨林——至少身体上是活着的。\n\n但你变了。\n\n回到城市之后，你发现自己无法再像从前一样生活。超市的荧光灯让你想起井底石室的红色符文。下水道的流水声让你想起黑色水潭的低语。每一个螺旋形的图案——咖啡杯里的奶泡、指纹、台风的卫星云图——都让你心跳加速。\n\n你开始研究。\n\n你找到了周德明的论文，找到了李教授的学术记录，找到了所有和那个村寨有关的蛛丝马迹。你发现那口井不是唯一的——全世界至少还有六个类似的"间隙"，分布在不同的大陆上。每一个都有自己的守护者，每一个的封印都在缓慢地衰减。\n\n你联系了其他知情者——一个挪威的考古学家、一个巴西的萨满、一个日本的神道教祭司。他们都知道"深处的主人"的存在，他们都在用自己的方式维护着封印。\n\n但他们也都知道，封印终将失效。\n\n"我们能做什么？"你在一次秘密会议上问。\n\n挪威考古学家摘下眼镜，擦了擦镜片："我们能做的，就是尽可能地延长时间。也许再过一千年，人类的科技能发展到理解并对抗它的程度。也许不能。但我们必须尝试。"\n\n你点了点头。\n\n从那天起，你成为了一个守护者——不是像周德明那样被困在树里的守护者，而是一个行走在人间的守护者。你监视着那些间隙，修复着那些封印，阻止着那些试图打开门的疯子。\n\n这是一场注定失败的战争。但你选择了战斗。\n\n因为你在井底看到了那个存在的眼睛，你知道如果没有人战斗，一切都会结束。\n\n不是世界末日那种戏剧性的结束。\n\n而是像一个梦被遗忘一样，安静地、彻底地消失。\n\n\n—— 结局：守护者的战争 ——\n\n你选择了一条没有终点的路。\n封印在衰减，深渊在等待，而你在战斗。\n这不是一个英雄的故事。这是一个关于坚持的故事。\n也许毫无意义。但也许，意义就在坚持本身。',
+choices:[
+{text:'🔄 重新开始',next:'start'}
+],
+effect:function(){stopDroneLoop();playDrone();playGong()}
+}
+
+};
+</script>
+</body>
+</html>

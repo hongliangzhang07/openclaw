@@ -1,0 +1,279 @@
+[gd_scene load_steps=12 format=3 uid="uid://ballroom0000001"]
+
+[ext_resource type="PackedScene" uid="uid://player0000000001" path="res://scenes/player.tscn" id="1_player"]
+[ext_resource type="Script" path="res://scripts/scene_transition.gd" id="2_transition"]
+[ext_resource type="Script" path="res://scripts/npc.gd" id="3_npc"]
+[ext_resource type="PackedScene" uid="uid://hud000000000001" path="res://scenes/hud.tscn" id="4_hud"]
+[ext_resource type="Script" path="res://scripts/ballroom.gd" id="5_ballroom"]
+
+[sub_resource type="RectangleShape2D" id="RectShape_wall_h"]
+size = Vector2(1280, 40)
+
+[sub_resource type="RectangleShape2D" id="RectShape_wall_v"]
+size = Vector2(40, 720)
+
+[sub_resource type="RectangleShape2D" id="RectShape_transition"]
+size = Vector2(40, 120)
+
+[sub_resource type="RectangleShape2D" id="RectShape_npc"]
+size = Vector2(24, 40)
+
+[sub_resource type="RectangleShape2D" id="RectShape_npc_area"]
+size = Vector2(60, 60)
+
+[sub_resource type="RectangleShape2D" id="RectShape_item"]
+size = Vector2(30, 30)
+
+[node name="Ballroom" type="Node2D"]
+script = ExtResource("5_ballroom")
+
+[node name="Background" type="ColorRect" parent="."]
+offset_right = 1280.0
+offset_bottom = 720.0
+color = Color(0.18, 0.12, 0.15, 1)
+
+[node name="BgTexture" type="TextureRect" parent="."]
+offset_right = 1280.0
+offset_bottom = 720.0
+stretch_mode = 6
+
+[node name="TopWall" type="StaticBody2D" parent="."]
+collision_layer = 1
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="TopWall"]
+position = Vector2(640, -20)
+shape = SubResource("RectShape_wall_h")
+
+[node name="BottomWall" type="StaticBody2D" parent="."]
+collision_layer = 1
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="BottomWall"]
+position = Vector2(640, 740)
+shape = SubResource("RectShape_wall_h")
+
+[node name="LeftWall" type="StaticBody2D" parent="."]
+collision_layer = 1
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="LeftWall"]
+position = Vector2(-20, 360)
+shape = SubResource("RectShape_wall_v")
+
+[node name="RightWall" type="StaticBody2D" parent="."]
+collision_layer = 1
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="RightWall"]
+position = Vector2(1300, 360)
+shape = SubResource("RectShape_wall_v")
+
+[node name="Player" parent="." instance=ExtResource("1_player")]
+position = Vector2(1180, 400)
+
+[node name="Singer" type="CharacterBody2D" parent="."]
+position = Vector2(400, 250)
+collision_layer = 4
+collision_mask = 1
+script = ExtResource("3_npc")
+npc_id = "singer"
+npc_name = "歌女小红"
+npc_color = Color(0.95, 0.5, 0.6, 1)
+
+[node name="Sprite2D" type="Sprite2D" parent="Singer"]
+
+[node name="Body" type="ColorRect" parent="Singer"]
+offset_left = -10.0
+offset_top = -18.0
+offset_right = 10.0
+offset_bottom = 18.0
+color = Color(0.85, 0.35, 0.45, 1)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Singer"]
+shape = SubResource("RectShape_npc")
+
+[node name="InteractionArea" type="Area2D" parent="Singer"]
+collision_layer = 4
+collision_mask = 2
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Singer/InteractionArea"]
+shape = SubResource("RectShape_npc_area")
+
+[node name="NameTag" type="Label" parent="Singer"]
+offset_left = -30.0
+offset_top = -35.0
+offset_right = 30.0
+offset_bottom = -20.0
+text = "歌女小红"
+horizontal_alignment = 1
+
+[node name="Bartender" type="CharacterBody2D" parent="."]
+position = Vector2(900, 200)
+collision_layer = 4
+collision_mask = 1
+script = ExtResource("3_npc")
+npc_id = "bartender"
+npc_name = "调酒师老王"
+npc_color = Color(0.7, 0.8, 0.6, 1)
+
+[node name="Sprite2D" type="Sprite2D" parent="Bartender"]
+
+[node name="Body" type="ColorRect" parent="Bartender"]
+offset_left = -10.0
+offset_top = -18.0
+offset_right = 10.0
+offset_bottom = 18.0
+color = Color(0.5, 0.55, 0.4, 1)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Bartender"]
+shape = SubResource("RectShape_npc")
+
+[node name="InteractionArea" type="Area2D" parent="Bartender"]
+collision_layer = 4
+collision_mask = 2
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Bartender/InteractionArea"]
+shape = SubResource("RectShape_npc_area")
+
+[node name="NameTag" type="Label" parent="Bartender"]
+offset_left = -40.0
+offset_top = -35.0
+offset_right = 40.0
+offset_bottom = -20.0
+text = "调酒师老王"
+horizontal_alignment = 1
+
+[node name="Dancer" type="CharacterBody2D" parent="."]
+position = Vector2(640, 550)
+collision_layer = 4
+collision_mask = 1
+script = ExtResource("3_npc")
+npc_id = "dancer"
+npc_name = "舞女阿珍"
+npc_color = Color(0.9, 0.7, 0.9, 1)
+
+[node name="Sprite2D" type="Sprite2D" parent="Dancer"]
+
+[node name="Body" type="ColorRect" parent="Dancer"]
+offset_left = -10.0
+offset_top = -18.0
+offset_right = 10.0
+offset_bottom = 18.0
+color = Color(0.75, 0.5, 0.75, 1)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Dancer"]
+shape = SubResource("RectShape_npc")
+
+[node name="InteractionArea" type="Area2D" parent="Dancer"]
+collision_layer = 4
+collision_mask = 2
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Dancer/InteractionArea"]
+shape = SubResource("RectShape_npc_area")
+
+[node name="NameTag" type="Label" parent="Dancer"]
+offset_left = -30.0
+offset_top = -35.0
+offset_right = 30.0
+offset_bottom = -20.0
+text = "舞女阿珍"
+horizontal_alignment = 1
+
+[node name="ChargeStation2" type="CharacterBody2D" parent="."]
+position = Vector2(250, 450)
+collision_layer = 4
+collision_mask = 1
+script = ExtResource("3_npc")
+npc_id = "charge2"
+npc_name = "能量残留"
+npc_color = Color(0.3, 0.6, 1.0, 1)
+
+[node name="Sprite2D" type="Sprite2D" parent="ChargeStation2"]
+
+[node name="Body" type="ColorRect" parent="ChargeStation2"]
+offset_left = -10.0
+offset_top = -10.0
+offset_right = 10.0
+offset_bottom = 10.0
+color = Color(0.2, 0.4, 0.9, 0.5)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="ChargeStation2"]
+shape = SubResource("RectShape_npc")
+
+[node name="InteractionArea" type="Area2D" parent="ChargeStation2"]
+collision_layer = 4
+collision_mask = 2
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="ChargeStation2/InteractionArea"]
+shape = SubResource("RectShape_npc_area")
+
+[node name="NameTag" type="Label" parent="ChargeStation2"]
+offset_left = -35.0
+offset_top = -28.0
+offset_right = 35.0
+offset_bottom = -13.0
+text = "⚡能量残留"
+horizontal_alignment = 1
+
+[node name="CrystalItem" type="Area2D" parent="."]
+position = Vector2(640, 380)
+collision_layer = 4
+collision_mask = 2
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="CrystalItem"]
+shape = SubResource("RectShape_item")
+
+[node name="Sprite" type="ColorRect" parent="CrystalItem"]
+offset_left = -8.0
+offset_top = -8.0
+offset_right = 8.0
+offset_bottom = 8.0
+color = Color(0.3, 0.5, 1.0, 0.8)
+
+[node name="ToBundStreet" type="Area2D" parent="."]
+position = Vector2(1250, 400)
+script = ExtResource("2_transition")
+target_scene = "res://scenes/bund_street.tscn"
+target_position = Vector2(100, 400)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="ToBundStreet"]
+shape = SubResource("RectShape_transition")
+
+[node name="ToAlley" type="Area2D" parent="."]
+position = Vector2(30, 400)
+script = ExtResource("2_transition")
+target_scene = "res://scenes/alley.tscn"
+target_position = Vector2(1180, 400)
+gate_flag = "ballroom_visited"
+gate_message = "先在百乐门调查一下再走。"
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="ToAlley"]
+shape = SubResource("RectShape_transition")
+
+[node name="HUD" parent="." instance=ExtResource("4_hud")]
+
+[node name="CanvasLayer" type="CanvasLayer" parent="."]
+
+[node name="SceneName" type="Label" parent="CanvasLayer"]
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -120.0
+offset_top = 20.0
+offset_right = 120.0
+offset_bottom = 50.0
+grow_horizontal = 2
+text = "百乐门舞厅"
+horizontal_alignment = 1
+
+[node name="HintLabel" type="Label" parent="CanvasLayer"]
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -250.0
+offset_top = -40.0
+offset_right = 250.0
+offset_bottom = -10.0
+grow_horizontal = 2
+grow_vertical = 0
+text = "←法租界小巷  外滩大街→"
+horizontal_alignment = 1

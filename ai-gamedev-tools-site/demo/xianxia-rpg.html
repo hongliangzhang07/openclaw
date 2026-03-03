@@ -1,0 +1,1273 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>墨痕仙途 · 仙侠RPG</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;600;700&display=swap" rel="stylesheet">
+<script src="js/three.min.js"></script>
+<script src="js/GLTFLoader.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{overflow:hidden;background:#000;font-family:'Noto Serif SC',serif;color:#faf8f5;user-select:none}
+canvas{display:block}
+
+/* ===== LOADING ===== */
+#loading{position:fixed;inset:0;background:linear-gradient(135deg,#1a0a2e,#0d1828);z-index:9999;display:flex;align-items:center;justify-content:center;flex-direction:column;transition:opacity 1.5s}
+#loading.hide{opacity:0;pointer-events:none}
+#loading h1{font-size:2.8rem;letter-spacing:12px;background:linear-gradient(90deg,#ffd700,#ff6600,#ffd700);-webkit-background-clip:text;-webkit-text-fill-color:transparent;text-shadow:0 0 40px rgba(255,215,0,0.3)}
+#loading p{color:#7af;letter-spacing:8px;font-size:0.85rem;margin:8px 0 30px}
+.loader{width:40px;height:40px;border-radius:50%;border:3px solid rgba(255,215,0,0.15);border-top-color:#ffd700;animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ===== CLASS SELECT ===== */
+#class-select{position:fixed;inset:0;background:linear-gradient(135deg,#1a0a2e,#0d1828);z-index:8000;display:none;align-items:center;justify-content:center;flex-direction:column}
+#class-select h2{font-size:1.8rem;color:#ffd700;letter-spacing:6px;margin-bottom:30px}
+.class-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:16px;max-width:500px;padding:0 20px}
+.class-card{background:rgba(255,215,0,0.05);border:2px solid rgba(255,215,0,0.2);border-radius:12px;padding:20px;cursor:pointer;text-align:center;transition:all 0.3s}
+.class-card:hover{border-color:#ffd700;background:rgba(255,215,0,0.1);transform:translateY(-4px)}
+.class-card .icon{font-size:2.5rem;margin-bottom:8px}
+.class-card .cname{font-size:1.1rem;color:#ffd700;letter-spacing:3px}
+.class-card .cdesc{font-size:0.72rem;color:#7af;margin-top:6px;line-height:1.5}
+
+/* ===== HUD ===== */
+#hud{position:fixed;inset:0;z-index:100;pointer-events:none}
+#hud>*{pointer-events:auto}
+.hud-top{position:absolute;top:10px;left:10px;display:flex;align-items:center;gap:10px}
+.hud-avatar{width:48px;height:48px;border-radius:50%;border:2px solid #ffd700;background:linear-gradient(135deg,#2a1a4e,#1a0a3e);display:flex;align-items:center;justify-content:center;font-size:1.5rem}
+.hud-bars{display:flex;flex-direction:column;gap:3px}
+.hud-bar{width:160px;height:14px;background:rgba(0,0,0,0.6);border:1px solid rgba(255,215,0,0.2);border-radius:7px;overflow:hidden;position:relative}
+.hud-bar-fill{height:100%;border-radius:6px;transition:width 0.3s}
+.hud-bar-hp .hud-bar-fill{background:linear-gradient(90deg,#cc2222,#ff4444)}
+.hud-bar-mp .hud-bar-fill{background:linear-gradient(90deg,#2244cc,#4488ff)}
+.hud-bar-exp .hud-bar-fill{background:linear-gradient(90deg,#cc8800,#ffcc00)}
+.hud-bar-text{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:0.55rem;color:#fff;text-shadow:0 1px 2px #000;letter-spacing:1px}
+.hud-info{position:absolute;top:10px;left:230px;display:flex;gap:12px;font-size:0.75rem}
+.hud-info span{color:#ffd700;letter-spacing:1px}
+.hud-realm{color:#7af!important;font-size:0.7rem}
+
+/* ===== MINIMAP ===== */
+#minimap{position:absolute;top:10px;right:10px;width:150px;height:150px;background:rgba(0,0,0,0.5);border:1px solid rgba(255,215,0,0.2);border-radius:8px;overflow:hidden}
+#minimap canvas{width:100%;height:100%}
+
+/* ===== SKILL BAR ===== */
+.skill-bar{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);display:flex;gap:6px;background:rgba(0,0,0,0.5);border:1px solid rgba(255,215,0,0.15);border-radius:10px;padding:6px 10px}
+.skill-slot{width:44px;height:44px;border:2px solid rgba(255,215,0,0.3);border-radius:8px;background:rgba(30,10,50,0.7);display:flex;align-items:center;justify-content:center;font-size:1.4rem;cursor:pointer;position:relative;transition:all 0.2s}
+.skill-slot:hover{border-color:#ffd700;background:rgba(255,215,0,0.1)}
+.skill-slot .skey{position:absolute;top:-8px;right:-4px;font-size:0.5rem;color:#ffd700;background:rgba(0,0,0,0.7);padding:1px 4px;border-radius:3px}
+
+/* ===== DIALOGUE ===== */
+#dialogue{position:fixed;bottom:60px;left:50%;transform:translateX(-50%);width:min(700px,90vw);background:rgba(10,5,20,0.9);border:2px solid rgba(255,215,0,0.4);border-radius:12px;padding:16px 20px;display:none;z-index:200}
+#dialogue .d-name{color:#ffd700;font-size:0.9rem;letter-spacing:3px;margin-bottom:8px;writing-mode:horizontal-tb}
+#dialogue .d-text{color:#e8e0d0;font-size:0.82rem;line-height:1.8;letter-spacing:1px;min-height:40px}
+#dialogue .d-options{margin-top:10px;display:flex;flex-direction:column;gap:6px}
+#dialogue .d-opt{background:rgba(255,215,0,0.08);border:1px solid rgba(255,215,0,0.2);border-radius:6px;padding:6px 12px;cursor:pointer;color:#ffd700;font-size:0.78rem;letter-spacing:1px;transition:all 0.2s}
+#dialogue .d-opt:hover{background:rgba(255,215,0,0.15);border-color:#ffd700}
+#dialogue .d-continue{text-align:right;font-size:0.65rem;color:#7af;margin-top:6px;animation:blink 1s infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:0.3}}
+
+/* ===== BATTLE UI ===== */
+#battle-ui{position:fixed;inset:0;z-index:500;display:none;background:rgba(5,2,15,0.85)}
+.battle-scene{width:100%;height:100%;display:flex;flex-direction:column}
+.battle-top{flex:1;display:flex;align-items:center;justify-content:space-around;padding:20px}
+.battle-enemy{text-align:center}
+.enemy-card{width:180px;padding:16px;background:rgba(80,20,20,0.4);border:2px solid rgba(255,60,60,0.3);border-radius:12px;position:relative}
+.enemy-card .e-icon{font-size:3rem;margin-bottom:8px}
+.enemy-card .e-name{color:#ff6666;font-size:0.9rem;letter-spacing:2px}
+.enemy-card .e-level{color:#aaa;font-size:0.7rem}
+.enemy-hp-bar{width:100%;height:10px;background:rgba(0,0,0,0.5);border-radius:5px;margin-top:8px;overflow:hidden}
+.enemy-hp-fill{height:100%;background:linear-gradient(90deg,#cc2222,#ff4444);border-radius:5px;transition:width 0.4s}
+.battle-player{text-align:center}
+.bp-card{width:180px;padding:16px;background:rgba(20,20,80,0.4);border:2px solid rgba(100,150,255,0.3);border-radius:12px}
+.bp-card .bp-icon{font-size:2.5rem;margin-bottom:6px}
+.bp-card .bp-name{color:#7af;font-size:0.85rem;letter-spacing:2px}
+.bp-bars{margin-top:8px}
+.bp-bar{height:8px;background:rgba(0,0,0,0.5);border-radius:4px;margin:4px 0;overflow:hidden}
+.bp-hp-fill{height:100%;background:linear-gradient(90deg,#cc2222,#ff4444);border-radius:4px;transition:width 0.4s}
+.bp-mp-fill{height:100%;background:linear-gradient(90deg,#2244cc,#4488ff);border-radius:4px;transition:width 0.4s}
+.battle-actions{padding:12px;display:flex;justify-content:center;gap:8px;flex-wrap:wrap}
+.battle-btn{padding:10px 18px;background:rgba(255,215,0,0.08);border:2px solid rgba(255,215,0,0.3);border-radius:8px;color:#ffd700;font-family:inherit;font-size:0.82rem;cursor:pointer;letter-spacing:2px;transition:all 0.2s}
+.battle-btn:hover{background:rgba(255,215,0,0.15);border-color:#ffd700;transform:translateY(-2px)}
+.battle-btn:disabled{opacity:0.4;cursor:default;transform:none}
+.battle-log{position:absolute;top:10px;left:50%;transform:translateX(-50%);max-width:400px;text-align:center}
+.battle-log-msg{color:#ffd700;font-size:0.75rem;letter-spacing:1px;animation:fadeUp 2s forwards;opacity:0}
+@keyframes fadeUp{0%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(-30px)}}
+
+/* ===== DAMAGE FLOAT ===== */
+.dmg-float{position:fixed;z-index:600;font-size:1.5rem;font-weight:700;pointer-events:none;animation:dmgUp 1.2s forwards}
+.dmg-float.crit{font-size:2rem;color:#ff0!important}
+@keyframes dmgUp{0%{opacity:1;transform:translateY(0) scale(1.2)}50%{opacity:1;transform:translateY(-40px) scale(1)}100%{opacity:0;transform:translateY(-70px) scale(0.8)}}
+
+/* ===== INVENTORY / CHARACTER PANEL ===== */
+.panel-overlay{position:fixed;inset:0;z-index:400;background:rgba(5,2,15,0.85);display:none;align-items:center;justify-content:center}
+.panel-box{width:min(600px,92vw);max-height:80vh;background:rgba(20,10,40,0.95);border:2px solid rgba(255,215,0,0.3);border-radius:14px;padding:20px;overflow-y:auto}
+.panel-title{color:#ffd700;font-size:1.1rem;letter-spacing:4px;text-align:center;margin-bottom:16px;border-bottom:1px solid rgba(255,215,0,0.15);padding-bottom:8px}
+.panel-close{position:absolute;top:12px;right:16px;color:#ffd700;font-size:1.2rem;cursor:pointer}
+.equip-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:16px}
+.equip-slot{background:rgba(255,215,0,0.05);border:1px solid rgba(255,215,0,0.15);border-radius:8px;padding:10px;text-align:center;min-height:60px}
+.equip-slot .es-label{font-size:0.6rem;color:#888;letter-spacing:1px}
+.equip-slot .es-item{font-size:0.75rem;margin-top:4px}
+.inv-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.inv-item{background:rgba(255,215,0,0.05);border:1px solid rgba(255,215,0,0.12);border-radius:6px;padding:8px;text-align:center;font-size:0.7rem;cursor:pointer;transition:all 0.2s}
+.inv-item:hover{border-color:#ffd700;background:rgba(255,215,0,0.1)}
+.inv-item .ii-icon{font-size:1.3rem}
+.stat-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin-top:12px}
+.stat-row{display:flex;justify-content:space-between;padding:4px 8px;background:rgba(255,215,0,0.03);border-radius:4px;font-size:0.75rem}
+.stat-row .sl{color:#888}.stat-row .sv{color:#ffd700}
+
+/* ===== QUALITY COLORS ===== */
+.q-white{color:#ccc}.q-green{color:#44cc44}.q-blue{color:#4488ff}.q-purple{color:#aa44ff}.q-orange{color:#ff8800}.q-red{color:#ff2222}
+
+/* ===== DUNGEON ENTER ===== */
+#dungeon-prompt{position:fixed;z-index:150;display:none;pointer-events:auto;cursor:pointer;transform:translate(-50%,-100%)}
+#dungeon-prompt .dp-box{background:linear-gradient(135deg,#8b00ff,#4400aa);color:#ffd700;padding:10px 20px;border-radius:10px;font-size:0.85rem;font-weight:700;letter-spacing:2px;box-shadow:0 4px 20px rgba(139,0,255,0.4);animation:bob 1s ease-in-out infinite}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+
+/* ===== DUNGEON UI ===== */
+#dungeon-ui{position:fixed;inset:0;z-index:300;display:none;background:rgba(5,2,15,0.9)}
+.dungeon-info{position:absolute;top:12px;left:50%;transform:translateX(-50%);color:#ffd700;font-size:0.9rem;letter-spacing:3px}
+.dungeon-floor{position:absolute;top:36px;left:50%;transform:translateX(-50%);color:#7af;font-size:0.75rem;letter-spacing:2px}
+.dungeon-actions{position:absolute;bottom:30px;left:50%;transform:translateX(-50%);display:flex;gap:12px}
+.dungeon-btn{padding:12px 24px;background:rgba(139,0,255,0.15);border:2px solid rgba(139,0,255,0.4);border-radius:8px;color:#ffd700;font-family:inherit;font-size:0.85rem;cursor:pointer;letter-spacing:2px;transition:all 0.2s}
+.dungeon-btn:hover{background:rgba(139,0,255,0.25);border-color:#8b00ff}
+.dungeon-scene{position:absolute;inset:60px 20px 80px;display:flex;align-items:center;justify-content:center;flex-direction:column}
+.dungeon-corridor{font-size:4rem;margin-bottom:20px;opacity:0.6}
+.dungeon-desc{color:#aaa;font-size:0.8rem;letter-spacing:2px;text-align:center}
+
+/* ===== NOTIFICATION ===== */
+.notif{position:fixed;top:60px;left:50%;transform:translateX(-50%);background:rgba(10,5,20,0.8);border:1px solid rgba(255,215,0,0.3);padding:8px 20px;border-radius:8px;font-size:0.8rem;letter-spacing:2px;z-index:700;color:#ffd700;animation:nIn 0.3s ease,nOut 0.3s ease 2.5s forwards;white-space:nowrap}
+@keyframes nIn{from{opacity:0;transform:translateX(-50%) translateY(-10px)}}
+@keyframes nOut{to{opacity:0;transform:translateX(-50%) translateY(-10px)}}
+
+/* ===== MOBILE ===== */
+.m-pad{position:fixed;bottom:80px;left:20px;z-index:120;display:none;pointer-events:auto}
+.m-ring{width:100px;height:100px;border-radius:50%;background:rgba(0,0,0,0.3);border:2px solid rgba(255,215,0,0.15);position:relative;touch-action:none}
+.m-knob{width:36px;height:36px;border-radius:50%;background:rgba(255,215,0,0.25);border:2px solid rgba(255,215,0,0.4);position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);pointer-events:none}
+@media(max-width:768px){.m-pad{display:block}#minimap{width:110px;height:110px}.skill-bar{bottom:8px}.hud-bar{width:120px}}
+</style>
+</head>
+<body>
+<!-- LOADING -->
+<div id="loading"><h1>墨痕仙途</h1><p>仙 侠 世 界 加 载 中</p><div class="loader"></div></div>
+
+<!-- CLASS SELECT -->
+<div id="class-select">
+<h2>选择修炼之道</h2>
+<div class="class-grid">
+<div class="class-card" onclick="selectClass('sword')"><div class="icon">⚔️</div><div class="cname">剑修</div><div class="cdesc">御剑飞行，攻击极高<br>以剑入道，一剑破万法</div></div>
+<div class="class-card" onclick="selectClass('mage')"><div class="icon">🔮</div><div class="cname">法修</div><div class="cdesc">五行法术，范围伤害<br>掌控天地灵力，法力无边</div></div>
+<div class="class-card" onclick="selectClass('healer')"><div class="icon">🌿</div><div class="cname">医修</div><div class="cdesc">回复灵力，持久作战<br>妙手回春，济世救人</div></div>
+<div class="class-card" onclick="selectClass('body')"><div class="icon">💪</div><div class="cname">体修</div><div class="cdesc">血厚防高，近战无敌<br>炼体成圣，金刚不坏</div></div>
+</div>
+</div>
+
+<!-- HUD -->
+<div id="hud" style="display:none">
+<div class="hud-top">
+<div class="hud-avatar" id="hud-avatar">⚔️</div>
+<div class="hud-bars">
+<div class="hud-bar hud-bar-hp"><div class="hud-bar-fill" id="hp-fill" style="width:100%"></div><div class="hud-bar-text" id="hp-text">100/100</div></div>
+<div class="hud-bar hud-bar-mp"><div class="hud-bar-fill" id="mp-fill" style="width:100%"></div><div class="hud-bar-text" id="mp-text">50/50</div></div>
+<div class="hud-bar hud-bar-exp"><div class="hud-bar-fill" id="exp-fill" style="width:0%"></div><div class="hud-bar-text" id="exp-text">0/100</div></div>
+</div>
+</div>
+<div class="hud-info">
+<span id="hud-level">Lv.1</span>
+<span id="hud-realm" class="hud-realm">练气期</span>
+<span id="hud-gold">💰 0</span>
+</div>
+<div id="minimap"><canvas id="minimap-cv" width="300" height="300"></canvas></div>
+<div class="skill-bar" id="skill-bar"></div>
+</div>
+
+<!-- DIALOGUE -->
+<div id="dialogue">
+<div class="d-name" id="d-name"></div>
+<div class="d-text" id="d-text"></div>
+<div class="d-options" id="d-options"></div>
+<div class="d-continue" id="d-continue" style="display:none">▼ 点击继续</div>
+</div>
+
+<!-- BATTLE -->
+<div id="battle-ui">
+<div class="battle-scene">
+<div class="battle-log" id="battle-log"></div>
+<div class="battle-top">
+<div class="battle-enemy"><div class="enemy-card" id="enemy-card"><div class="e-icon" id="e-icon">👹</div><div class="e-name" id="e-name">妖兽</div><div class="e-level" id="e-level">Lv.1</div><div class="enemy-hp-bar"><div class="enemy-hp-fill" id="e-hp-fill" style="width:100%"></div></div></div></div>
+<div class="battle-player"><div class="bp-card"><div class="bp-icon" id="bp-icon">⚔️</div><div class="bp-name" id="bp-name">玩家</div><div class="bp-bars"><div class="bp-bar"><div class="bp-hp-fill" id="bp-hp-fill" style="width:100%"></div></div><div class="bp-bar"><div class="bp-mp-fill" id="bp-mp-fill" style="width:100%"></div></div></div></div></div>
+</div>
+<div class="battle-actions" id="battle-actions"></div>
+</div>
+</div>
+
+<!-- DUNGEON PROMPT -->
+<div id="dungeon-prompt"><div class="dp-box" id="dp-text">进入副本</div></div>
+
+<!-- DUNGEON UI -->
+<div id="dungeon-ui">
+<div class="dungeon-info" id="dg-name">通天塔</div>
+<div class="dungeon-floor" id="dg-floor">第一层</div>
+<div class="dungeon-scene"><div class="dungeon-corridor" id="dg-scene">🏯</div><div class="dungeon-desc" id="dg-desc">幽暗的走廊中弥漫着灵气...</div></div>
+<div class="dungeon-actions" id="dg-actions"></div>
+</div>
+
+<!-- PANELS -->
+<div class="panel-overlay" id="inventory-panel"><div class="panel-box" style="position:relative"><span class="panel-close" onclick="toggleInventory()">✕</span><div class="panel-title">乾坤袋</div><div class="inv-grid" id="inv-grid"></div></div></div>
+<div class="panel-overlay" id="char-panel"><div class="panel-box" style="position:relative"><span class="panel-close" onclick="toggleCharPanel()">✕</span><div class="panel-title">角色信息</div><div class="equip-grid" id="equip-grid"></div><div class="stat-grid" id="stat-grid"></div></div></div>
+
+<!-- MOBILE JOYSTICK -->
+<div class="m-pad" id="m-pad"><div class="m-ring" id="m-ring"><div class="m-knob" id="m-knob"></div></div></div>
+
+<script>
+// ===== GAME DATA =====
+const REALMS = ['练气期','筑基期','金丹期','元婴期','化神期'];
+const REALM_EXP = [0,100,350,800,2000];
+const CLASS_DATA = {
+  sword:{name:'剑修',icon:'⚔️',hp:100,mp:50,atk:18,def:8,spd:12,skills:[
+    {name:'破风剑',icon:'🗡️',dmg:1.5,mp:8,desc:'剑气破空'},
+    {name:'万剑归宗',icon:'⚔️',dmg:2.2,mp:18,desc:'万剑齐发'},
+    {name:'剑意领域',icon:'🌀',dmg:2.8,mp:30,desc:'剑意笼罩天地'}]},
+  mage:{name:'法修',icon:'🔮',hp:80,mp:80,atk:22,def:6,spd:10,skills:[
+    {name:'五行雷',icon:'⚡',dmg:1.6,mp:10,desc:'五行雷法'},
+    {name:'天火焚城',icon:'🔥',dmg:2.5,mp:22,desc:'天火从天而降'},
+    {name:'冰封万里',icon:'❄️',dmg:2.6,mp:28,desc:'冰封天地'}]},
+  healer:{name:'医修',icon:'🌿',hp:90,mp:70,atk:12,def:10,spd:11,skills:[
+    {name:'春风化雨',icon:'💚',dmg:0,mp:12,heal:0.35,desc:'恢复生命'},
+    {name:'毒雾弥漫',icon:'☠️',dmg:1.8,mp:16,desc:'毒雾伤敌'},
+    {name:'生死逆转',icon:'✨',dmg:0,mp:35,heal:0.7,desc:'大幅回复'}]},
+  body:{name:'体修',icon:'💪',hp:140,mp:30,atk:15,def:16,spd:8,skills:[
+    {name:'金刚拳',icon:'👊',dmg:1.4,mp:6,desc:'刚猛一拳'},
+    {name:'铁壁',icon:'🛡️',dmg:0,mp:10,defBuff:2,desc:'防御翻倍一回合'},
+    {name:'霸体冲击',icon:'💥',dmg:2.5,mp:25,desc:'全力一击'}]}
+};
+const EQUIP_SLOTS = ['武器','头盔','衣服','鞋子','饰品','法宝'];
+const QUALITY = {0:'q-white',1:'q-green',2:'q-blue',3:'q-purple',4:'q-orange',5:'q-red'};
+const QUALITY_NAME = ['凡品','良品','精品','极品','仙品','神品'];
+const QUALITY_MULT = [1,1.2,1.5,2,2.8,4];
+
+const ENEMIES = [
+  {name:'灵狐',icon:'🦊',hp:40,atk:8,def:3,exp:15,gold:5,lvl:1},
+  {name:'石魔',icon:'🗿',hp:60,atk:10,def:8,exp:22,gold:8,lvl:2},
+  {name:'毒蛇精',icon:'🐍',hp:50,atk:14,def:4,exp:20,gold:7,lvl:2},
+  {name:'树妖',icon:'🌳',hp:80,atk:12,def:6,exp:28,gold:10,lvl:3},
+  {name:'火鸦',icon:'🐦‍🔥',hp:45,atk:16,def:3,exp:25,gold:9,lvl:3},
+  {name:'冰魄',icon:'👻',hp:55,atk:18,def:5,exp:32,gold:12,lvl:4},
+  {name:'雷兽',icon:'⚡',hp:90,atk:20,def:10,exp:40,gold:15,lvl:5},
+  {name:'玄武',icon:'🐢',hp:200,atk:25,def:20,exp:100,gold:50,lvl:8,boss:true}
+];
+
+const LOOT_TABLE = [
+  {name:'碎铁剑',slot:'武器',icon:'🗡️',q:0,atk:3},
+  {name:'青锋剑',slot:'武器',icon:'⚔️',q:1,atk:6},
+  {name:'玄铁剑',slot:'武器',icon:'⚔️',q:2,atk:12},
+  {name:'布衣',slot:'衣服',icon:'👘',q:0,def:2},
+  {name:'灵纹袍',slot:'衣服',icon:'👘',q:1,def:5},
+  {name:'金丝甲',slot:'衣服',icon:'🥋',q:2,def:10},
+  {name:'草鞋',slot:'鞋子',icon:'👟',q:0,spd:2},
+  {name:'踏云靴',slot:'鞋子',icon:'👢',q:1,spd:5},
+  {name:'铁盔',slot:'头盔',icon:'⛑️',q:0,def:2},
+  {name:'灵玉冠',slot:'头盔',icon:'👑',q:1,def:4,mp:10},
+  {name:'护身符',slot:'饰品',icon:'📿',q:0,hp:15},
+  {name:'灵石坠',slot:'饰品',icon:'💎',q:1,hp:30,mp:10},
+  {name:'聚灵珠',slot:'法宝',icon:'🔮',q:1,atk:4,mp:15},
+  {name:'噬魂幡',slot:'法宝',icon:'🏴',q:2,atk:10,hp:20}
+];
+
+// ===== POI / WORLD DATA =====
+const POIS = [
+  {id:'pearl',name:'通天塔',lore:'东方明珠',tag:'通天秘境·入口',x:15,z:0,h:15.5,icon:'🗼',dungeon:'tongtian'},
+  {id:'jinmao',name:'金茂仙宫',lore:'金茂大厦',tag:'丹药阁',x:40,z:-5,h:9.5,icon:'🏛️'},
+  {id:'swfc',name:'天剑阁',lore:'环球金融中心',tag:'剑修圣地',x:48,z:18,h:11,icon:'⚔️'},
+  {id:'shcenter',name:'凌霄殿',lore:'上海中心',tag:'仙盟总部',x:60,z:35,h:21,icon:'🏙️'},
+  {id:'bund',name:'万国坊',lore:'外滩',tag:'主城·交易所',x:0,z:0,h:3,icon:'🏛️'},
+  {id:'yuyuan',name:'灵园',lore:'豫园',tag:'灵药园',x:-6,z:40,h:2.8,icon:'🏯'}
+];
+
+const DUNGEONS = {
+  tongtian:{name:'通天塔秘境',floors:5,enemies:[0,1,2,3,4],boss:7,icon:'🗼'}
+};
+
+// ===== NPC DATA =====
+const NPCS = [
+  {id:'elder',name:'玄清长老',x:-2,z:5,color:0xffd700,dialogue:[
+    {text:'年轻人，欢迎来到万国坊。这里曾是凡人的繁华之地，如今已被灵气复苏所改变。',next:1},
+    {text:'东方的通天塔中藏有上古秘宝，但危险重重。你若有胆量，可前去一探。',options:[
+      {text:'我这就去！',action:'quest_tongtian'},
+      {text:'我再准备准备',action:'close'}]}]},
+  {id:'merchant',name:'百宝阁·云掌柜',x:-8,z:-3,color:0x44ff88,dialogue:[
+    {text:'客官，本店经营各类灵器法宝，童叟无欺~',options:[
+      {text:'看看商品 (50💰)',action:'shop'},
+      {text:'不了，告辞',action:'close'}]}]},
+  {id:'healer_npc',name:'药仙子',x:5,z:12,color:0xff88cc,dialogue:[
+    {text:'施主面色不佳，让我为你疗伤吧。',options:[
+      {text:'请帮我恢复 (免费)',action:'heal'},
+      {text:'多谢，不必了',action:'close'}]}]},
+  {id:'swordmaster',name:'剑圣·无名',x:48,z:22,color:0x88ccff,dialogue:[
+    {text:'天剑阁乃剑修圣地。剑之一道，在于心诚。',next:1},
+    {text:'若你能通过通天塔的考验，我便传你一式绝学。',action:'close'}]},
+  {id:'storyteller',name:'说书人·墨痕',x:-20,z:32,color:0xffaa44,dialogue:[
+    {text:'话说这上海滩，百年前还是凡人的世界...',next:1},
+    {text:'一夜之间灵气复苏，高楼化仙宫，江河蕴灵脉。世人称之为——墨痕仙途。',action:'close'}]},
+  {id:'guard',name:'守卫·铁山',x:12,z:-8,color:0xaaaaaa,dialogue:[
+    {text:'通天塔最近妖兽横行，进去要小心。实力不够的话，先在外面练练。',action:'close'}]}
+];
+
+// ===== PLAYER STATE =====
+let G = {
+  classId:null, level:1, exp:0, gold:20, realm:0,
+  hp:100, maxHp:100, mp:50, maxMp:50,
+  baseAtk:10, baseDef:5, baseSpd:10,
+  equipment:{武器:null,头盔:null,衣服:null,鞋子:null,饰品:null,法宝:null},
+  inventory:[], quests:{}, dungeonProgress:{},
+  px:0, pz:5, saves:0
+};
+
+function totalStat(s){
+  let v = G['base'+s.charAt(0).toUpperCase()+s.slice(1)]||0;
+  for(let k in G.equipment){let e=G.equipment[k];if(e&&e[s])v+=e[s]*QUALITY_MULT[e.q||0];}
+  return Math.floor(v);
+}
+function getAtk(){return totalStat('atk');}
+function getDef(){return totalStat('def');}
+function getSpd(){return totalStat('spd');}
+
+// ===== AUDIO ENGINE =====
+let audioCtx=null, bgmGain=null, sfxGain=null, bgmInterval=null;
+function initAudio(){
+  audioCtx=new(window.AudioContext||window.webkitAudioContext)();
+  bgmGain=audioCtx.createGain();bgmGain.gain.value=0.12;bgmGain.connect(audioCtx.destination);
+  sfxGain=audioCtx.createGain();sfxGain.gain.value=0.2;sfxGain.connect(audioCtx.destination);
+}
+function playNote(freq,dur,gain,t){
+  if(!audioCtx)return;
+  let o=audioCtx.createOscillator(),g=audioCtx.createGain();
+  o.type='sine';o.frequency.value=freq;
+  g.gain.setValueAtTime(gain||0.1,t||audioCtx.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001,( t||audioCtx.currentTime)+dur);
+  o.connect(g);g.connect(bgmGain);o.start(t||audioCtx.currentTime);o.stop((t||audioCtx.currentTime)+dur);
+}
+// Pentatonic: 宫商角徵羽 = C D E G A
+const PENTA=[262,294,330,392,440,524,588,660,784,880];
+function playBGM(){
+  if(bgmInterval)clearInterval(bgmInterval);
+  let i=0;
+  bgmInterval=setInterval(()=>{
+    if(!audioCtx)return;
+    let n=PENTA[Math.floor(Math.random()*PENTA.length)];
+    playNote(n,0.8,0.06);
+    if(i%4===0)playNote(PENTA[0]*0.5,1.2,0.04);
+    i++;
+  },600);
+}
+function playBattleBGM(){
+  if(bgmInterval)clearInterval(bgmInterval);
+  let i=0;
+  bgmInterval=setInterval(()=>{
+    if(!audioCtx)return;
+    let n=PENTA[Math.floor(Math.random()*PENTA.length)];
+    playNote(n,0.3,0.08);
+    if(i%2===0)playNote(PENTA[Math.floor(Math.random()*5)]*0.5,0.4,0.06);
+    i++;
+  },300);
+}
+function playSFX(type){
+  if(!audioCtx)return;
+  let t=audioCtx.currentTime;
+  if(type==='hit'){playNote(200,0.15,0.15,t);playNote(150,0.1,0.1,t+0.05);}
+  else if(type==='heal'){playNote(523,0.2,0.1,t);playNote(659,0.2,0.1,t+0.1);playNote(784,0.3,0.1,t+0.2);}
+  else if(type==='levelup'){[523,659,784,1047].forEach((f,i)=>playNote(f,0.3,0.12,t+i*0.15));}
+  else if(type==='victory'){[392,523,659,784].forEach((f,i)=>playNote(f,0.4,0.1,t+i*0.2));}
+  else if(type==='death'){playNote(200,0.5,0.12,t);playNote(150,0.5,0.1,t+0.3);}
+}
+
+// ===== THREE.JS SCENE =====
+const scene=new THREE.Scene();
+scene.fog=new THREE.FogExp2(0x1a2a1a,0.0015);
+const camera=new THREE.PerspectiveCamera(50,innerWidth/innerHeight,0.1,800);
+camera.position.set(0,20,60);
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth,innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=1.4;
+document.body.insertBefore(renderer.domElement,document.getElementById('loading'));
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+
+// Sky - mystical dawn/dusk with warm tones
+const skyMat=new THREE.ShaderMaterial({side:THREE.BackSide,
+  vertexShader:'varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
+  fragmentShader:'varying vec3 vP;void main(){float h=normalize(vP).y;vec3 top=vec3(0.05,0.02,0.15);vec3 mid=vec3(0.15,0.08,0.25);vec3 bot=vec3(0.35,0.15,0.2);vec3 c=h>0.15?mix(mid,top,(h-0.15)/0.85):mix(bot,mid,max(0.0,h)/0.15);gl_FragColor=vec4(c,1.0);}'
+});
+scene.add(new THREE.Mesh(new THREE.SphereGeometry(600,32,32),skyMat));
+
+// Lights - bright mystical
+scene.add(new THREE.AmbientLight(0xccbbdd,1.8));
+const moonLight=new THREE.DirectionalLight(0xffeedd,2.0);
+moonLight.position.set(30,50,-20);moonLight.castShadow=true;
+moonLight.shadow.mapSize.set(2048,2048);
+moonLight.shadow.camera.left=-200;moonLight.shadow.camera.right=200;
+moonLight.shadow.camera.top=200;moonLight.shadow.camera.bottom=-200;
+moonLight.shadow.camera.far=500;
+scene.add(moonLight);
+const goldLight=new THREE.PointLight(0xffd700,1.2,200);
+goldLight.position.set(0,30,0);scene.add(goldLight);
+const hemiLight=new THREE.HemisphereLight(0x8899cc,0x445533,1.2);scene.add(hemiLight);
+
+// Ground - dark green/brown earth
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(400,400),
+  new THREE.MeshLambertMaterial({color:0x2a3520}));
+ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
+
+// ===== RIVER (黄浦灵河) =====
+const riverPts=[
+  new THREE.Vector2(-16,-100),new THREE.Vector2(-10,-70),new THREE.Vector2(-4,-40),
+  new THREE.Vector2(2,-20),new THREE.Vector2(5,0),new THREE.Vector2(8,20),
+  new THREE.Vector2(14,40),new THREE.Vector2(22,70),new THREE.Vector2(30,100)
+];
+const RW=2.25;
+function riverOffset(pts,off){
+  var res=[];
+  for(var i=0;i<pts.length;i++){
+    var prev=i>0?pts[i-1]:pts[i],next=i<pts.length-1?pts[i+1]:pts[i];
+    var dx=next.x-prev.x,dy=next.y-prev.y,len=Math.sqrt(dx*dx+dy*dy)||1;
+    res.push(new THREE.Vector2(pts[i].x+(-dy/len)*off,pts[i].y+(dx/len)*off));
+  }return res;
+}
+const riverShape=new THREE.Shape();
+var rLeft=riverOffset(riverPts,RW),rRight=riverOffset(riverPts,-RW);
+riverShape.moveTo(rLeft[0].x,rLeft[0].y);
+for(var i=1;i<rLeft.length;i++)riverShape.lineTo(rLeft[i].x,rLeft[i].y);
+for(var i=rRight.length-1;i>=0;i--)riverShape.lineTo(rRight[i].x,rRight[i].y);
+riverShape.lineTo(rLeft[0].x,rLeft[0].y);
+// Glowing spiritual river
+var riverMesh=new THREE.Mesh(new THREE.ShapeGeometry(riverShape),
+  new THREE.MeshBasicMaterial({color:0x1155aa,transparent:true,opacity:0.8}));
+riverMesh.rotation.x=-Math.PI/2;riverMesh.position.y=0.02;scene.add(riverMesh);
+var riverGlow=new THREE.Mesh(new THREE.ShapeGeometry(riverShape),
+  new THREE.MeshBasicMaterial({color:0x33ccff,transparent:true,opacity:0.2}));
+riverGlow.rotation.x=-Math.PI/2;riverGlow.position.y=0.04;scene.add(riverGlow);
+
+function isInRiver(px,pz){
+  for(var i=0;i<riverPts.length-1;i++){
+    var p0=riverPts[i],p1=riverPts[i+1];
+    if(pz>=p0.y&&pz<=p1.y){var t=(pz-p0.y)/(p1.y-p0.y);return Math.abs(px-(p0.x+(p1.x-p0.x)*t))<RW;}
+  }return false;
+}
+function riverCenterX(pz){
+  for(var i=0;i<riverPts.length-1;i++){
+    var p0=riverPts[i],p1=riverPts[i+1];
+    if(pz>=p0.y&&pz<=p1.y){var t=(pz-p0.y)/(p1.y-p0.y);return p0.x+(p1.x-p0.x)*t;}
+  }return 5;
+}
+
+// Roads
+function mkRoad(x1,z1,x2,z2,w){
+  var dx=x2-x1,dz=z2-z1,len=Math.sqrt(dx*dx+dz*dz);
+  var r=new THREE.Mesh(new THREE.PlaneGeometry(w,len),new THREE.MeshLambertMaterial({color:0x6b6b6b}));
+  r.rotation.x=-Math.PI/2;r.rotation.z=-Math.atan2(dx,dz);
+  r.position.set((x1+x2)/2,0.05,(z1+z2)/2);r.receiveShadow=true;scene.add(r);
+}
+mkRoad(-80,0,8,0,6);mkRoad(-30,-60,-30,60,6);mkRoad(-4,-60,-4,60,5);
+mkRoad(-80,16,8,16,4);mkRoad(-80,40,8,40,4);mkRoad(-16,-60,-16,60,4);
+mkRoad(-44,-60,-44,60,4);mkRoad(8,-20,80,-20,6);mkRoad(8,48,80,48,5);
+mkRoad(8,-15,8,48,4);mkRoad(60,-40,60,60,4);
+
+// Bridge
+var bridgeMesh=new THREE.Mesh(new THREE.BoxGeometry(3,0.4,12),new THREE.MeshLambertMaterial({color:0x8a7a6a}));
+bridgeMesh.position.set(8,0.7,0);scene.add(bridgeMesh);
+function isOnBridge(px,pz){return Math.abs(px-8)<2&&Math.abs(pz)<7;}
+
+// ===== GLB LOADER (player only) =====
+const _gltfLoader=new THREE.GLTFLoader();
+function tickLazyLoad(){}
+
+// ===== PROCEDURAL BUILDINGS =====
+function mkPagoda(x,z,h,color,roofColor){
+  var g=new THREE.Group();
+  var floors=Math.max(2,Math.round(h/2));
+  for(var i=0;i<floors;i++){
+    var fw=Math.max(1,3-i*0.3),fh=h/floors*0.7;
+    var body=new THREE.Mesh(new THREE.BoxGeometry(fw,fh,fw),
+      new THREE.MeshLambertMaterial({color:color||0xc8a882}));
+    body.position.y=i*(h/floors)+fh/2;body.castShadow=true;g.add(body);
+    var rw=fw+0.8-i*0.1,rd=0.3;
+    var roof=new THREE.Mesh(new THREE.ConeGeometry(rw*0.7,rd+0.2,4),
+      new THREE.MeshLambertMaterial({color:roofColor||0x6b2222}));
+    roof.position.y=i*(h/floors)+fh+rd/2;roof.rotation.y=Math.PI/4;roof.castShadow=true;g.add(roof);
+  }
+  var topSpire=new THREE.Mesh(new THREE.ConeGeometry(0.15,1.5,8),
+    new THREE.MeshLambertMaterial({color:0xffd700}));
+  topSpire.position.y=h+0.5;g.add(topSpire);
+  g.position.set(x,0,z);scene.add(g);return g;
+}
+function mkTower(x,z,h,w,color){
+  var g=new THREE.Group();
+  var base=new THREE.Mesh(new THREE.CylinderGeometry(w*0.4,w*0.5,h*0.7,8),
+    new THREE.MeshLambertMaterial({color:color||0xb8a070}));
+  base.position.y=h*0.35;base.castShadow=true;g.add(base);
+  var mid=new THREE.Mesh(new THREE.CylinderGeometry(w*0.3,w*0.4,h*0.2,8),
+    new THREE.MeshLambertMaterial({color:color||0xc8b080}));
+  mid.position.y=h*0.8;mid.castShadow=true;g.add(mid);
+  var top=new THREE.Mesh(new THREE.SphereGeometry(w*0.35,8,8),
+    new THREE.MeshLambertMaterial({color:0xdd3366,emissive:0x881133,emissiveIntensity:0.3}));
+  top.position.y=h*0.95;g.add(top);
+  var spire=new THREE.Mesh(new THREE.ConeGeometry(0.1,2,6),
+    new THREE.MeshLambertMaterial({color:0xffd700}));
+  spire.position.y=h+1;g.add(spire);
+  g.position.set(x,0,z);scene.add(g);return g;
+}
+function mkHall(x,z,w,d,h,color,roofColor){
+  var g=new THREE.Group();
+  var body=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),
+    new THREE.MeshLambertMaterial({color:color||0xc8a882}));
+  body.position.y=h/2;body.castShadow=true;g.add(body);
+  var roof=new THREE.Mesh(new THREE.ConeGeometry(Math.max(w,d)*0.7,h*0.4,4),
+    new THREE.MeshLambertMaterial({color:roofColor||0x6b2222}));
+  roof.position.y=h+h*0.15;roof.rotation.y=Math.PI/4;roof.castShadow=true;g.add(roof);
+  // Pillars
+  [[-w/2+0.15,0,-d/2+0.15],[w/2-0.15,0,-d/2+0.15],[-w/2+0.15,0,d/2-0.15],[w/2-0.15,0,d/2-0.15]].forEach(function(p){
+    var pil=new THREE.Mesh(new THREE.CylinderGeometry(0.1,0.1,h,6),
+      new THREE.MeshLambertMaterial({color:0xaa3333}));
+    pil.position.set(p[0],h/2,p[2]);g.add(pil);
+  });
+  g.position.set(x,0,z);scene.add(g);return g;
+}
+function mkSkyscraper(x,z,h,w,color){
+  var g=new THREE.Group();
+  var body=new THREE.Mesh(new THREE.BoxGeometry(w,h,w),
+    new THREE.MeshLambertMaterial({color:color||0x8899aa}));
+  body.position.y=h/2;body.castShadow=true;g.add(body);
+  // Windows pattern
+  var winMat=new THREE.MeshBasicMaterial({color:0xaaddff,transparent:true,opacity:0.4});
+  for(var i=0;i<Math.floor(h/1.5);i++){
+    var win=new THREE.Mesh(new THREE.PlaneGeometry(w*0.8,0.4),winMat);
+    win.position.set(0,i*1.5+1,w/2+0.01);g.add(win);
+    var win2=win.clone();win2.position.set(0,i*1.5+1,-w/2-0.01);win2.rotation.y=Math.PI;g.add(win2);
+  }
+  var crown=new THREE.Mesh(new THREE.ConeGeometry(w*0.5,2,4),
+    new THREE.MeshLambertMaterial({color:0xffd700,emissive:0xaa8800,emissiveIntensity:0.2}));
+  crown.position.y=h+1;crown.rotation.y=Math.PI/4;g.add(crown);
+  g.position.set(x,0,z);scene.add(g);return g;
+}
+
+// ===== BUILD WORLD =====
+// 通天塔 (Pearl Tower) - iconic tower
+mkTower(15,0,15,3,0xc8a882);
+// 凌霄殿 (Shanghai Center) - tallest
+mkSkyscraper(60,35,20,3.5,0x7788aa);
+// 天剑阁 (SWFC) - sword-shaped
+mkSkyscraper(48,18,16,3,0x8899aa);
+// 金茂仙宫 (Jinmao) - pagoda style
+mkPagoda(40,-5,12,0xc8a060,0x884422);
+// 万国坊 Bund buildings - classical halls
+mkHall(0.5,-6,4,3,4,0xc8b898,0x553333);
+mkHall(0.5,6,4,3,3.5,0xb8a888,0x553333);
+mkHall(0.5,18,5,3,3.5,0xc8b090,0x663333);
+// 灵园 (Yuyuan) - garden pagoda
+mkPagoda(-6,40,4,0xaa8866,0x225533);
+
+// Generic puxi buildings - mix of halls and boxes
+[{x:-8,z:-11,h:2.5},{x:-13,z:-6,h:3},{x:-20,z:-11,h:2.8},{x:-25,z:6,h:3},
+ {x:-34,z:-11,h:2.5},{x:-40,z:-6,h:2.8},{x:-48,z:-11,h:2},{x:-54,z:6,h:2.5},
+ {x:-8,z:20,h:2},{x:-13,z:20,h:2.5},{x:-34,z:20,h:2.5},{x:-48,z:20,h:2}
+].forEach(function(b,i){
+  if(i%3===0)mkHall(b.x,b.z,2.5,2,b.h,0xb8a080,0x663322);
+  else if(i%3===1)mkPagoda(b.x,b.z,b.h,0xc8a882,0x6b2222);
+  else{
+    var bld=new THREE.Mesh(new THREE.BoxGeometry(2,b.h,1.5),
+      new THREE.MeshLambertMaterial({color:0x9a8a7a}));
+    bld.position.set(b.x,b.h/2,b.z);bld.castShadow=true;scene.add(bld);
+  }
+});
+
+// ===== SPIRITUAL PARTICLES (灵气) =====
+const particleCount=300;
+const particleGeo=new THREE.BufferGeometry();
+const pPositions=new Float32Array(particleCount*3);
+const pVelocities=[];
+for(let i=0;i<particleCount;i++){
+  pPositions[i*3]=Math.random()*200-100;
+  pPositions[i*3+1]=Math.random()*30+1;
+  pPositions[i*3+2]=Math.random()*200-100;
+  pVelocities.push({vx:(Math.random()-0.5)*0.02,vy:Math.random()*0.02+0.01,vz:(Math.random()-0.5)*0.02});
+}
+particleGeo.setAttribute('position',new THREE.Float32BufferAttribute(pPositions,3));
+const particleMat=new THREE.PointsMaterial({color:0x88ccff,size:0.3,transparent:true,opacity:0.6,blending:THREE.AdditiveBlending});
+const particles=new THREE.Points(particleGeo,particleMat);
+scene.add(particles);
+
+// Light pillars at POI locations
+POIS.forEach(p=>{
+  const pillarGeo=new THREE.CylinderGeometry(0.3,0.8,p.h+5,8,1,true);
+  const pillarMat=new THREE.MeshBasicMaterial({color:0x8844ff,transparent:true,opacity:0.08,side:THREE.DoubleSide});
+  const pillar=new THREE.Mesh(pillarGeo,pillarMat);
+  pillar.position.set(p.x,(p.h+5)/2,p.z);scene.add(pillar);
+});
+
+// ===== NPC MESHES =====
+const npcMeshes=[];
+NPCS.forEach(npc=>{
+  const g=new THREE.Group();
+  // Glowing capsule body
+  const body=new THREE.Mesh(new THREE.CapsuleGeometry(0.25,0.7,8,12),
+    new THREE.MeshLambertMaterial({color:npc.color,emissive:npc.color,emissiveIntensity:0.3}));
+  body.position.y=0.6;g.add(body);
+  // Head
+  const head=new THREE.Mesh(new THREE.SphereGeometry(0.2,8,8),
+    new THREE.MeshLambertMaterial({color:0xf4c89a}));
+  head.position.y=1.15;g.add(head);
+  // Name tag floating above
+  // Glow ring
+  const ring=new THREE.Mesh(new THREE.RingGeometry(0.6,0.8,16),
+    new THREE.MeshBasicMaterial({color:npc.color,transparent:true,opacity:0.25,side:THREE.DoubleSide}));
+  ring.rotation.x=-Math.PI/2;ring.position.y=0.02;g.add(ring);
+  g.position.set(npc.x,0,npc.z);
+  scene.add(g);
+  npcMeshes.push({group:g,data:npc,body:body,ring:ring});
+});
+
+// ===== PLAYER =====
+const player=new THREE.Group();
+player.position.set(G.px,0,G.pz);
+player.userData={isGLB:false,glbModel:null};
+scene.add(player);
+
+// Load player GLB
+_gltfLoader.load('models/player.glb',function(gltf){
+  var m=gltf.scene,box=new THREE.Box3().setFromObject(m),sz=new THREE.Vector3();box.getSize(sz);
+  var s=1.2/sz.y;m.scale.set(s,s,s);box.setFromObject(m);m.position.y=-box.min.y;
+  m.traverse(c=>{if(c.isMesh)c.castShadow=true;});
+  player.add(m);player.userData.isGLB=true;player.userData.glbModel=m;player.userData.baseY=m.position.y;
+},undefined,function(){
+  // Fallback capsule - visible warm color
+  var fb=new THREE.Mesh(new THREE.CapsuleGeometry(0.25,0.7,8,12),
+    new THREE.MeshLambertMaterial({color:0xff6633,emissive:0xff4400,emissiveIntensity:0.2}));
+  fb.position.y=0.6;player.add(fb);
+  var head=new THREE.Mesh(new THREE.SphereGeometry(0.2,8,8),
+    new THREE.MeshLambertMaterial({color:0xf4c89a}));
+  head.position.y=1.15;player.add(head);
+});
+// Player shadow
+var pShadow=new THREE.Mesh(new THREE.CircleGeometry(0.3,16),
+  new THREE.MeshBasicMaterial({color:0,transparent:true,opacity:0.2}));
+pShadow.rotation.x=-Math.PI/2;pShadow.position.y=0.01;player.add(pShadow);
+
+// ===== INPUT =====
+const keys={};
+let camAngleY=0,isDrag=false,lastMX=0,joyDX=0,joyDZ=0;
+let gameState='loading'; // loading,classSelect,explore,dialogue,battle,dungeon,inventory,charPanel
+addEventListener('keydown',e=>{
+  keys[e.key.toLowerCase()]=true;
+  if(e.key===' '&&gameState==='explore')interactNearest();
+  if(e.key==='i'||e.key==='I')toggleInventory();
+  if(e.key==='c'||e.key==='C')toggleCharPanel();
+  if(e.key==='Escape'){closeAllPanels();}
+});
+addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false;});
+renderer.domElement.addEventListener('mousedown',e=>{isDrag=true;lastMX=e.clientX;});
+addEventListener('mousemove',e=>{if(isDrag){camAngleY+=(e.clientX-lastMX)*0.005;lastMX=e.clientX;}});
+addEventListener('mouseup',()=>isDrag=false);
+renderer.domElement.addEventListener('touchstart',e=>{if(e.touches.length===1)lastMX=e.touches[0].clientX;},{passive:true});
+renderer.domElement.addEventListener('touchmove',e=>{if(e.touches.length===1){camAngleY+=(e.touches[0].clientX-lastMX)*0.005;lastMX=e.touches[0].clientX;}},{passive:true});
+
+// Mobile joystick
+(function(){
+  var ring=document.getElementById('m-ring'),knob=document.getElementById('m-knob');
+  if(!ring)return;var active=false,cx=0,cy=0,R=40;
+  function start(ex,ey){var r=ring.getBoundingClientRect();cx=r.left+r.width/2;cy=r.top+r.height/2;active=true;move(ex,ey);}
+  function move(ex,ey){if(!active)return;var dx=ex-cx,dy=ey-cy,d=Math.sqrt(dx*dx+dy*dy);if(d>R){dx=dx/d*R;dy=dy/d*R;}knob.style.transform='translate(calc(-50% + '+dx+'px), calc(-50% + '+dy+'px))';joyDX=dx/R;joyDZ=dy/R;}
+  function end(){active=false;knob.style.transform='translate(-50%,-50%)';joyDX=0;joyDZ=0;}
+  ring.addEventListener('touchstart',e=>{e.preventDefault();start(e.touches[0].clientX,e.touches[0].clientY);});
+  ring.addEventListener('touchmove',e=>{e.preventDefault();move(e.touches[0].clientX,e.touches[0].clientY);});
+  ring.addEventListener('touchend',e=>{e.preventDefault();end();});
+  ring.addEventListener('touchcancel',end);
+})();
+
+// ===== UTILITY =====
+function notify(t){var n=document.createElement('div');n.className='notif';n.textContent=t;document.body.appendChild(n);setTimeout(()=>n.remove(),3000);}
+function floatDmg(val,color,x,y){
+  var d=document.createElement('div');d.className='dmg-float';d.textContent=val;d.style.color=color||'#ff4444';
+  d.style.left=(x||innerWidth/2)+'px';d.style.top=(y||innerHeight/3)+'px';
+  document.body.appendChild(d);setTimeout(()=>d.remove(),1200);
+}
+
+// ===== CLASS SELECT =====
+window.selectClass=function(cid){
+  G.classId=cid;
+  var cd=CLASS_DATA[cid];
+  G.maxHp=cd.hp;G.hp=cd.hp;G.maxMp=cd.mp;G.mp=cd.mp;
+  G.baseAtk=cd.atk;G.baseDef=cd.def;G.baseSpd=cd.spd;
+  G.inventory.push({...LOOT_TABLE[0],id:Date.now()});
+  document.getElementById('class-select').style.display='none';
+  document.getElementById('hud').style.display='block';
+  document.getElementById('hud-avatar').textContent=cd.icon;
+  gameState='explore';
+  initAudio();playBGM();
+  buildSkillBar();updateHUD();
+  notify('踏入仙途，'+cd.name+'之路开启！');
+};
+
+function buildSkillBar(){
+  var bar=document.getElementById('skill-bar');bar.innerHTML='';
+  var cd=CLASS_DATA[G.classId];
+  // Normal attack
+  var s0=document.createElement('div');s0.className='skill-slot';s0.innerHTML='👊<span class="skey">1</span>';
+  s0.title='普攻';bar.appendChild(s0);
+  cd.skills.forEach((sk,i)=>{
+    var sl=document.createElement('div');sl.className='skill-slot';
+    sl.innerHTML=sk.icon+'<span class="skey">'+(i+2)+'</span>';sl.title=sk.name+' ('+sk.mp+'灵力)';
+    bar.appendChild(sl);
+  });
+  // Defend
+  var sd=document.createElement('div');sd.className='skill-slot';sd.innerHTML='🛡️<span class="skey">5</span>';
+  sd.title='防御';bar.appendChild(sd);
+  // Item
+  var si=document.createElement('div');si.className='skill-slot';si.innerHTML='🎒<span class="skey">6</span>';
+  si.title='背包';si.onclick=()=>toggleInventory();bar.appendChild(si);
+}
+
+// ===== HUD UPDATE =====
+function updateHUD(){
+  document.getElementById('hp-fill').style.width=(G.hp/G.maxHp*100)+'%';
+  document.getElementById('hp-text').textContent=Math.floor(G.hp)+'/'+G.maxHp;
+  document.getElementById('mp-fill').style.width=(G.mp/G.maxMp*100)+'%';
+  document.getElementById('mp-text').textContent=Math.floor(G.mp)+'/'+G.maxMp;
+  var needExp=REALM_EXP[Math.min(G.realm+1,REALM_EXP.length-1)]||9999;
+  document.getElementById('exp-fill').style.width=(G.exp/needExp*100)+'%';
+  document.getElementById('exp-text').textContent=G.exp+'/'+needExp;
+  document.getElementById('hud-level').textContent='Lv.'+G.level;
+  document.getElementById('hud-realm').textContent=REALMS[G.realm]||'化神期';
+  document.getElementById('hud-gold').textContent='💰 '+G.gold;
+}
+
+function addExp(amt){
+  G.exp+=amt;
+  var needExp=REALM_EXP[Math.min(G.realm+1,REALM_EXP.length-1)]||9999;
+  while(G.exp>=needExp&&G.level<50){
+    G.exp-=needExp;G.level++;
+    G.maxHp+=8;G.hp=G.maxHp;G.maxMp+=4;G.mp=G.maxMp;
+    G.baseAtk+=2;G.baseDef+=1;G.baseSpd+=1;
+    playSFX('levelup');notify('🎉 升级！当前 Lv.'+G.level);
+    // Realm check
+    if(G.realm<REALMS.length-1&&G.level>=(G.realm+1)*5){
+      G.realm++;notify('✨ 突破！进入'+REALMS[G.realm]);
+    }
+    needExp=REALM_EXP[Math.min(G.realm+1,REALM_EXP.length-1)]||9999;
+  }
+  updateHUD();
+}
+
+// ===== DIALOGUE SYSTEM =====
+let currentNPC=null,dialogueStep=0;
+function openDialogue(npc){
+  currentNPC=npc;dialogueStep=0;gameState='dialogue';
+  showDialogueStep();
+  document.getElementById('dialogue').style.display='block';
+}
+function showDialogueStep(){
+  var d=currentNPC.dialogue[dialogueStep];if(!d)return closeDialogue();
+  document.getElementById('d-name').textContent=currentNPC.name;
+  document.getElementById('d-text').textContent=d.text;
+  var optEl=document.getElementById('d-options');optEl.innerHTML='';
+  var contEl=document.getElementById('d-continue');
+  if(d.options){
+    contEl.style.display='none';
+    d.options.forEach(opt=>{
+      var btn=document.createElement('div');btn.className='d-opt';btn.textContent=opt.text;
+      btn.onclick=()=>handleDialogueAction(opt.action);optEl.appendChild(btn);
+    });
+  }else if(d.next!==undefined){
+    contEl.style.display='block';
+    document.getElementById('dialogue').onclick=()=>{dialogueStep=d.next;showDialogueStep();};
+  }else if(d.action){
+    contEl.style.display='block';
+    document.getElementById('dialogue').onclick=()=>handleDialogueAction(d.action);
+  }else{
+    contEl.style.display='block';
+    document.getElementById('dialogue').onclick=()=>closeDialogue();
+  }
+}
+function handleDialogueAction(action){
+  if(action==='close')return closeDialogue();
+  if(action==='heal'){G.hp=G.maxHp;G.mp=G.maxMp;playSFX('heal');notify('💚 生命灵力已恢复！');updateHUD();closeDialogue();return;}
+  if(action==='shop'){closeDialogue();doShop();return;}
+  if(action==='quest_tongtian'){G.quests.tongtian=true;notify('📜 接受任务：探索通天塔');closeDialogue();return;}
+  closeDialogue();
+}
+function closeDialogue(){
+  document.getElementById('dialogue').style.display='none';
+  document.getElementById('dialogue').onclick=null;
+  currentNPC=null;gameState='explore';
+}
+
+function doShop(){
+  if(G.gold<50){notify('💰 金币不足！');return;}
+  G.gold-=50;
+  var item={...LOOT_TABLE[Math.floor(Math.random()*LOOT_TABLE.length)],id:Date.now()};
+  G.inventory.push(item);
+  notify('🎁 获得: '+item.icon+' '+item.name);updateHUD();
+}
+
+// ===== INTERACT =====
+function interactNearest(){
+  if(gameState!=='explore')return;
+  // Check NPC
+  for(let nm of npcMeshes){
+    let dx=player.position.x-nm.data.x,dz=player.position.z-nm.data.z;
+    if(Math.sqrt(dx*dx+dz*dz)<3){openDialogue(nm.data);return;}
+  }
+  // Check dungeon
+  for(let p of POIS){
+    if(!p.dungeon)continue;
+    let dx=player.position.x-p.x,dz=player.position.z-p.z;
+    if(Math.sqrt(dx*dx+dz*dz)<5){enterDungeon(p.dungeon);return;}
+  }
+}
+
+// ===== BATTLE SYSTEM =====
+let battleEnemy=null,battleTurn='player',battleDefending=false,battleCallback=null;
+
+function startBattle(enemyIdx,callback){
+  var template=ENEMIES[enemyIdx];
+  var lvlMult=1+G.level*0.1;
+  battleEnemy={...template,hp:Math.floor(template.hp*lvlMult),maxHp:Math.floor(template.hp*lvlMult),
+    atk:Math.floor(template.atk*lvlMult),def:Math.floor(template.def*lvlMult)};
+  battleTurn='player';battleDefending=false;battleCallback=callback;
+  gameState='battle';
+  playBattleBGM();
+  document.getElementById('battle-ui').style.display='block';
+  document.getElementById('e-icon').textContent=template.icon;
+  document.getElementById('e-name').textContent=template.name;
+  document.getElementById('e-level').textContent='Lv.'+template.lvl;
+  updateBattleUI();buildBattleActions();
+}
+
+function updateBattleUI(){
+  document.getElementById('e-hp-fill').style.width=(battleEnemy.hp/battleEnemy.maxHp*100)+'%';
+  document.getElementById('bp-hp-fill').style.width=(G.hp/G.maxHp*100)+'%';
+  document.getElementById('bp-mp-fill').style.width=(G.mp/G.maxMp*100)+'%';
+  document.getElementById('bp-icon').textContent=CLASS_DATA[G.classId].icon;
+  document.getElementById('bp-name').textContent=CLASS_DATA[G.classId].name+' Lv.'+G.level;
+  updateHUD();
+}
+
+function buildBattleActions(){
+  var el=document.getElementById('battle-actions');el.innerHTML='';
+  var cd=CLASS_DATA[G.classId];
+  // Normal attack
+  var b0=document.createElement('button');b0.className='battle-btn';b0.textContent='👊 普攻';
+  b0.onclick=()=>playerAttack(1,0);el.appendChild(b0);
+  // Skills
+  cd.skills.forEach((sk,i)=>{
+    var btn=document.createElement('button');btn.className='battle-btn';
+    btn.textContent=sk.icon+' '+sk.name+' ('+sk.mp+'灵力)';
+    btn.disabled=G.mp<sk.mp;
+    btn.onclick=()=>{
+      if(sk.heal){playerHeal(sk);return;}
+      if(sk.defBuff){playerDefBuff(sk);return;}
+      playerAttack(sk.dmg,sk.mp);
+    };
+    el.appendChild(btn);
+  });
+  // Defend
+  var bd=document.createElement('button');bd.className='battle-btn';bd.textContent='🛡️ 防御';
+  bd.onclick=()=>playerDefend();el.appendChild(bd);
+}
+
+function disableBattleActions(){
+  document.querySelectorAll('.battle-btn').forEach(b=>b.disabled=true);
+}
+
+function playerAttack(mult,mpCost){
+  if(battleTurn!=='player')return;
+  disableBattleActions();
+  G.mp=Math.max(0,G.mp-mpCost);
+  var atk=getAtk();var dmg=Math.max(1,Math.floor(atk*mult-battleEnemy.def*0.5));
+  var crit=Math.random()<0.15;if(crit)dmg=Math.floor(dmg*1.8);
+  battleEnemy.hp=Math.max(0,battleEnemy.hp-dmg);
+  playSFX('hit');
+  floatDmg((crit?'暴击! ':'')+'-'+dmg,'#ff4444',innerWidth*0.3,innerHeight*0.3);
+  updateBattleUI();
+  if(battleEnemy.hp<=0){setTimeout(()=>battleVictory(),600);return;}
+  battleTurn='enemy';setTimeout(()=>enemyTurn(),800);
+}
+
+function playerHeal(sk){
+  if(battleTurn!=='player')return;
+  disableBattleActions();
+  G.mp=Math.max(0,G.mp-sk.mp);
+  var heal=Math.floor(G.maxHp*sk.heal);G.hp=Math.min(G.maxHp,G.hp+heal);
+  playSFX('heal');floatDmg('+'+heal,'#44ff44',innerWidth*0.7,innerHeight*0.3);
+  updateBattleUI();battleTurn='enemy';setTimeout(()=>enemyTurn(),800);
+}
+
+function playerDefBuff(sk){
+  if(battleTurn!=='player')return;
+  disableBattleActions();
+  G.mp=Math.max(0,G.mp-sk.mp);battleDefending=true;
+  floatDmg('防御强化!','#4488ff',innerWidth*0.7,innerHeight*0.3);
+  updateBattleUI();battleTurn='enemy';setTimeout(()=>enemyTurn(),800);
+}
+
+function playerDefend(){
+  if(battleTurn!=='player')return;
+  disableBattleActions();battleDefending=true;
+  floatDmg('防御姿态','#4488ff',innerWidth*0.7,innerHeight*0.3);
+  battleTurn='enemy';setTimeout(()=>enemyTurn(),800);
+}
+
+function enemyTurn(){
+  var def=getDef()*(battleDefending?2.5:1);
+  var dmg=Math.max(1,Math.floor(battleEnemy.atk-def*0.4));
+  G.hp=Math.max(0,G.hp-dmg);battleDefending=false;
+  playSFX('hit');floatDmg('-'+dmg,'#ff8844',innerWidth*0.7,innerHeight*0.5);
+  updateBattleUI();
+  if(G.hp<=0){setTimeout(()=>battleDefeat(),600);return;}
+  battleTurn='player';setTimeout(()=>buildBattleActions(),400);
+}
+
+function battleVictory(){
+  playSFX('victory');
+  var e=battleEnemy;addExp(e.exp);G.gold+=e.gold;
+  notify('⚔️ 胜利！获得 '+e.exp+' 经验, '+e.gold+' 金币');
+  // Loot chance
+  if(Math.random()<0.35){
+    var item={...LOOT_TABLE[Math.floor(Math.random()*LOOT_TABLE.length)],id:Date.now()};
+    G.inventory.push(item);notify('🎁 掉落: '+item.icon+' '+item.name);
+  }
+  endBattle(true);
+}
+
+function battleDefeat(){
+  playSFX('death');notify('💀 战败...恢复至安全区域');
+  G.hp=Math.floor(G.maxHp*0.3);G.mp=Math.floor(G.maxMp*0.3);
+  player.position.set(0,0,5);endBattle(false);
+}
+
+function endBattle(won){
+  document.getElementById('battle-ui').style.display='none';
+  playBGM();updateHUD();
+  if(battleCallback)battleCallback(won);
+  battleCallback=null;gameState='explore';
+}
+
+// ===== DUNGEON SYSTEM =====
+let currentDungeon=null,dungeonFloor=0;
+function enterDungeon(did){
+  var dg=DUNGEONS[did];if(!dg)return;
+  currentDungeon=dg;dungeonFloor=1;gameState='dungeon';
+  document.getElementById('dungeon-ui').style.display='block';
+  showDungeonFloor();
+}
+function showDungeonFloor(){
+  var dg=currentDungeon;
+  document.getElementById('dg-name').textContent=dg.name;
+  document.getElementById('dg-floor').textContent='第'+['一','二','三','四','五'][dungeonFloor-1]+'层 / 共'+dg.floors+'层';
+  var isBoss=dungeonFloor===dg.floors;
+  document.getElementById('dg-scene').textContent=isBoss?'👹':'🏯';
+  document.getElementById('dg-desc').textContent=isBoss?'强大的妖气从前方涌来...BOSS出现了！':'幽暗的走廊中弥漫着灵气...前方似有妖兽出没。';
+  var actEl=document.getElementById('dg-actions');actEl.innerHTML='';
+  var bFight=document.createElement('button');bFight.className='dungeon-btn';
+  bFight.textContent=isBoss?'⚔️ 挑战BOSS':'⚔️ 前进战斗';
+  bFight.onclick=()=>{
+    var eidx=isBoss?dg.boss:dg.enemies[Math.min(dungeonFloor-1,dg.enemies.length-1)];
+    document.getElementById('dungeon-ui').style.display='none';
+    startBattle(eidx,function(won){
+      if(!won){currentDungeon=null;return;}
+      if(dungeonFloor>=dg.floors){
+        notify('🏆 通关 '+dg.name+'！获得丰厚奖励！');
+        G.gold+=100;addExp(80);
+        if(Math.random()<0.6){var item={...LOOT_TABLE[Math.floor(Math.random()*LOOT_TABLE.length)],id:Date.now(),q:Math.min(5,Math.floor(Math.random()*4)+1)};G.inventory.push(item);notify('🎁 获得稀有装备: '+item.icon+' '+item.name);}
+        currentDungeon=null;updateHUD();return;
+      }
+      dungeonFloor++;gameState='dungeon';
+      document.getElementById('dungeon-ui').style.display='block';
+      showDungeonFloor();
+    });
+  };
+  actEl.appendChild(bFight);
+  var bLeave=document.createElement('button');bLeave.className='dungeon-btn';bLeave.textContent='🚪 离开副本';
+  bLeave.onclick=()=>{document.getElementById('dungeon-ui').style.display='none';currentDungeon=null;gameState='explore';};
+  actEl.appendChild(bLeave);
+}
+
+// ===== INVENTORY =====
+function toggleInventory(){
+  var el=document.getElementById('inventory-panel');
+  if(el.style.display==='flex'){el.style.display='none';if(gameState==='inventory')gameState='explore';return;}
+  el.style.display='flex';gameState='inventory';renderInventory();
+}
+function renderInventory(){
+  var grid=document.getElementById('inv-grid');grid.innerHTML='';
+  if(G.inventory.length===0){grid.innerHTML='<div style="grid-column:1/-1;text-align:center;color:#666;padding:20px">空空如也...</div>';return;}
+  G.inventory.forEach((item,idx)=>{
+    var d=document.createElement('div');d.className='inv-item';
+    d.innerHTML='<div class="ii-icon">'+item.icon+'</div><div class="'+(QUALITY[item.q||0])+'">'+item.name+'</div>';
+    d.onclick=()=>useItem(idx);grid.appendChild(d);
+  });
+}
+function useItem(idx){
+  var item=G.inventory[idx];if(!item)return;
+  if(item.slot){
+    // Equip
+    var old=G.equipment[item.slot];
+    G.equipment[item.slot]=item;
+    G.inventory.splice(idx,1);
+    if(old)G.inventory.push(old);
+    // Recalc max hp/mp from equip bonuses
+    var bonusHp=0,bonusMp=0;
+    for(let k in G.equipment){let e=G.equipment[k];if(e){if(e.hp)bonusHp+=e.hp;if(e.mp)bonusMp+=e.mp;}}
+    var cd=CLASS_DATA[G.classId];
+    G.maxHp=cd.hp+G.level*8+bonusHp;G.maxMp=cd.mp+G.level*4+bonusMp;
+    G.hp=Math.min(G.hp,G.maxHp);G.mp=Math.min(G.mp,G.maxMp);
+    notify('✅ 装备: '+item.icon+' '+item.name);
+    updateHUD();renderInventory();
+  }
+}
+
+// ===== CHARACTER PANEL =====
+function toggleCharPanel(){
+  var el=document.getElementById('char-panel');
+  if(el.style.display==='flex'){el.style.display='none';if(gameState==='charPanel')gameState='explore';return;}
+  el.style.display='flex';gameState='charPanel';renderCharPanel();
+}
+function renderCharPanel(){
+  var eg=document.getElementById('equip-grid');eg.innerHTML='';
+  EQUIP_SLOTS.forEach(slot=>{
+    var d=document.createElement('div');d.className='equip-slot';
+    var item=G.equipment[slot];
+    d.innerHTML='<div class="es-label">'+slot+'</div>'+(item?'<div class="es-item '+(QUALITY[item.q||0])+'">'+item.icon+' '+item.name+'</div>':'<div class="es-item" style="color:#555">空</div>');
+    if(item)d.onclick=()=>{G.inventory.push(item);G.equipment[slot]=null;notify('卸下: '+item.name);updateHUD();renderCharPanel();};
+    eg.appendChild(d);
+  });
+  var sg=document.getElementById('stat-grid');sg.innerHTML='';
+  var cd=CLASS_DATA[G.classId];
+  [['职业',cd.name],['境界',REALMS[G.realm]],['等级','Lv.'+G.level],['生命',G.hp+'/'+G.maxHp],
+   ['灵力',G.mp+'/'+G.maxMp],['攻击',getAtk()],['防御',getDef()],['速度',getSpd()],['金币',G.gold]
+  ].forEach(r=>{
+    var d=document.createElement('div');d.className='stat-row';
+    d.innerHTML='<span class="sl">'+r[0]+'</span><span class="sv">'+r[1]+'</span>';sg.appendChild(d);
+  });
+}
+
+function closeAllPanels(){
+  document.getElementById('inventory-panel').style.display='none';
+  document.getElementById('char-panel').style.display='none';
+  if(document.getElementById('dialogue').style.display!=='none')closeDialogue();
+  if(gameState==='inventory'||gameState==='charPanel')gameState='explore';
+}
+
+// ===== MINIMAP =====
+var mmCv=document.getElementById('minimap-cv'),mmCtx=mmCv.getContext('2d');
+function drawMinimap(){
+  var w=mmCv.width,h=mmCv.height;mmCtx.clearRect(0,0,w,h);
+  mmCtx.fillStyle='#0d0520';mmCtx.fillRect(0,0,w,h);
+  var mapL=-80,mapR=80,mapT=-60,mapB=60;
+  function toMM(x,z){return[(x-mapL)/(mapR-mapL)*w,(z-mapT)/(mapB-mapT)*h];}
+  // River
+  mmCtx.strokeStyle='#2244aa';mmCtx.lineWidth=6;mmCtx.lineCap='round';mmCtx.beginPath();
+  riverPts.forEach((p,i)=>{var m=toMM(p.x,p.y);i===0?mmCtx.moveTo(m[0],m[1]):mmCtx.lineTo(m[0],m[1]);});
+  mmCtx.stroke();
+  // POIs
+  POIS.forEach(p=>{var m=toMM(p.x,p.z);mmCtx.fillStyle=p.dungeon?'#8844ff':'#ffd700';mmCtx.beginPath();mmCtx.arc(m[0],m[1],3,0,Math.PI*2);mmCtx.fill();});
+  // NPCs
+  NPCS.forEach(n=>{var m=toMM(n.x,n.z);mmCtx.fillStyle='#44ff88';mmCtx.beginPath();mmCtx.arc(m[0],m[1],2,0,Math.PI*2);mmCtx.fill();});
+  // Player
+  var pp=toMM(player.position.x,player.position.z);
+  mmCtx.fillStyle='#ff4444';mmCtx.beginPath();mmCtx.arc(pp[0],pp[1],4,0,Math.PI*2);mmCtx.fill();
+  mmCtx.strokeStyle='#ff4444';mmCtx.lineWidth=2;mmCtx.beginPath();mmCtx.moveTo(pp[0],pp[1]);
+  mmCtx.lineTo(pp[0]+Math.sin(player.rotation.y)*8,pp[1]-Math.cos(player.rotation.y)*8);mmCtx.stroke();
+}
+
+// ===== SAVE / LOAD =====
+function saveGame(){
+  G.px=player.position.x;G.pz=player.position.z;
+  localStorage.setItem('mohen_save',JSON.stringify(G));notify('💾 存档成功');
+}
+function loadGame(){
+  var s=localStorage.getItem('mohen_save');if(!s)return false;
+  try{var d=JSON.parse(s);Object.assign(G,d);return true;}catch(e){return false;}
+}
+// Auto-save every 60s
+setInterval(()=>{if(gameState==='explore')saveGame();},60000);
+
+// ===== RANDOM ENCOUNTER =====
+let encounterTimer=0;
+function checkEncounter(dt){
+  if(gameState!=='explore')return;
+  encounterTimer+=dt;
+  if(encounterTimer>8){
+    encounterTimer=0;
+    // 15% chance when moving
+    if(Math.random()<0.15){
+      var eidx=Math.min(Math.floor(Math.random()*(G.realm+2)),ENEMIES.length-2);
+      notify('⚠️ 遭遇 '+ENEMIES[eidx].name+'！');
+      setTimeout(()=>startBattle(eidx,null),500);
+    }
+  }
+}
+
+// ===== NPC LABELS (HTML overlay) =====
+function updateNPCLabels(){
+  // Reuse or create label container
+  var container=document.getElementById('npc-labels');
+  if(!container){container=document.createElement('div');container.id='npc-labels';container.style.cssText='position:fixed;inset:0;z-index:90;pointer-events:none';document.body.appendChild(container);}
+  container.innerHTML='';
+  npcMeshes.forEach(nm=>{
+    var dx=player.position.x-nm.data.x,dz=player.position.z-nm.data.z;
+    var dist=Math.sqrt(dx*dx+dz*dz);if(dist>20)return;
+    var pos=new THREE.Vector3(nm.data.x,2,nm.data.z).project(camera);
+    if(pos.z>1)return;
+    var sx=(pos.x*0.5+0.5)*innerWidth,sy=(-pos.y*0.5+0.5)*innerHeight;
+    var div=document.createElement('div');
+    div.style.cssText='position:absolute;left:'+sx+'px;top:'+sy+'px;transform:translate(-50%,-100%);text-align:center';
+    div.innerHTML='<div style="background:rgba(0,0,0,0.6);color:#ffd700;padding:2px 10px;border-radius:6px;font-size:0.72rem;letter-spacing:2px;white-space:nowrap;border:1px solid rgba(255,215,0,0.2)">'+nm.data.name+'</div>';
+    if(dist<3)div.innerHTML+='<div style="font-size:0.6rem;color:#7af;margin-top:2px">按空格对话</div>';
+    container.appendChild(div);
+  });
+}
+
+// ===== POI LABELS & DUNGEON PROMPT =====
+function updatePOILabels(){
+  var dpEl=document.getElementById('dungeon-prompt');dpEl.style.display='none';
+  POIS.forEach(p=>{
+    var dx=player.position.x-p.x,dz=player.position.z-p.z;
+    var dist=Math.sqrt(dx*dx+dz*dz);
+    if(dist<5&&p.dungeon&&gameState==='explore'){
+      var pos=new THREE.Vector3(p.x,p.h+2,p.z).project(camera);
+      if(pos.z<1){
+        var sx=(pos.x*0.5+0.5)*innerWidth,sy=(-pos.y*0.5+0.5)*innerHeight;
+        dpEl.style.display='block';dpEl.style.left=sx+'px';dpEl.style.top=(sy-10)+'px';
+        document.getElementById('dp-text').textContent='⚔️ 进入 '+p.name;
+        dpEl.onclick=()=>enterDungeon(p.dungeon);
+      }
+    }
+  });
+}
+
+// ===== MAIN GAME LOOP =====
+const clock=new THREE.Clock();
+let lazyFrame=0,mmTimer=0,movingFlag=false;
+
+function animate(){
+  requestAnimationFrame(animate);
+  var dt=clock.getDelta(),time=clock.getElapsedTime();
+
+  // Lazy load (disabled - using procedural buildings)
+  // if(++lazyFrame%30===0)tickLazyLoad(camera.position);
+
+  // Only process movement in explore mode
+  if(gameState==='explore'){
+    var dx=0,dz=0;
+    if(keys['w']||keys['arrowup'])dz=-1;
+    if(keys['s']||keys['arrowdown'])dz=1;
+    if(keys['a']||keys['arrowleft'])dx=-1;
+    if(keys['d']||keys['arrowright'])dx=1;
+    if(Math.abs(joyDX)>0.15||Math.abs(joyDZ)>0.15){dx=joyDX;dz=joyDZ;}
+
+    var camDir=new THREE.Vector3(-Math.sin(camAngleY),0,-Math.cos(camAngleY));
+    var camRight=new THREE.Vector3(Math.cos(camAngleY),0,-Math.sin(camAngleY));
+    var moveDir=new THREE.Vector3();
+    moveDir.addScaledVector(camDir,dz);moveDir.addScaledVector(camRight,dx);
+    movingFlag=moveDir.length()>0.1;
+
+    if(movingFlag){
+      moveDir.normalize();var spd=0.18;
+      var nx=player.position.x+moveDir.x*spd,nz=player.position.z+moveDir.z*spd;
+      nx=Math.max(-90,Math.min(80,nx));nz=Math.max(-60,Math.min(70,nz));
+      if(isInRiver(nx,nz)&&!isOnBridge(nx,nz)){
+        var rcx=riverCenterX(nz);nx=nx<rcx?rcx-RW-0.1:rcx+RW+0.1;
+      }
+      player.position.x=nx;player.position.z=nz;
+      player.rotation.y=Math.atan2(moveDir.x,moveDir.z);
+      // Walk animation
+      if(player.userData.isGLB&&player.userData.glbModel){
+        player.userData.glbModel.position.y=player.userData.baseY+Math.abs(Math.sin(time*10))*0.04;
+        player.userData.glbModel.rotation.z=Math.sin(time*10)*0.08;
+      }
+      checkEncounter(dt);
+    }else{
+      // Idle animation
+      if(player.userData.isGLB&&player.userData.glbModel){
+        player.userData.glbModel.position.y=player.userData.baseY+Math.sin(time*2)*0.01;
+        player.userData.glbModel.rotation.z=0;
+      }
+      encounterTimer=0;
+    }
+  }
+
+  // Camera follow
+  var cx=player.position.x+Math.sin(camAngleY)*12;
+  var cz=player.position.z+Math.cos(camAngleY)*12;
+  camera.position.lerp(new THREE.Vector3(cx,8,cz),0.05);
+  camera.lookAt(player.position.x,1.2,player.position.z);
+
+  // Animate particles
+  var posArr=particleGeo.attributes.position.array;
+  for(let i=0;i<particleCount;i++){
+    posArr[i*3]+=pVelocities[i].vx;
+    posArr[i*3+1]+=pVelocities[i].vy;
+    posArr[i*3+2]+=pVelocities[i].vz;
+    if(posArr[i*3+1]>35){posArr[i*3+1]=1;posArr[i*3]=Math.random()*200-100;posArr[i*3+2]=Math.random()*200-100;}
+  }
+  particleGeo.attributes.position.needsUpdate=true;
+  particleMat.opacity=0.4+Math.sin(time)*0.2;
+
+  // River glow
+  riverGlow.material.opacity=0.1+Math.sin(time*2)*0.06;
+
+  // NPC idle animation
+  npcMeshes.forEach((nm,i)=>{
+    nm.body.position.y=0.6+Math.sin(time*2+i)*0.05;
+    nm.ring.material.opacity=0.15+Math.sin(time*3+i)*0.1;
+  });
+
+  // Update labels
+  if(gameState==='explore'){
+    mmTimer+=dt;
+    if(mmTimer>0.15){mmTimer=0;drawMinimap();updateNPCLabels();updatePOILabels();}
+  }
+
+  renderer.render(scene,camera);
+}
+
+// ===== INIT =====
+function initGame(){
+  // Try load save
+  if(loadGame()&&G.classId){
+    document.getElementById('loading').classList.add('hide');
+    setTimeout(()=>{
+      document.getElementById('hud').style.display='block';
+      document.getElementById('hud-avatar').textContent=CLASS_DATA[G.classId].icon;
+      player.position.set(G.px,0,G.pz);
+      gameState='explore';buildSkillBar();updateHUD();
+      initAudio();playBGM();
+      notify('📖 读取存档成功');
+    },1500);
+  }else{
+    // Show class select after loading
+    setTimeout(()=>{
+      document.getElementById('loading').classList.add('hide');
+      setTimeout(()=>{
+        document.getElementById('class-select').style.display='flex';
+        gameState='classSelect';
+      },1500);
+    },2000);
+  }
+}
+
+// Click to init audio context (browser policy)
+document.addEventListener('click',function audioInit(){
+  if(!audioCtx)initAudio();
+  document.removeEventListener('click',audioInit);
+},{once:false});
+
+initGame();
+animate();
+</script>
+
+
+</body>
+</html>

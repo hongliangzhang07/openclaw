@@ -1,0 +1,737 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,user-scalable=no">
+<title>东方明珠 - 室内观光</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+body{overflow:hidden;background:#000;font-family:'Microsoft YaHei',sans-serif;touch-action:none;}
+canvas{display:block;}
+#info{position:absolute;top:10px;left:50%;transform:translateX(-50%);color:#fff;background:rgba(0,0,0,0.6);padding:8px 18px;border-radius:20px;font-size:13px;pointer-events:none;z-index:10;white-space:nowrap;}
+#backBtn{position:absolute;top:15px;left:15px;z-index:20;background:rgba(0,0,0,0.5);color:#fff;border:1px solid rgba(255,255,255,0.3);border-radius:8px;padding:8px 16px;font-size:14px;cursor:pointer;backdrop-filter:blur(4px);}
+#backBtn:hover{background:rgba(255,255,255,0.2);}
+#floorSwitch{position:absolute;top:15px;right:15px;z-index:20;display:flex;gap:6px;}
+#floorSwitch button{background:rgba(0,0,0,0.5);color:#fff;border:1px solid rgba(255,255,255,0.3);border-radius:8px;padding:8px 14px;font-size:13px;cursor:pointer;backdrop-filter:blur(4px);transition:all 0.3s;}
+#floorSwitch button.active{background:rgba(255,180,0,0.6);border-color:#ffb400;}
+#floorSwitch button:hover{background:rgba(255,255,255,0.2);}
+#joystickArea{position:absolute;bottom:30px;left:30px;z-index:20;display:none;}
+#joystickBase{width:120px;height:120px;background:rgba(255,255,255,0.1);border:2px solid rgba(255,255,255,0.3);border-radius:50%;position:relative;}
+#joystickKnob{width:50px;height:50px;background:rgba(255,255,255,0.4);border-radius:50%;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);pointer-events:none;}
+.bubble{position:absolute;background:rgba(0,0,0,0.75);color:#fff;padding:8px 14px;border-radius:12px;font-size:12px;max-width:200px;pointer-events:none;z-index:15;backdrop-filter:blur(4px);border:1px solid rgba(255,255,255,0.15);line-height:1.5;opacity:0;transition:opacity 0.4s;}
+.bubble.visible{opacity:1;}
+.bubble::after{content:'';position:absolute;bottom:-8px;left:50%;transform:translateX(-50%);border-left:8px solid transparent;border-right:8px solid transparent;border-top:8px solid rgba(0,0,0,0.75);}
+#crosshair{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:20px;height:20px;pointer-events:none;z-index:10;opacity:0.4;}
+#crosshair::before,#crosshair::after{content:'';position:absolute;background:#fff;}
+#crosshair::before{width:2px;height:100%;left:50%;transform:translateX(-50%);}
+#crosshair::after{width:100%;height:2px;top:50%;transform:translateY(-50%);}
+@media(max-width:768px){
+  #joystickArea{display:block;}
+  #info{font-size:11px;padding:6px 12px;}
+}
+</style>
+</head>
+<body>
+<div id="info">WASD 移动 · 鼠标拖拽视角 · 切换楼层探索</div>
+<button id="backBtn" onclick="history.back()">← 返回</button>
+<div id="floorSwitch">
+  <button class="active" onclick="switchFloor(0)">观光层</button>
+  <button onclick="switchFloor(1)">旋转餐厅</button>
+</div>
+<div id="joystickArea"><div id="joystickBase"><div id="joystickKnob"></div></div></div>
+<div id="crosshair"></div>
+
+<script src="../js/three.min.js"></script>
+<script>
+// === 全局变量 ===
+var scene, camera, renderer, clock;
+var moveForward=false, moveBackward=false, moveLeft=false, moveRight=false;
+var velocity=new THREE.Vector3(), direction=new THREE.Vector3();
+var euler=new THREE.Euler(0,0,0,'YXZ');
+var isMouseDown=false, prevMouse={x:0,y:0};
+var joystickActive=false, joystickVec={x:0,y:0};
+var currentFloor=0; // 0=观光层, 1=旋转餐厅
+var floorGroups=[];
+var npcs=[];
+var bubbleEls=[];
+var playerHeight=1.7;
+var moveSpeed=5;
+var rotateGroup; // 旋转餐厅旋转组
+
+// === 初始化 ===
+function init(){
+  clock=new THREE.Clock();
+  scene=new THREE.Scene();
+  scene.background=new THREE.Color(0x0a0a1a);
+  scene.fog=new THREE.Fog(0x0a0a1a,30,80);
+
+  camera=new THREE.PerspectiveCamera(70,window.innerWidth/window.innerHeight,0.1,200);
+  camera.position.set(0,playerHeight,0);
+
+  renderer=new THREE.WebGLRenderer({antialias:true});
+  renderer.setSize(window.innerWidth,window.innerHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
+  renderer.shadowMap.enabled=true;
+  renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+  renderer.toneMapping=THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure=0.8;
+  document.body.appendChild(renderer.domElement);
+
+  // 灯光
+  var ambient=new THREE.AmbientLight(0x334466,0.4);
+  scene.add(ambient);
+
+  var hemi=new THREE.HemisphereLight(0x6688cc,0x223344,0.3);
+  scene.add(hemi);
+
+  // 构建两个楼层
+  buildObservationDeck();
+  buildRestaurant();
+
+  // 默认显示观光层
+  switchFloor(0);
+
+  // 事件
+  setupControls();
+  window.addEventListener('resize',onResize);
+  animate();
+}
+
+// === 低多边形材质工具 ===
+function mat(color,opts){
+  var o=opts||{};
+  return new THREE.MeshStandardMaterial({
+    color:color,
+    flatShading:true,
+    transparent:o.transparent||false,
+    opacity:o.opacity!==undefined?o.opacity:1,
+    side:o.side||THREE.FrontSide,
+    metalness:o.metalness||0,
+    roughness:o.roughness!==undefined?o.roughness:0.8,
+    emissive:o.emissive||0x000000,
+    emissiveIntensity:o.emissiveI||0
+  });
+}
+
+// === 观光层 ===
+function buildObservationDeck(){
+  var group=new THREE.Group();
+  group.name='observation';
+  floorGroups.push(group);
+  scene.add(group);
+
+  var R=15; // 大厅半径
+
+  // 地板 - 透明玻璃
+  var floorGeo=new THREE.CircleGeometry(R,32);
+  var floorMat=mat(0x88ccff,{transparent:true,opacity:0.25,side:THREE.DoubleSide,metalness:0.9,roughness:0.1});
+  var floor=new THREE.Mesh(floorGeo,floorMat);
+  floor.rotation.x=-Math.PI/2;
+  floor.position.y=0;
+  group.add(floor);
+
+  // 地板网格线（增强透明感）
+  for(var i=1;i<=3;i++){
+    var ringGeo=new THREE.RingGeometry(i*4-0.05,i*4+0.05,64);
+    var ringMat=mat(0xaaddff,{transparent:true,opacity:0.3});
+    var ring=new THREE.Mesh(ringGeo,ringMat);
+    ring.rotation.x=-Math.PI/2;
+    ring.position.y=0.01;
+    group.add(ring);
+  }
+
+  // 天花板
+  var ceilGeo=new THREE.CircleGeometry(R,32);
+  var ceilMat=mat(0x222233);
+  var ceil=new THREE.Mesh(ceilGeo,ceilMat);
+  ceil.rotation.x=Math.PI/2;
+  ceil.position.y=4;
+  group.add(ceil);
+
+  // 360度玻璃幕墙
+  var wallGeo=new THREE.CylinderGeometry(R,R,4,48,1,true);
+  var wallMat=mat(0x4488cc,{transparent:true,opacity:0.15,side:THREE.DoubleSide,metalness:1,roughness:0});
+  var wall=new THREE.Mesh(wallGeo,wallMat);
+  wall.position.y=2;
+  group.add(wall);
+
+  // 幕墙框架
+  for(var i=0;i<24;i++){
+    var angle=i*Math.PI*2/24;
+    var frameGeo=new THREE.BoxGeometry(0.08,4,0.08);
+    var frameMat=mat(0x666677);
+    var frame=new THREE.Mesh(frameGeo,frameMat);
+    frame.position.set(Math.cos(angle)*R,2,Math.sin(angle)*R);
+    group.add(frame);
+  }
+
+  // 横向框架
+  for(var h=0;h<=4;h+=2){
+    var hRingGeo=new THREE.TorusGeometry(R,0.03,4,48);
+    var hRingMat=mat(0x666677);
+    var hRing=new THREE.Mesh(hRingGeo,hRingMat);
+    hRing.position.y=h;
+    hRing.rotation.x=Math.PI/2;
+    group.add(hRing);
+  }
+
+  // 中央柱
+  var pillarGeo=new THREE.CylinderGeometry(1.2,1.2,4,8);
+  var pillarMat=mat(0x444455,{metalness:0.5,roughness:0.3});
+  var pillar=new THREE.Mesh(pillarGeo,pillarMat);
+  pillar.position.y=2;
+  group.add(pillar);
+
+  // 望远镜 x4
+  var telescopeAngles=[0,Math.PI/2,Math.PI,Math.PI*1.5];
+  for(var i=0;i<telescopeAngles.length;i++){
+    var tg=buildTelescope();
+    var a=telescopeAngles[i];
+    tg.position.set(Math.cos(a)*(R-1.5),0,Math.sin(a)*(R-1.5));
+    tg.rotation.y=-a;
+    group.add(tg);
+  }
+
+  // 观光层灯光
+  var pointLight=new THREE.PointLight(0xffeedd,0.6,30);
+  pointLight.position.set(0,3.5,0);
+  group.add(pointLight);
+
+  // 地面下方城市灯光（透过玻璃地板可见）
+  for(var i=0;i<60;i++){
+    var lx=(Math.random()-0.5)*50;
+    var lz=(Math.random()-0.5)*50;
+    var ly=-5-Math.random()*20;
+    var lGeo=new THREE.BoxGeometry(0.3+Math.random()*0.5,0.1,0.3+Math.random()*0.5);
+    var lc=Math.random()>0.5?0xffaa44:0x44aaff;
+    var lMat=mat(lc,{emissive:lc,emissiveI:1});
+    var lMesh=new THREE.Mesh(lGeo,lMat);
+    lMesh.position.set(lx,ly,lz);
+    group.add(lMesh);
+  }
+
+  // 窗外城市天际线
+  buildCitySkyline(group,R);
+
+  // NPC - 导游
+  var guide=buildNPC(0xff8844,'导游');
+  guide.position.set(3,0,3);
+  guide.userData.messages=['欢迎来到东方明珠观光层！','这里高度263米，可以俯瞰整个上海。','脚下的玻璃地板是全透明的哦！','往窗边走，可以用望远镜看远处的风景。'];
+  guide.userData.msgIndex=0;
+  group.add(guide);
+  npcs.push(guide);
+
+  // NPC - 游客
+  var tourist=buildNPC(0x44aaff,'游客');
+  tourist.position.set(-4,0,-2);
+  tourist.userData.messages=['哇，这里好高啊！','你看那边是不是外滩？','玻璃地板好刺激，不敢往下看…'];
+  tourist.userData.msgIndex=0;
+  group.add(tourist);
+  npcs.push(tourist);
+}
+
+// === 旋转餐厅 ===
+function buildRestaurant(){
+  var group=new THREE.Group();
+  group.name='restaurant';
+  floorGroups.push(group);
+  scene.add(group);
+  var R=14;
+  rotateGroup=new THREE.Group();
+  group.add(rotateGroup);
+
+  // 地板
+  var floorGeo=new THREE.CircleGeometry(R,32);
+  var floorMat=mat(0x332222,{roughness:0.4,metalness:0.1});
+  var fl=new THREE.Mesh(floorGeo,floorMat);
+  fl.rotation.x=-Math.PI/2; fl.receiveShadow=true;
+  group.add(fl);
+
+  // 地毯
+  var carpetGeo=new THREE.CircleGeometry(R-2,32);
+  var carpet=new THREE.Mesh(carpetGeo,mat(0x661133,{roughness:0.9}));
+  carpet.rotation.x=-Math.PI/2; carpet.position.y=0.01;
+  group.add(carpet);
+
+  // 天花板
+  var ceil=new THREE.Mesh(new THREE.CircleGeometry(R,32),mat(0x1a1122));
+  ceil.rotation.x=Math.PI/2; ceil.position.y=3.5;
+  group.add(ceil);
+
+  // 玻璃幕墙
+  var wallGeo=new THREE.CylinderGeometry(R,R,3.5,48,1,true);
+  var wall=new THREE.Mesh(wallGeo,mat(0x112244,{transparent:true,opacity:0.1,side:THREE.DoubleSide,metalness:1,roughness:0}));
+  wall.position.y=1.75; group.add(wall);
+
+  // 中央柱
+  var pillar=new THREE.Mesh(new THREE.CylinderGeometry(1,1,3.5,8),mat(0x333344,{metalness:0.6,roughness:0.2}));
+  pillar.position.y=1.75; group.add(pillar);
+
+  // 圆形餐桌 x6
+  for(var i=0;i<6;i++){
+    var angle=i*Math.PI*2/6, dist=7;
+    var table=buildTable();
+    table.position.set(Math.cos(angle)*dist,0,Math.sin(angle)*dist);
+    rotateGroup.add(table);
+    for(var c=0;c<4;c++){
+      var ca=angle+(c-1.5)*0.15;
+      var cd=dist+(c<2?-1.2:1.2);
+      var chair=buildChair();
+      chair.position.set(Math.cos(ca)*cd,0,Math.sin(ca)*cd);
+      chair.lookAt(Math.cos(angle)*dist,0.5,Math.sin(angle)*dist);
+      rotateGroup.add(chair);
+    }
+  }
+
+  // 吧台
+  var barGroup=new THREE.Group();
+  var barGeo=new THREE.TorusGeometry(3,0.4,6,24,Math.PI);
+  var barMesh=new THREE.Mesh(barGeo,mat(0x553322,{roughness:0.3,metalness:0.2}));
+  barMesh.rotation.x=Math.PI/2; barMesh.position.y=1.1;
+  barGroup.add(barMesh);
+  var barTop=new THREE.Mesh(new THREE.TorusGeometry(3,0.6,4,24,Math.PI),mat(0x222222,{roughness:0.1,metalness:0.8}));
+  barTop.rotation.x=Math.PI/2; barTop.position.y=1.15; barTop.scale.y=0.1;
+  barGroup.add(barTop);
+  for(var i=0;i<5;i++){
+    var ba=Math.PI*0.2+i*Math.PI*0.15;
+    var bottle=buildBottle();
+    bottle.position.set(Math.cos(ba)*2.8,1.3,Math.sin(ba)*2.8);
+    barGroup.add(bottle);
+  }
+  for(var i=0;i<4;i++){
+    var sa=Math.PI*0.25+i*Math.PI*0.17;
+    var stool=buildStool();
+    stool.position.set(Math.cos(sa)*4,0,Math.sin(sa)*4);
+    barGroup.add(stool);
+  }
+  barGroup.position.set(0,0,-3);
+  group.add(barGroup);
+
+  // 灯光
+  var chandelier=new THREE.PointLight(0xffaa66,0.8,20);
+  chandelier.position.set(0,3.2,0); chandelier.castShadow=true;
+  group.add(chandelier);
+  for(var i=0;i<8;i++){
+    var wa=i*Math.PI*2/8;
+    var wl=new THREE.PointLight(0xff8844,0.3,8);
+    wl.position.set(Math.cos(wa)*(R-0.5),2.5,Math.sin(wa)*(R-0.5));
+    group.add(wl);
+  }
+
+  buildNightSkyline(group,R);
+
+  // NPC - 服务员
+  var waiter=buildNPC(0xffffff,'服务员');
+  waiter.position.set(2,0,-4);
+  waiter.userData.messages=['欢迎光临旋转餐厅！','今晚的特色菜是上海本帮红烧肉。','餐厅每两小时旋转一圈，可以欣赏360度夜景。'];
+  waiter.userData.msgIndex=0;
+  group.add(waiter); npcs.push(waiter);
+
+  var diner=buildNPC(0xee6688,'食客');
+  diner.position.set(-5,0,4);
+  diner.userData.messages=['这里的夜景太美了！','你尝过这里的蟹粉小笼包吗？','听说这层楼在慢慢旋转呢。'];
+  diner.userData.msgIndex=0;
+  group.add(diner); npcs.push(diner);
+}
+
+// === 建造工具函数 ===
+function buildTelescope(){
+  var g=new THREE.Group();
+  var legGeo=new THREE.CylinderGeometry(0.02,0.02,1.2,4);
+  var legMat=mat(0x888888,{metalness:0.7});
+  for(var i=0;i<3;i++){
+    var a=i*Math.PI*2/3;
+    var leg=new THREE.Mesh(legGeo,legMat);
+    leg.position.set(Math.cos(a)*0.2,0.6,Math.sin(a)*0.2);
+    leg.rotation.z=Math.cos(a)*0.15; leg.rotation.x=Math.sin(a)*0.15;
+    g.add(leg);
+  }
+  var tube=new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.08,0.6,6),mat(0x333333,{metalness:0.8,roughness:0.2}));
+  tube.position.y=1.2; tube.rotation.x=Math.PI/6; g.add(tube);
+  var eye=new THREE.Mesh(new THREE.SphereGeometry(0.07,6,4),mat(0x222222));
+  eye.position.set(0,1.15,0.2); g.add(eye);
+  return g;
+}
+
+function buildTable(){
+  var g=new THREE.Group();
+  var top=new THREE.Mesh(new THREE.CylinderGeometry(0.9,0.9,0.05,8),mat(0xeeeeee,{roughness:0.2,metalness:0.3}));
+  top.position.y=0.75; g.add(top);
+  var leg=new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.08,0.75,6),mat(0x888888,{metalness:0.6}));
+  leg.position.y=0.375; g.add(leg);
+  var plateGeo=new THREE.CylinderGeometry(0.15,0.15,0.02,8);
+  var plateMat=mat(0xffffff);
+  for(var i=0;i<2;i++){
+    var plate=new THREE.Mesh(plateGeo,plateMat);
+    plate.position.set((i-0.5)*0.4,0.79,0); g.add(plate);
+  }
+  return g;
+}
+
+function buildChair(){
+  var g=new THREE.Group();
+  var sm=mat(0x884444,{roughness:0.6});
+  var seat=new THREE.Mesh(new THREE.BoxGeometry(0.4,0.05,0.4),sm);
+  seat.position.y=0.45; g.add(seat);
+  var back=new THREE.Mesh(new THREE.BoxGeometry(0.4,0.4,0.05),sm);
+  back.position.set(0,0.65,-0.175); g.add(back);
+  var lm=mat(0x666666,{metalness:0.5});
+  var lg=new THREE.CylinderGeometry(0.02,0.02,0.45,4);
+  for(var dx=-1;dx<=1;dx+=2) for(var dz=-1;dz<=1;dz+=2){
+    var l=new THREE.Mesh(lg,lm); l.position.set(dx*0.15,0.225,dz*0.15); g.add(l);
+  }
+  return g;
+}
+
+function buildBottle(){
+  var g=new THREE.Group();
+  var colors=[0x44aa44,0x884422,0xaa4444,0x4444aa,0xaaaa44];
+  var c=colors[Math.floor(Math.random()*colors.length)];
+  var bm=mat(c,{transparent:true,opacity:0.7,metalness:0.3});
+  var body=new THREE.Mesh(new THREE.CylinderGeometry(0.03,0.04,0.2,6),bm);
+  body.position.y=0.1; g.add(body);
+  var neck=new THREE.Mesh(new THREE.CylinderGeometry(0.015,0.025,0.08,6),bm);
+  neck.position.y=0.24; g.add(neck);
+  return g;
+}
+
+function buildStool(){
+  var g=new THREE.Group();
+  var seat=new THREE.Mesh(new THREE.CylinderGeometry(0.2,0.2,0.05,8),mat(0x553333,{roughness:0.5}));
+  seat.position.y=0.7; g.add(seat);
+  var lm=mat(0x888888,{metalness:0.6});
+  var leg=new THREE.Mesh(new THREE.CylinderGeometry(0.03,0.04,0.7,6),lm);
+  leg.position.y=0.35; g.add(leg);
+  var base=new THREE.Mesh(new THREE.CylinderGeometry(0.25,0.25,0.03,8),lm);
+  base.position.y=0.015; g.add(base);
+  return g;
+}
+
+function buildNPC(color,label){
+  var g=new THREE.Group();
+  g.userData.label=label;
+  var body=new THREE.Mesh(new THREE.CylinderGeometry(0.2,0.25,1,6),mat(color));
+  body.position.y=0.7; g.add(body);
+  var head=new THREE.Mesh(new THREE.SphereGeometry(0.2,6,5),mat(0xffcc99));
+  head.position.y=1.4; g.add(head);
+  var eyeGeo=new THREE.SphereGeometry(0.03,4,4);
+  var eyeMat=mat(0x222222);
+  for(var i=-1;i<=1;i+=2){
+    var eye=new THREE.Mesh(eyeGeo,eyeMat);
+    eye.position.set(i*0.08,1.45,0.17); g.add(eye);
+  }
+  var bubble=document.createElement('div');
+  bubble.className='bubble';
+  document.body.appendChild(bubble);
+  g.userData.bubble=bubble;
+  bubbleEls.push({npc:g,el:bubble});
+  return g;
+}
+
+// === 城市天际线（观光层白天） ===
+function buildCitySkyline(group,R){
+  for(var i=0;i<40;i++){
+    var angle=Math.random()*Math.PI*2;
+    var dist=R+5+Math.random()*30;
+    var h=2+Math.random()*15;
+    var w=1+Math.random()*3;
+    var bGeo=new THREE.BoxGeometry(w,h,w);
+    var gray=0.3+Math.random()*0.3;
+    var bMat=mat(new THREE.Color(gray,gray,gray+0.05));
+    var b=new THREE.Mesh(bGeo,bMat);
+    b.position.set(Math.cos(angle)*dist,h/2-3,Math.sin(angle)*dist);
+    group.add(b);
+    // 窗户发光
+    if(Math.random()>0.4){
+      var wGeo=new THREE.BoxGeometry(w+0.01,h*0.8,w+0.01);
+      var wc=Math.random()>0.5?0xffdd88:0x88ccff;
+      var wMat=mat(wc,{emissive:wc,emissiveI:0.3,transparent:true,opacity:0.4});
+      var wM=new THREE.Mesh(wGeo,wMat);
+      wM.position.copy(b.position);
+      group.add(wM);
+    }
+  }
+}
+
+// === 夜景天际线（餐厅） ===
+function buildNightSkyline(group,R){
+  for(var i=0;i<50;i++){
+    var angle=Math.random()*Math.PI*2;
+    var dist=R+4+Math.random()*35;
+    var h=3+Math.random()*20;
+    var w=1+Math.random()*3;
+    var bGeo=new THREE.BoxGeometry(w,h,w);
+    var bMat=mat(0x111122);
+    var b=new THREE.Mesh(bGeo,bMat);
+    b.position.set(Math.cos(angle)*dist,h/2-2,Math.sin(angle)*dist);
+    group.add(b);
+    // 窗户灯光
+    var rows=Math.floor(h/1.5);
+    for(var r=0;r<rows;r++){
+      if(Math.random()>0.4) continue;
+      var wGeo=new THREE.PlaneGeometry(w*0.7,0.4);
+      var wc=[0xffdd66,0xff8844,0x44aaff,0xffffff][Math.floor(Math.random()*4)];
+      var wMat=mat(wc,{emissive:wc,emissiveI:1});
+      var wM=new THREE.Mesh(wGeo,wMat);
+      var wy=h/2-2-h/2+r*1.5+0.75;
+      var side=Math.floor(Math.random()*4);
+      if(side===0) wM.position.set(b.position.x,wy,b.position.z+w/2+0.01);
+      else if(side===1) wM.position.set(b.position.x,wy,b.position.z-w/2-0.01), wM.rotation.y=Math.PI;
+      else if(side===2) wM.position.set(b.position.x+w/2+0.01,wy,b.position.z), wM.rotation.y=Math.PI/2;
+      else wM.position.set(b.position.x-w/2-0.01,wy,b.position.z), wM.rotation.y=-Math.PI/2;
+      group.add(wM);
+    }
+  }
+  // 星空
+  var starGeo=new THREE.BufferGeometry();
+  var starVerts=[];
+  for(var i=0;i<200;i++){
+    var a=Math.random()*Math.PI*2;
+    var el=Math.random()*Math.PI*0.4+0.1;
+    var d=60+Math.random()*30;
+    starVerts.push(Math.cos(a)*Math.cos(el)*d, Math.sin(el)*d, Math.sin(a)*Math.cos(el)*d);
+  }
+  starGeo.setAttribute('position',new THREE.Float32BufferAttribute(starVerts,3));
+  var starMat=new THREE.PointsMaterial({color:0xffffff,size:0.3});
+  group.add(new THREE.Points(starGeo,starMat));
+}
+
+// === 楼层切换 ===
+function switchFloor(idx){
+  currentFloor=idx;
+  for(var i=0;i<floorGroups.length;i++) floorGroups[i].visible=(i===idx);
+  // 重置NPC气泡
+  bubbleEls.forEach(function(b){b.el.classList.remove('visible');});
+  // 重置位置
+  camera.position.set(0,playerHeight,0);
+  euler.set(0,0,0);
+  camera.quaternion.setFromEuler(euler);
+  // 按钮状态
+  var btns=document.querySelectorAll('#floorSwitch button');
+  btns.forEach(function(b,i){b.classList.toggle('active',i===idx);});
+  // 过滤NPC列表
+  npcs.forEach(function(n){n.userData._active=n.parent.visible;});
+}
+
+// === 控制 ===
+function setupControls(){
+  // 键盘
+  document.addEventListener('keydown',function(e){
+    switch(e.code){
+      case 'KeyW':case 'ArrowUp':moveForward=true;break;
+      case 'KeyS':case 'ArrowDown':moveBackward=true;break;
+      case 'KeyA':case 'ArrowLeft':moveLeft=true;break;
+      case 'KeyD':case 'ArrowRight':moveRight=true;break;
+    }
+  });
+  document.addEventListener('keyup',function(e){
+    switch(e.code){
+      case 'KeyW':case 'ArrowUp':moveForward=false;break;
+      case 'KeyS':case 'ArrowDown':moveBackward=false;break;
+      case 'KeyA':case 'ArrowLeft':moveLeft=false;break;
+      case 'KeyD':case 'ArrowRight':moveRight=false;break;
+    }
+  });
+
+  // 鼠标拖拽视角
+  renderer.domElement.addEventListener('mousedown',function(e){
+    isMouseDown=true; prevMouse.x=e.clientX; prevMouse.y=e.clientY;
+  });
+  document.addEventListener('mouseup',function(){isMouseDown=false;});
+  document.addEventListener('mousemove',function(e){
+    if(!isMouseDown) return;
+    var dx=e.clientX-prevMouse.x, dy=e.clientY-prevMouse.y;
+    euler.y-=dx*0.003; euler.x-=dy*0.003;
+    euler.x=Math.max(-Math.PI/2,Math.min(Math.PI/2,euler.x));
+    camera.quaternion.setFromEuler(euler);
+    prevMouse.x=e.clientX; prevMouse.y=e.clientY;
+  });
+
+  // 触屏视角（右半屏）
+  var touchId=null;
+  renderer.domElement.addEventListener('touchstart',function(e){
+    for(var i=0;i<e.changedTouches.length;i++){
+      var t=e.changedTouches[i];
+      if(t.clientX>window.innerWidth*0.4){
+        touchId=t.identifier;
+        prevMouse.x=t.clientX; prevMouse.y=t.clientY;
+      }
+    }
+  },{passive:true});
+  renderer.domElement.addEventListener('touchmove',function(e){
+    for(var i=0;i<e.changedTouches.length;i++){
+      var t=e.changedTouches[i];
+      if(t.identifier===touchId){
+        var dx=t.clientX-prevMouse.x, dy=t.clientY-prevMouse.y;
+        euler.y-=dx*0.004; euler.x-=dy*0.004;
+        euler.x=Math.max(-Math.PI/2,Math.min(Math.PI/2,euler.x));
+        camera.quaternion.setFromEuler(euler);
+        prevMouse.x=t.clientX; prevMouse.y=t.clientY;
+      }
+    }
+  },{passive:true});
+  renderer.domElement.addEventListener('touchend',function(e){
+    for(var i=0;i<e.changedTouches.length;i++){
+      if(e.changedTouches[i].identifier===touchId) touchId=null;
+    }
+  },{passive:true});
+
+  // 虚拟摇杆
+  var jBase=document.getElementById('joystickBase');
+  var jKnob=document.getElementById('joystickKnob');
+  var jRect,jCx,jCy,jTouchId=null;
+  jBase.addEventListener('touchstart',function(e){
+    e.preventDefault();
+    var t=e.changedTouches[0];
+    jTouchId=t.identifier;
+    jRect=jBase.getBoundingClientRect();
+    jCx=jRect.left+jRect.width/2; jCy=jRect.top+jRect.height/2;
+    joystickActive=true;
+    updateJoystick(t.clientX,t.clientY);
+  });
+  document.addEventListener('touchmove',function(e){
+    if(jTouchId===null) return;
+    for(var i=0;i<e.changedTouches.length;i++){
+      if(e.changedTouches[i].identifier===jTouchId){
+        updateJoystick(e.changedTouches[i].clientX,e.changedTouches[i].clientY);
+      }
+    }
+  },{passive:true});
+  document.addEventListener('touchend',function(e){
+    for(var i=0;i<e.changedTouches.length;i++){
+      if(e.changedTouches[i].identifier===jTouchId){
+        jTouchId=null; joystickActive=false;
+        joystickVec.x=0; joystickVec.y=0;
+        jKnob.style.transform='translate(-50%,-50%)';
+      }
+    }
+  });
+  function updateJoystick(cx,cy){
+    var dx=cx-jCx, dy=cy-jCy;
+    var maxR=50;
+    var dist=Math.sqrt(dx*dx+dy*dy);
+    if(dist>maxR){dx=dx/dist*maxR; dy=dy/dist*maxR; dist=maxR;}
+    jKnob.style.transform='translate(calc(-50% + '+dx+'px),calc(-50% + '+dy+'px))';
+    joystickVec.x=dx/maxR; joystickVec.y=dy/maxR;
+  }
+
+  // 点击NPC交互
+  renderer.domElement.addEventListener('click',onClickNPC);
+  renderer.domElement.addEventListener('touchend',function(e){
+    if(e.changedTouches.length===1) onClickNPC(e.changedTouches[0]);
+  });
+}
+
+var raycaster=new THREE.Raycaster();
+var clickMouse=new THREE.Vector2();
+function onClickNPC(e){
+  var cx=e.clientX||e.pageX, cy=e.clientY||e.pageY;
+  clickMouse.x=(cx/window.innerWidth)*2-1;
+  clickMouse.y=-(cy/window.innerHeight)*2+1;
+  raycaster.setFromCamera(clickMouse,camera);
+  raycaster.far=8;
+  for(var i=0;i<npcs.length;i++){
+    var n=npcs[i];
+    if(!n.userData._active&&n.parent&&!n.parent.visible) continue;
+    var hits=raycaster.intersectObjects(n.children,true);
+    if(hits.length>0){
+      var msgs=n.userData.messages;
+      var idx=n.userData.msgIndex;
+      n.userData.bubble.textContent=n.userData.label+'：'+msgs[idx];
+      n.userData.bubble.classList.add('visible');
+      n.userData.msgIndex=(idx+1)%msgs.length;
+      clearTimeout(n.userData._timer);
+      n.userData._timer=setTimeout(function(b){b.classList.remove('visible');}.bind(null,n.userData.bubble),4000);
+      break;
+    }
+  }
+}
+
+// === 窗口缩放 ===
+function onResize(){
+  camera.aspect=window.innerWidth/window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth,window.innerHeight);
+}
+
+// === 动画循环 ===
+function animate(){
+  requestAnimationFrame(animate);
+  var delta=clock.getDelta();
+  if(delta>0.1) delta=0.1;
+
+  // 移动
+  velocity.x=0; velocity.z=0;
+  direction.z=Number(moveForward)-Number(moveBackward);
+  direction.x=Number(moveRight)-Number(moveLeft);
+  // 摇杆输入
+  if(joystickActive){
+    direction.x=joystickVec.x;
+    direction.z=-joystickVec.y;
+  }
+  direction.normalize();
+
+  var forward=new THREE.Vector3(0,0,-1);
+  forward.applyQuaternion(camera.quaternion);
+  forward.y=0; forward.normalize();
+  var right=new THREE.Vector3(1,0,0);
+  right.applyQuaternion(camera.quaternion);
+  right.y=0; right.normalize();
+
+  var move=new THREE.Vector3();
+  move.addScaledVector(forward,direction.z*moveSpeed*delta);
+  move.addScaledVector(right,direction.x*moveSpeed*delta);
+  camera.position.add(move);
+
+  // 边界限制
+  var maxR=currentFloor===0?14:13;
+  var dx=camera.position.x, dz=camera.position.z;
+  var dist=Math.sqrt(dx*dx+dz*dz);
+  if(dist>maxR){
+    camera.position.x=dx/dist*maxR;
+    camera.position.z=dz/dist*maxR;
+  }
+  // 避开中央柱
+  var cDist=Math.sqrt(dx*dx+dz*dz);
+  if(cDist<1.8){
+    camera.position.x=dx/cDist*1.8;
+    camera.position.z=dz/cDist*1.8;
+  }
+  camera.position.y=playerHeight;
+
+  // 旋转餐厅缓慢旋转
+  if(currentFloor===1&&rotateGroup){
+    rotateGroup.rotation.y+=delta*0.02;
+  }
+
+  // 更新NPC气泡位置
+  updateBubbles();
+
+  renderer.render(scene,camera);
+}
+
+function updateBubbles(){
+  var w2=window.innerWidth/2, h2=window.innerHeight/2;
+  for(var i=0;i<bubbleEls.length;i++){
+    var b=bubbleEls[i];
+    if(!b.el.classList.contains('visible')) continue;
+    var npc=b.npc;
+    if(!npc.parent||!npc.parent.visible){b.el.classList.remove('visible');continue;}
+    var pos=new THREE.Vector3(0,1.8,0);
+    npc.localToWorld(pos);
+    pos.project(camera);
+    var sx=pos.x*w2+w2;
+    var sy=-pos.y*h2+h2;
+    if(pos.z>1){b.el.style.display='none';continue;}
+    b.el.style.display='';
+    b.el.style.left=sx+'px';
+    b.el.style.top=(sy-40)+'px';
+    b.el.style.transform='translate(-50%,-100%)';
+  }
+}
+
+// === 启动 ===
+init();
+</script>
+</body>
+</html>

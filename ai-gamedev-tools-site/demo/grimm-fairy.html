@@ -1,0 +1,668 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>魔法森林奇遇记 — 格林童话互动故事</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'PingFang SC','Hiragino Sans GB',sans-serif;background:linear-gradient(135deg,#ffecd2,#fcb69f);min-height:100vh;overflow-x:hidden}
+#title-screen{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;text-align:center;padding:20px;background:linear-gradient(180deg,#87CEEB 0%,#98FB98 60%,#90EE90 100%)}
+#title-screen h1{font-size:2.2em;color:#2d5016;text-shadow:2px 2px 0 #fff;margin-bottom:8px}
+#title-screen .subtitle{font-size:1em;color:#5a8a3c;margin-bottom:30px}
+#title-screen .start-btn{background:linear-gradient(135deg,#ff9a56,#ff6b6b);color:#fff;border:none;padding:14px 40px;border-radius:30px;font-size:1.1em;cursor:pointer;box-shadow:0 4px 15px rgba(255,107,107,0.4);transition:transform 0.2s}
+#title-screen .start-btn:active{transform:scale(0.95)}
+.trees{font-size:3em;margin-bottom:20px}
+#game{display:none;max-width:600px;margin:0 auto;padding:10px;min-height:100vh}
+#top-bar{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;background:rgba(255,255,255,0.8);border-radius:16px;margin-bottom:10px;font-size:0.85em}
+#inventory-bar{display:flex;flex-wrap:wrap;gap:4px}
+.item-tag{background:#fff3e0;padding:2px 8px;border-radius:12px;font-size:0.8em}
+#scene-image{text-align:center;margin:0 auto 10px;overflow:hidden;max-height:240px;position:relative;border-radius:16px}
+#story-card{background:rgba(255,255,255,0.9);border-radius:20px;padding:16px 18px;margin-bottom:10px;box-shadow:0 2px 15px rgba(0,0,0,0.08);min-height:120px}
+#story-text{font-size:1em;line-height:1.9;color:#333}
+#story-text .page{display:none}
+#story-text .page.active{display:block;animation:fadeUp 0.5s ease}
+@keyframes fadeUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+#choices{display:flex;flex-direction:column;gap:10px;margin-top:12px}
+#choices button{background:linear-gradient(135deg,#fff8f0,#ffecd2);border:2px solid #f0d9b5;padding:14px 18px;border-radius:20px;font-size:0.95em;text-align:left;cursor:pointer;transition:transform 0.15s,box-shadow 0.15s,border-color 0.2s;box-shadow:0 3px 12px rgba(0,0,0,0.06);position:relative;overflow:hidden}
+#choices button::before{content:'';position:absolute;top:-2px;right:-2px;width:24px;height:24px;background:linear-gradient(135deg,#ffb347,#ff6b6b);border-radius:0 18px 0 12px;opacity:0.15}
+#choices button::after{content:'\u2728';position:absolute;right:12px;top:50%;transform:translateY(-50%);font-size:0.7em;opacity:0.3;transition:opacity 0.2s}
+#choices button:active{transform:scale(0.96);border-color:#ff9a56;box-shadow:0 2px 8px rgba(255,154,86,0.3)}
+#choices button:active::after{opacity:0.8}
+#choices button .emoji{margin-right:8px;font-size:1.1em}
+.continue-btn{background:linear-gradient(135deg,#ffd3b6,#ffaaa5)!important;text-align:center!important;font-size:0.9em!important;opacity:0.85}
+.ending-box{text-align:center;padding:20px;margin-top:15px}
+.ending-box h2{color:#ff6b6b;margin-bottom:10px}
+.ending-box .restart{background:linear-gradient(135deg,#ff9a56,#ff6b6b);color:#fff;border:none;padding:10px 30px;border-radius:20px;font-size:1em;cursor:pointer;margin-top:15px}
+#toast{position:fixed;top:20px;left:50%;transform:translateX(-50%) translateY(-60px);background:rgba(0,0,0,0.75);color:#fff;padding:8px 20px;border-radius:20px;font-size:0.9em;transition:transform 0.3s;z-index:999;pointer-events:none}
+#toast.show{transform:translateX(-50%) translateY(0)}
+#save-bar{display:flex;gap:6px}
+#save-bar button{background:#fff;border:1px solid #ddd;padding:4px 10px;border-radius:10px;font-size:0.75em;cursor:pointer}
+#music-btn{position:fixed;bottom:15px;right:15px;width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,0.9);border:none;font-size:1.3em;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,0.1);z-index:50}
+@media(max-width:400px){#story-card{padding:12px 14px}#choices button{padding:10px 12px;font-size:0.9em}}
+</style>
+</head>
+<body>
+<div id="title-screen">
+<div class="trees">🌲🏰🌳</div>
+<h1>魔法森林奇遇记</h1>
+<p class="subtitle">一段格林童话世界的奇妙冒险</p>
+<button class="start-btn" onclick="startGame()">✨ 踏入森林 ✨</button>
+</div>
+<div id="game">
+<div id="top-bar">
+<div id="inventory-bar"><span style="font-size:13px;color:#999">🎒 背包空空…</span></div>
+<div id="save-bar"><button onclick="saveGame()">💾</button><button onclick="loadGame()">📂</button></div>
+</div>
+<div id="scene-image"></div>
+<div id="story-card">
+<div id="story-text"></div>
+<div id="choices"></div>
+</div>
+</div>
+<div id="toast"></div>
+<button id="music-btn" onclick="toggleMusic()">♪</button>
+<script>
+var state={node:'start',inventory:[],flags:{}};
+var ITEMS={magic_bread:{name:'魔法面包',emoji:'\uD83C\uDF5E'},golden_apple:{name:'金苹果',emoji:'\uD83C\uDF4E'},frog_tear:{name:'青蛙之泪',emoji:'\uD83D\uDCA7'},magic_potion:{name:'魔法药水',emoji:'\uD83E\uDDEA'},candy_key:{name:'糖果钥匙',emoji:'\uD83C\uDF6D'},forest_map:{name:'森林地图',emoji:'\uD83D\uDDFA'}};
+function showToast(msg){var t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');setTimeout(function(){t.classList.remove('show')},1800)}
+function addItem(id){if(state.inventory.indexOf(id)===-1){state.inventory.push(id);showToast('获得：'+ITEMS[id].emoji+' '+ITEMS[id].name);renderInventory()}}
+function hasItem(id){return state.inventory.indexOf(id)!==-1}
+function setFlag(f){state.flags[f]=true}
+function hasFlag(f){return !!state.flags[f]}
+function renderInventory(){var bar=document.getElementById('inventory-bar');if(state.inventory.length===0){bar.innerHTML='<span style="font-size:13px;color:#999">\uD83C\uDF92 背包空空\u2026</span>';return}bar.innerHTML=state.inventory.map(function(id){var it=ITEMS[id];return '<span class="item-tag">'+it.emoji+' '+it.name+'</span>'}).join('')}
+function saveGame(){try{localStorage.setItem('grimm_save',JSON.stringify(state));showToast('\u2705 已存档')}catch(e){showToast('存档失败')}}
+function loadGame(){try{var d=localStorage.getItem('grimm_save');if(!d){showToast('没有存档');return}state=JSON.parse(d);renderInventory();goTo(state.node)}catch(e){showToast('读档失败')}}
+var NODE_VIDEOS={start:'grimm_forest_video',crossroad:'grimm_forest_video',wolf_bakery:'grimm_wolf_video',help_wolf:'grimm_wolf_video',wolf_secret_recipe:'grimm_wolf_video',wolf_regret:'grimm_wolf_video',wolf_midnight:'grimm_wolf_video',wolf_story:'grimm_wolf_video',wolf_info:'grimm_wolf_video',frog_pond:'grimm_frog_video',frog_cry:'grimm_frog_video',frog_story:'grimm_frog_story_video',frog_kiss:'grimm_frog_story_video',frog_bread:'grimm_frog_video',frog_tear_quest:'grimm_frog_story_video',candy_school:'grimm_candy_video',candy_apple_win:'grimm_golden_apple_video',candy_apple:'grimm_golden_apple_video',candy_apple_fail:'grimm_golden_apple_video',candy_apple_win2:'grimm_golden_apple_video',candy_lesson:'grimm_candy_lesson_video',candy_witch_story:'grimm_candy_video',sleepy_cafe:'grimm_sleeping_video',sleepy_coffee:'grimm_sleeping_video',sleepy_story:'grimm_sleeping_video',rapunzel_salon:'grimm_rapunzel_cut_video',rapunzel_haircut:'grimm_rapunzel_cut_video',rapunzel_story:'grimm_rapunzel_cut_video',elf_market:'grimm_market_video',elf_music:'grimm_market_video',elf_shop:'grimm_elf_shop_video',elf_moonstone:'grimm_moonstone_video',elf_fortune:'grimm_magic_video',ancient_library:'grimm_library_video',library_browse:'grimm_library_video',library_bread_book:'grimm_bread_book_video',moon_lake:'grimm_moon_lake_video',moon_lake_touch:'grimm_moon_lake_video',moon_lake_sing:'grimm_moon_lake_video',moon_lake_letter:'grimm_lake_letter_video',flower_path:'grimm_enter_forest_video',ruby_help:'grimm_ruby_video',ruby_package:'grimm_ruby_video',ruby_backstory:'grimm_ruby_video',ruby_secret_route:'grimm_ruby_video',ruby_lost_letter:'grimm_ruby_video',mushroom_path:'grimm_mushroom_video',herda_shop:'grimm_mushroom_video',find_potion:'grimm_potion_video',potion_browse:'grimm_potion_video',herda_frog:'grimm_potion_video',herda_tear:'grimm_potion_video',snow_shop:'grimm_snow_video',snow_apple:'grimm_snow_video',snow_juice:'grimm_snow_video',snow_quest:'grimm_snow_video',snow_golden:'grimm_golden_apple_video',cat_court:'grimm_cat_judge_video',cat_law:'grimm_cat_judge_video',cat_wolf_case:'grimm_cat_judge_video',magic_tower:'grimm_magic_video',tower_inside:'grimm_magic_video',tower_crystal:'grimm_magic_video',ending_hero:'grimm_ending_video',ending_guardian:'grimm_ending_video',ending_home:'grimm_ending_video',final_ritual:'grimm_feast_video',secret_path:'grimm_magic_video',moonlight_check:'grimm_feast_video'};
+var NODE_IMAGES={
+start:'grimm_hero',flower_path:'grimm_forest',crossroad:'grimm_bridge',
+wolf_bakery:'grimm_wolf_baker',help_wolf:'grimm_wolf_baker',wolf_story:'grimm_wolf',wolf_info:'grimm_village',wolf_secret_recipe:'grimm_wolf_baker',wolf_regret:'grimm_wolf',wolf_midnight:'grimm_night_forest',
+ruby_help:'grimm_redhood_girl',ruby_package:'grimm_redhood',ruby_backstory:'grimm_redhood_girl',ruby_secret_route:'grimm_adventure',
+snow_shop:'grimm_snow_shop',snow_apple:'grimm_snow',snow_juice:'grimm_snow_shop',snow_quest:'grimm_quest',snow_golden:'grimm_treasure',
+frog_pond:'grimm_frog_prince',frog_story:'grimm_frog_prince',frog_kiss:'grimm_frog',frog_bread:'grimm_frog_prince',frog_tear_quest:'grimm_frog',frog_cry:'grimm_frog',
+mushroom_path:'grimm_dark_forest',herda_shop:'grimm_herda',find_potion:'grimm_potion',potion_browse:'grimm_potion',herda_frog:'grimm_herda',herda_tear:'grimm_herda',
+candy_school:'grimm_candy_house',candy_apple:'grimm_candy',candy_apple_win:'grimm_treasure',candy_apple_fail:'grimm_candy',candy_apple_win2:'grimm_candy_house',candy_lesson:'grimm_candy_house',
+sleepy_cafe:'grimm_sleeping',sleepy_coffee:'grimm_sleeping',sleepy_story:'grimm_sleeping',
+rapunzel_salon:'grimm_rapunzel',rapunzel_haircut:'grimm_rapunzel',rapunzel_story:'grimm_rapunzel',
+elf_market:'grimm_market',elf_shop:'grimm_market',elf_moonstone:'grimm_market',elf_music:'grimm_market',elf_fortune:'grimm_market',
+ancient_library:'grimm_library',library_browse:'grimm_library',library_bread_book:'grimm_library',
+moon_lake:'grimm_moon_lake',moon_lake_touch:'grimm_moon_lake',moon_lake_sing:'grimm_moon_lake',moon_lake_letter:'grimm_moon_lake',
+cat_court:'grimm_cat_judge',cat_law:'grimm_cat_judge',cat_wolf_case:'grimm_cat_judge',
+magic_tower:'grimm_tower',tower_inside:'grimm_tower',tower_crystal:'grimm_tower',
+ruby_lost_letter:'grimm_redhood_girl',
+moonlight_check:'grimm_moonlight',final_ritual:'grimm_feast',secret_path:'grimm_magic_circle',
+ending_hero:'grimm_party',ending_guardian:'grimm_magic',ending_home:'grimm_happy_end'
+};
+function showNodeImage(nodeId){
+  var el=document.getElementById('scene-image');
+  var vid=NODE_VIDEOS[nodeId];
+  if(vid){el.innerHTML='<video src="images/'+vid+'.mp4" autoplay loop muted playsinline style="width:100%;display:block;object-fit:cover;max-height:240px;border-radius:16px"></video>';el.style.display='block';return}
+  var img=NODE_IMAGES[nodeId];
+  if(img){el.innerHTML='<img src="images/'+img+'.png" style="width:100%;display:block;object-fit:cover;max-height:240px;border-radius:16px;opacity:0;transition:opacity 0.6s" onload="this.style.opacity=1" alt="">';el.style.display='block'}
+  else{el.style.display='none'}
+}
+var _typeTimer=null;
+function typeText(el,html,cb){
+  if(_typeTimer){clearInterval(_typeTimer);_typeTimer=null}
+  el.onclick=null;
+  el.innerHTML='';
+  el.textContent='';
+  var tmp=document.createElement('div');tmp.innerHTML=html;
+  var plain=tmp.textContent||tmp.innerText||'';
+  var i=0;
+  el.style.minHeight='2em';
+  _typeTimer=setInterval(function(){
+    if(i>=plain.length){clearInterval(_typeTimer);_typeTimer=null;el.innerHTML='<div class="page active">'+html+'</div>';if(cb)cb();return}
+    i+=2;
+    el.textContent=plain.substring(0,i);
+    el.scrollTop=el.scrollHeight;
+  },30);
+  el.onclick=function(){if(_typeTimer){clearInterval(_typeTimer);_typeTimer=null;el.innerHTML='<div class="page active">'+html+'</div>';el.onclick=null;if(cb)cb()}};
+}
+function goTo(nodeId){
+  var node=STORY[nodeId];if(!node){showToast('\u8282\u70B9\u4E22\u5931\uFF1A'+nodeId);return}
+  state.node=nodeId;
+  if(node.item){addItem(node.item);playSound('item')}
+  if(node.flag)setFlag(node.flag);
+  showNodeImage(nodeId);
+  var pages=node.text.split('\n\n');
+  var storyEl=document.getElementById('story-text');
+  var choicesEl=document.getElementById('choices');
+  choicesEl.innerHTML='';
+  var pi=0;
+  function showPage(){
+    var html=fmt(pages[pi]);
+    typeText(storyEl,html,function(){
+      pi++;
+      if(pi<pages.length){showContinue()}else{showChoicesOrEnding(node)}
+    });
+  }
+  function nextPage(){
+    if(pi>=pages.length){showChoicesOrEnding(node);return}
+    showPage();
+  }
+  function showContinue(){
+    choicesEl.innerHTML='';
+    var btn=document.createElement('button');btn.className='continue-btn';btn.textContent='\u25BC \u7EE7\u7EED';
+    btn.onclick=function(){playSound('page');nextPage()};choicesEl.appendChild(btn);
+  }
+  showPage();
+}
+function fmt(t){return t.replace(/\n/g,'<br>')}
+function showChoicesOrEnding(node){
+  var choicesEl=document.getElementById('choices');choicesEl.innerHTML='';
+  if(node.ending){
+    playSound('ending');
+    var box=document.createElement('div');box.className='ending-box';
+    box.innerHTML='<h2>'+node.ending+'</h2><p>'+node.endDesc+'</p><button class="restart" onclick="restartGame()">\uD83D\uDD04 重新开始</button>';
+    choicesEl.appendChild(box);return;
+  }
+  var choices=node.choices||[];
+  choices.forEach(function(c){
+    if(c.need&&!hasItem(c.need))return;
+    if(c.needFlag&&!hasFlag(c.needFlag))return;
+    var btn=document.createElement('button');
+    btn.innerHTML='<span class="emoji">'+(c.emoji||'\u27A1')+'</span>'+c.text;
+    btn.onclick=function(){playSound('click');goTo(c.next)};
+    choicesEl.appendChild(btn);
+  });
+}
+function startGame(){document.getElementById('title-screen').style.display='none';document.getElementById('game').style.display='block';goTo('start')}
+function restartGame(){state={node:'start',inventory:[],flags:{}};renderInventory();goTo('start')}
+var audioCtx,musicOn=false;
+function getAudioCtx(){if(!audioCtx)audioCtx=new(window.AudioContext||window.webkitAudioContext)();return audioCtx}
+function playSound(type){
+  try{var ctx=getAudioCtx();var t=ctx.currentTime;
+  if(type==='click'){
+    var o=ctx.createOscillator();var g=ctx.createGain();o.type='sine';o.frequency.setValueAtTime(880,t);o.frequency.exponentialRampToValueAtTime(1320,t+0.08);g.gain.setValueAtTime(0.12,t);g.gain.exponentialRampToValueAtTime(0.001,t+0.15);o.connect(g);g.connect(ctx.destination);o.start(t);o.stop(t+0.15);
+    var o2=ctx.createOscillator();var g2=ctx.createGain();o2.type='sine';o2.frequency.setValueAtTime(1320,t+0.08);g2.gain.setValueAtTime(0.08,t+0.08);g2.gain.exponentialRampToValueAtTime(0.001,t+0.25);o2.connect(g2);g2.connect(ctx.destination);o2.start(t+0.08);o2.stop(t+0.25)
+  }else if(type==='page'){
+    var o=ctx.createOscillator();var g=ctx.createGain();o.type='triangle';o.frequency.setValueAtTime(600,t);o.frequency.exponentialRampToValueAtTime(800,t+0.1);g.gain.setValueAtTime(0.06,t);g.gain.exponentialRampToValueAtTime(0.001,t+0.12);o.connect(g);g.connect(ctx.destination);o.start(t);o.stop(t+0.12)
+  }else if(type==='item'){
+    [523,659,784,1047].forEach(function(f,i){var o=ctx.createOscillator();var g=ctx.createGain();o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(0.1,t+i*0.1);g.gain.exponentialRampToValueAtTime(0.001,t+i*0.1+0.2);o.connect(g);g.connect(ctx.destination);o.start(t+i*0.1);o.stop(t+i*0.1+0.25)})
+  }else if(type==='ending'){
+    [523,659,784,1047,784,1047,1319].forEach(function(f,i){var o=ctx.createOscillator();var g=ctx.createGain();o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(0.1,t+i*0.15);g.gain.exponentialRampToValueAtTime(0.001,t+i*0.15+0.3);o.connect(g);g.connect(ctx.destination);o.start(t+i*0.15);o.stop(t+i*0.15+0.35)})
+  }}catch(e){}
+}
+function toggleMusic(){if(!audioCtx)audioCtx=new(window.AudioContext||window.webkitAudioContext)();musicOn=!musicOn;document.getElementById('music-btn').textContent=musicOn?'\uD83D\uDD0A':'\u266A';if(musicOn)playMelody()}
+function playMelody(){if(!musicOn||!audioCtx)return;var notes=[523,587,659,698,784,698,659,587];var t=audioCtx.currentTime;notes.forEach(function(f,i){var o=audioCtx.createOscillator();var g=audioCtx.createGain();o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(0.08,t+i*0.4);g.gain.exponentialRampToValueAtTime(0.001,t+i*0.4+0.35);o.connect(g);g.connect(audioCtx.destination);o.start(t+i*0.4);o.stop(t+i*0.4+0.4)});setTimeout(function(){if(musicOn)playMelody()},3500)}
+/* ===== STORY ===== */
+var STORY={
+start:{
+text:'你睁开眼睛，发现自己躺在一片铺满金色落叶的林间空地上。阳光透过树叶洒下斑驳的光影，远处传来鸟鸣和\u2026\u2026烤面包的香味？\n\n一只蝴蝶停在你鼻尖上，仿佛在说：\u201C欢迎来到魔法森林！\u201D你站起身，发现面前有三条小路。',
+choices:[
+{emoji:'\uD83C\uDF5E',text:'跟着面包香味走',next:'wolf_bakery'},
+{emoji:'\uD83C\uDF38',text:'走开满鲜花的小路',next:'flower_path'},
+{emoji:'\uD83C\uDF44',text:'走长满蘑菇的神秘小路',next:'mushroom_path'}
+]},
+wolf_bakery:{
+text:'\u4F60\u5FAA\u7740\u9999\u5473\u6765\u5230\u4E00\u95F4\u53EF\u7231\u7684\u5C0F\u6728\u5C4B\uFF0C\u62DB\u724C\u4E0A\u5199\u7740\u201C\u6C83\u592B\u5148\u751F\u7684\u9762\u5305\u574A\u201D\u3002\u4E00\u53EA\u7A7F\u7740\u56F4\u88D9\u7684\u5927\u7070\u72FC\u6B63\u5BF9\u7740\u70E4\u7BB1\u53F9\u6C14\u3002\n\n\uD83D\uDC3A\u300C\u5509\uFF0C\u53C8\u70E4\u7126\u4E86\u2026\u2026\u6211\u660E\u660E\u5DF2\u7ECF\u6539\u90AA\u5F52\u6B63\u4E86\uFF0C\u4E3A\u4EC0\u4E48\u9762\u5305\u5C31\u662F\u4E0D\u542C\u8BDD\u5462\uFF1F\u300D\n\n\u4ED6\u770B\u5230\u4F60\uFF0C\u773C\u775B\u4E00\u4EAE\uFF1A\u300C\u5C0F\u670B\u53CB\uFF01\u4F60\u613F\u610F\u5E2E\u6211\u8BD5\u8BD5\u65B0\u914D\u65B9\u5417\uFF1F\u300D',
+choices:[
+{emoji:'\uD83D\uDC68\u200D\uD83C\uDF73',text:'帮沃夫先生烤面包',next:'help_wolf'},
+{emoji:'\uD83E\uDD14',text:'先问问他为什么改行',next:'wolf_story'},
+{emoji:'\uD83C\uDF5E',text:'听说你有秘密配方？',next:'wolf_secret_recipe'},
+{emoji:'\uD83D\uDC4B',text:'礼貌告别，继续探索',next:'crossroad'}
+]},
+help_wolf:{
+text:'你卷起袖子，和沃夫先生一起揉面团。他的大爪子总是把面团戳破，你忍不住笑了。\n\n\uD83D\uDC3A「别笑啦！我以前只会\u201C呼\u2014\u2014\u201D地吹房子，现在要学\u201C呼\u2014\u2014\u201D地吹面团发酵，这很难的好吗！」\n\n经过一番努力，金黄的面包终于出炉了！沃夫先生感动得热泪盈眶。',
+item:'magic_bread',
+choices:[
+{emoji:'\uD83D\uDDFA',text:'问沃夫先生森林里还有谁',next:'wolf_info'},
+{emoji:'\uD83C\uDF19',text:'听说你半夜会偷偷做什么？',next:'wolf_midnight'},
+{emoji:'\uD83D\uDEB6',text:'带着面包继续冒险',next:'crossroad'}
+]},
+wolf_story:{
+text:'\uD83D\uDC3A「说来话长\u2026\u2026自从被三只小猪联合投诉之后，我就上了森林法庭。法官\u2014\u2014就是那个穿靴子的猫\u2014\u2014判我社区服务200小时。」\n\n\uD83D\uDC3A「我在社区厨房帮忙时爱上了烘焙！虽然\u2026\u2026技术还不太行。小红帽每次来取快递都会偷偷把我的面包喂给松鼠。」',
+choices:[
+{emoji:'\uD83D\uDC68\u200D\uD83C\uDF73',text:'那我来帮你烤面包吧',next:'help_wolf'},
+{emoji:'\uD83D\uDE22',text:'你后悔以前做的事吗？',next:'wolf_regret'},
+{emoji:'\uD83D\uDC4B',text:'祝你好运，我先走啦',next:'crossroad'}
+]},
+wolf_info:{
+text:'\uD83D\uDC3A「这片森林可热闹了！往东走有白雪公主开的果汁店，不过她好像很怕苹果。往北有个池塘，住着一只总是叹气的青蛙。」\n\n\uD83D\uDC3A「对了，森林深处有个甜品学校，是两个小鬼头开的。还有赫尔达奶奶的药水铺\u2014\u2014不过她记性不太好，别被她搞混了药水！」',
+choices:[
+{emoji:'\uD83C\uDF4E',text:'去白雪公主的果汁店',next:'snow_shop'},
+{emoji:'\uD83D\uDC38',text:'去池塘找那只青蛙',next:'frog_pond'},
+{emoji:'\uD83C\uDFE0',text:'去甜品学校',next:'candy_school'}
+]},
+flower_path:{
+text:'鲜花小路两旁开满了会唱歌的雏菊。你正陶醉其中，突然一个红色身影\u201C嗖\u201D地从你身边跑过！\n\n\uD83E\uDDD2「让一让让一让！快递来啦！」\n\n是一个穿红斗篷的女孩，背着一个巨大的包裹。她突然停下来看着你。\n\n\uD83E\uDDD2「咦？你不是森林居民吧？迷路了？」',
+choices:[
+{emoji:'\uD83D\uDE22',text:'是的，我迷路了\u2026',next:'ruby_help'},
+{emoji:'\uD83D\uDCE6',text:'你背的是什么包裹？',next:'ruby_package'},
+{emoji:'\uD83E\uDDD2',text:'你就是小红帽吗？讲讲你的故事吧',next:'ruby_backstory'}
+]},
+ruby_help:{
+text:'\uD83E\uDDD2「别担心！我是小红帽\u00B7露比，魔法森林第一快递员！这片森林我闭着眼都能走。」\n\n她从口袋里掏出一张皱巴巴的地图：「给你这个！虽然有点旧，但上面标了所有重要地点。」\n\n\uD83E\uDDD2「对了，如果你遇到一只穿围裙的大灰狼，别怕！他现在是好人啦。」',
+item:'forest_map',
+choices:[
+{emoji:'\uD83D\uDCE6',text:'你的包裹要送去哪里？',next:'ruby_package'},
+{emoji:'\uD83D\uDDFA',text:'谢谢！按地图去探索',next:'crossroad'},
+{emoji:'\uD83D\uDCAC',text:'你送过最特别的包裹是什么？',next:'ruby_lost_letter'}
+]},
+ruby_package:{
+text:'\uD83E\uDDD2「这个包裹要送给青蛙王子弗洛格！是他从\u2018童话购物网\u2019上买的东西。据说是什么解除诅咒的道具？」\n\n露比挠挠头：「不过我找不到他的池塘了\u2026\u2026最近森林里的路老是会自己变来变去。要不你帮我送？我还有十七个包裹要送呢！」',
+choices:[
+{emoji:'\uD83D\uDC38',text:'好的，我帮你送！',next:'frog_pond'},
+{emoji:'\uD83D\uDDFA',text:'我先四处看看再说',next:'crossroad'}
+]},
+mushroom_path:{
+text:'蘑菇小路越走越暗，巨大的蘑菇像雨伞一样遮住了天空。你有点害怕，但突然看到蘑菇丛中有一间亮着紫色灯光的小屋。\n\n门口的招牌写着：\u201C赫尔达奶奶的魔法药水铺\u2014\u2014包治百病（大概）\u201D\n\n一个戴尖帽子的老奶奶正在门口浇花，花盆里种的是\u2026\u2026会发光的水晶花？',
+choices:[
+{emoji:'\uD83E\uDDD9\u200D\u2640\uFE0F',text:'和赫尔达奶奶打招呼',next:'herda_shop'},
+{emoji:'\uD83D\uDEB6',text:'有点怕怕，绕路走',next:'crossroad'}
+]},
+herda_shop:{
+text:'\uD83E\uDDD9\u200D\u2640\uFE0F「哎呀，是客人！还是\u2026\u2026等等，你是来修水管的吗？不对，今天是周三，修水管的是周五来\u2026\u2026」\n\n赫尔达奶奶推了推厚厚的眼镜，仔细看着你。\n\n\uD83E\uDDD9\u200D\u2640\uFE0F「哦！你是个迷路的孩子！我有一瓶\u2018回家药水\u2019\u2026\u2026放在哪里了呢？」',
+choices:[
+{emoji:'\uD83D\uDD0D',text:'帮奶奶找回家药水',next:'find_potion'},
+{emoji:'\uD83E\uDDEA',text:'先看看有什么有趣的药水',next:'potion_browse'}
+]},
+find_potion:{
+text:'你帮赫尔达奶奶翻遍了整个药水铺。架子上摆满了五颜六色的瓶子：\u201C变大药水\u201D\u201C变小药水\u201D\u201C让头发变成意大利面药水\u201D\u2026\u2026\n\n\uD83E\uDDD9\u200D\u2640\uFE0F「啊，找到了！不对，这是\u2018让人打嗝放彩虹\u2019的\u2026\u2026」\n\n最终你在一个落满灰尘的角落找到了回家药水！奶奶还送了你一瓶魔法药水作为感谢。',
+item:'magic_potion',
+choices:[
+{emoji:'\uD83C\uDFE0',text:'谢谢奶奶！去其他地方看看',next:'crossroad'},
+{emoji:'\uD83D\uDC38',text:'问奶奶认不认识青蛙王子',next:'herda_frog'}
+]},
+potion_browse:{
+text:'你好奇地看着架子上的药水。赫尔达奶奶热情地介绍：\n\n\uD83E\uDDD9\u200D\u2640\uFE0F「这瓶能让你飞三分钟\u2014\u2014上次有个客人忘了只有三分钟，在天上吓得大哭。这瓶能让你和动物说话，不过副作用是你也会学动物叫一整天。」\n\n\uD83E\uDDD9\u200D\u2640\uFE0F「哦对了，如果你要找回家的路，我这里有瓶特别的药水\u2026\u2026如果我能想起来放哪了的话。」',
+choices:[
+{emoji:'\uD83D\uDD0D',text:'帮奶奶找回家药水',next:'find_potion'},
+{emoji:'\uD83D\uDC4B',text:'谢谢奶奶，我先走了',next:'crossroad'}
+]},
+herda_frog:{
+text:'\uD83E\uDDD9\u200D\u2640\uFE0F「青蛙王子？当然认识！那个可怜的孩子，好不容易被公主亲了一口变回人类，结果又被一个路过的实习巫师不小心变回去了。」\n\n\uD83E\uDDD9\u200D\u2640\uFE0F「解咒需要三样东西：真心烤制的面包、不含恐惧的苹果，还有\u2026\u2026第三样是什么来着？算了，你去问问他自己吧！」',
+choices:[
+{emoji:'\uD83D\uDC38',text:'去找青蛙王子',next:'frog_pond'},
+{emoji:'\uD83D\uDDFA',text:'先收集材料再去',next:'crossroad'}
+]},
+crossroad:{
+text:'你来到森林中央的大十字路口。一根歪歪扭扭的路标上写着好几个方向，比你上次来的时候多了几块新牌子：\n\n\u2192 沃夫面包坊\n\u2192 白雪公主果汁店\n\u2192 青蛙池塘\n\u2192 糖果甜品学校\n\u2192 赫尔达药水铺\n\u2192 睡美人咖啡馆 \u2728NEW\n\u2192 长发公主理发店 \u2728NEW\n\u2192 精灵市集 \u2728NEW\n\u2192 古老图书馆 \u2728NEW\n\n路标下面还有一行小字：\u201C如果你集齐了所有材料，请前往月光空地。\u201D',
+choices:[
+{emoji:'\uD83C\uDF5E',text:'\u53BB\u6C83\u592B\u9762\u5305\u574A',next:'wolf_bakery'},
+{emoji:'\uD83C\uDF4E',text:'\u53BB\u767D\u96EA\u516C\u4E3B\u679C\u6C41\u5E97',next:'snow_shop'},
+{emoji:'\uD83D\uDC38',text:'\u53BB\u9752\u86D9\u6C60\u5858',next:'frog_pond'},
+{emoji:'\uD83C\uDFE0',text:'\u53BB\u7CD6\u679C\u751C\u54C1\u5B66\u6821',next:'candy_school'},
+{emoji:'\uD83E\uDDD9\u200D\u2640\uFE0F',text:'\u53BB\u8D6B\u5C14\u8FBE\u836F\u6C34\u94FA',next:'mushroom_path'},
+{emoji:'\u2615',text:'\u53BB\u7761\u7F8E\u4EBA\u5496\u5561\u9986',next:'sleepy_cafe'},
+{emoji:'\u2702\uFE0F',text:'\u53BB\u957F\u53D1\u516C\u4E3B\u7406\u53D1\u5E97',next:'rapunzel_salon'},
+{emoji:'\uD83E\uDDDD',text:'\u53BB\u7CBE\u7075\u5E02\u96C6',next:'elf_market'},
+{emoji:'\uD83D\uDCDA',text:'\u53BB\u53E4\u8001\u56FE\u4E66\u9986',next:'ancient_library'},
+{emoji:'\uD83D\uDC31',text:'\u53BB\u732B\u6CD5\u5B98\u7684\u6CD5\u5EAD',next:'cat_court'},
+{emoji:'\uD83C\uDFF0',text:'\u53BB\u9B54\u6CD5\u5854\u5E9F\u589F',next:'magic_tower'},
+{emoji:'\uD83C\uDF19',text:'\u524D\u5F80\u6708\u5149\u7A7A\u5730',next:'moonlight_check'}
+]},
+snow_shop:{
+text:'一间粉白色的小店，招牌上画着一个苹果打了个大叉。白雪公主站在柜台后面，卖的全是梨汁、桃汁、葡萄汁\u2026\u2026就是没有苹果汁。\n\n\uD83D\uDC78「欢迎光临！要来杯果汁吗？什么都有\u2026\u2026除了苹果的。」\n\n她看到你好奇的眼神，叹了口气：「别问为什么\u2026\u2026」',
+choices:[
+{emoji:'\uD83C\uDF4E',text:'其实苹果很好吃的\u2026',next:'snow_apple'},
+{emoji:'\uD83C\uDF79',text:'来杯葡萄汁吧',next:'snow_juice'},
+{emoji:'\uD83D\uDC4B',text:'逛逛就走',next:'crossroad'}
+]},
+snow_apple:{
+text:'你小心翼翼地说苹果其实很好吃。白雪公主的脸一下子白了。\n\n\uD83D\uDC78「你知道被毒苹果毒晕是什么感觉吗？！躺在水晶棺材里，外面七个小矮人哭得稀里哗啦，还有一个陌生王子要亲你\u2026\u2026」\n\n她深呼吸：「不过\u2026\u2026如果有一个\u2018绝对安全的苹果\u2019，也许我可以试试克服恐惧？」',
+choices:[
+{emoji:'\uD83C\uDF4E',text:'我帮你找一个安全的苹果！',next:'snow_quest'},
+{emoji:'\uD83C\uDF79',text:'还是喝葡萄汁吧\u2026',next:'snow_juice'}
+]},
+snow_juice:{
+text:'白雪公主给你倒了一杯闪闪发光的葡萄汁。味道好极了！\n\n\uD83D\uDC78「这是用魔法葡萄酿的，喝了会开心一整天哦。」\n\n你喝完果汁，感觉精神百倍。白雪公主微笑着说：「如果你能帮我找到一个\u2018不会害人的苹果\u2019，我会非常感激的。」',
+choices:[
+{emoji:'\uD83C\uDF4E',text:'我去帮你找！',next:'snow_quest'},
+{emoji:'\uD83D\uDEB6',text:'继续探索森林',next:'crossroad'}
+]},
+snow_quest:{
+text:'白雪公主告诉你，糖果甜品学校的汉赛尔和格蕾特有一棵魔法苹果树，结出的苹果是金色的，绝对无毒。\n\n\uD83D\uDC78「如果你能帮我带一个回来\u2026\u2026也许我终于能克服这个心结了。」\n\n她的眼里闪着期待的光芒。',
+flag:'snow_quest',
+choices:[
+{emoji:'\uD83C\uDFE0',text:'去糖果甜品学校找金苹果',next:'candy_school'},
+{emoji:'\uD83D\uDDFA',text:'先去别的地方',next:'crossroad'}
+]},
+frog_pond:{
+text:'一个宁静的池塘，荷叶上坐着一只戴着小皇冠的青蛙。他正对着水面叹气，皇冠歪歪地挂在头上。\n\n\uD83D\uDC38「唉\u2026\u2026又是当青蛙的一天。你知道被变回青蛙是什么感觉吗？好不容易习惯了用手吃饭，现在又得用舌头抓虫子\u2026\u2026」',
+choices:[
+{emoji:'\uD83D\uDCAC',text:'你怎么又变回青蛙了？',next:'frog_story'},
+{emoji:'\uD83D\uDC8B',text:'要不要我亲你一下试试？',next:'frog_kiss'}
+]},
+frog_story:{
+text:'\uD83D\uDC38「说来气人！一个实习巫师路过，打了个喷嚏，魔杖走火\u2014\u2014砰！我又变回青蛙了。」\n\n\uD83D\uDC38「解咒需要三样东西：真心烤制的面包、不含恐惧的金苹果、还有一滴我自己的真心眼泪。可是\u2026\u2026我现在是青蛙，青蛙不会哭啊！」\n\n他沮丧地把皇冠推正，皇冠又歪了。',
+choices:[
+{emoji:'\uD83C\uDF5E',text:'我有魔法面包！',next:'frog_bread',need:'magic_bread'},
+{emoji:'\uD83D\uDE22',text:'一定有办法让你流泪的',next:'frog_tear_quest'},
+{emoji:'\uD83D\uDEB6',text:'我去帮你收集材料',next:'crossroad'}
+]},
+frog_kiss:{
+text:'你鼓起勇气亲了青蛙一口。\n\n\u2026\u2026\n\n什么都没发生。\n\n\uD83D\uDC38「谢谢你的好意\u2026\u2026但这招只对公主有效。而且上次那个公主亲完之后说\u2018呕，青蛙味的\u2019，我到现在还有心理阴影。」\n\n他告诉你解咒需要三样特殊材料。',
+choices:[
+{emoji:'\uD83D\uDCAC',text:'需要什么材料？',next:'frog_story'},
+{emoji:'\uD83D\uDEB6',text:'我去帮你想办法',next:'crossroad'}
+]},
+frog_bread:{
+text:'你把沃夫先生的魔法面包递给弗洛格。他小心翼翼地咬了一口，眼睛亮了。\n\n\uD83D\uDC38「这是\u2026\u2026真心烤制的面包！我能感受到里面的温暖！」\n\n面包散发出金色的光芒，弗洛格身上的诅咒裂开了一道缝。\n\n\uD83D\uDC38「还差金苹果和真心眼泪\u2026\u2026拜托你了！」',
+flag:'frog_bread_done',
+choices:[
+{emoji:'\uD83C\uDF4E',text:'去找金苹果',next:'candy_school'},
+{emoji:'\uD83D\uDE22',text:'想办法让你哭',next:'frog_tear_quest'}
+]},
+frog_tear_quest:{
+text:'\uD83D\uDC38「让我哭？我试过了\u2014\u2014切洋葱、看悲伤电影、想起前女友\u2026\u2026都没用。青蛙的泪腺好像坏了。」\n\n他想了想：「赫尔达奶奶可能有办法！她有各种奇怪的药水，说不定有\u2018催泪药水\u2019？」',
+choices:[
+{emoji:'\uD83E\uDDD9\u200D\u2640\uFE0F',text:'去找赫尔达奶奶',next:'herda_tear'},
+{emoji:'\uD83D\uDEB6',text:'先去别的地方',next:'crossroad'}
+]},
+herda_tear:{
+text:'你跟赫尔达奶奶说了青蛙王子的事。\n\n\uD83E\uDDD9\u200D\u2640\uFE0F「催泪药水？我有\u2026\u2026等等，那瓶是\u2018催笑药水\u2019。这瓶\u2026\u2026是\u2018催打嗝药水\u2019。」\n\n翻了半天，她找到一瓶标签模糊的药水：「应该是这个！副作用是\u2026\u2026可能会哭三天三夜。不过对青蛙应该没事吧？」',
+item:'frog_tear',
+choices:[
+{emoji:'\uD83D\uDC38',text:'赶紧拿去给弗洛格',next:'frog_cry'},
+{emoji:'\uD83D\uDEB6',text:'先收集其他材料',next:'crossroad'}
+]},
+frog_cry:{
+text:'弗洛格喝下催泪药水，眼眶立刻红了。\n\n\uD83D\uDC38「呜呜\u2026\u2026我想起小时候还是王子的时候，妈妈给我讲睡前故事\u2026\u2026呜呜呜\u2026\u2026」\n\n一滴晶莹的泪珠从他的大眼睛里滚落，在空中凝结成一颗发光的水晶。\n\n\uD83D\uDC38「好了好了我不哭了\u2026\u2026嗝。真心眼泪收集完毕！」',
+flag:'frog_tear_done',
+choices:[
+{emoji:'\uD83C\uDF4E',text:'还差金苹果！',next:'candy_school'},
+{emoji:'\uD83C\uDF19',text:'材料齐了，去月光空地！',next:'moonlight_check'}
+]},
+candy_school:{
+text:'一栋用饼干和糖果搭成的房子，但看起来很整洁。门口挂着牌子：\u201C汉赛尔&格蕾特甜品学院\u2014\u2014把糖果屋变成知识的殿堂\u201D\n\n两个金发双胞胎正在教一群小动物做蛋糕。\n\n\uD83D\uDC66「欢迎！」\uD83D\uDC67「来学做甜品吗？」',
+choices:[
+{emoji:'\uD83C\uDF4E',text:'我在找金苹果\u2026',next:'candy_apple',needFlag:'snow_quest'},
+{emoji:'\uD83C\uDF70',text:'教我做蛋糕！',next:'candy_lesson'},
+{emoji:'\uD83D\uDEB6',text:'随便看看就走',next:'crossroad'}
+]},
+candy_apple:{
+text:'\uD83D\uDC66「金苹果？我们后院的魔法苹果树上有！」\n\n\uD83D\uDC67「不过那棵树很调皮，只有回答对它的谜语才会给你苹果。」\n\n你来到后院，一棵金光闪闪的苹果树开口说话了：\n\n\uD83C\uDF33「什么东西早上四条腿，中午两条腿，晚上三条腿？」',
+choices:[
+{emoji:'\uD83D\uDCA1',text:'是人！',next:'candy_apple_win'},
+{emoji:'\uD83E\uDD14',text:'是\u2026\u2026猫？',next:'candy_apple_fail'}
+]},
+candy_apple_win:{
+text:'\uD83C\uDF33「正确！你比那个叫斯芬克斯的家伙聪明多了。」\n\n苹果树摇了摇枝干，一个金灿灿的苹果落到你手里。它散发着温暖的光芒，闻起来像阳光和蜂蜜。\n\n\uD83D\uDC67「这个苹果绝对安全，连白雪公主都可以放心吃！」',
+item:'golden_apple',
+choices:[
+{emoji:'\uD83D\uDC78',text:'赶紧给白雪公主送去',next:'snow_golden'},
+{emoji:'\uD83D\uDC38',text:'先去帮青蛙王子',next:'frog_pond'},
+{emoji:'\uD83D\uDEB6',text:'继续探索',next:'crossroad'}
+]},
+candy_apple_fail:{
+text:'\uD83C\uDF33「错！答案是人类\u2014\u2014婴儿爬行四条腿，成年两条腿，老年拄拐杖三条腿。」\n\n苹果树傲娇地晃了晃枝干：「再给你一次机会吧，看你挺可爱的。什么东西越洗越脏？」',
+choices:[
+{emoji:'\uD83D\uDCA1',text:'水！',next:'candy_apple_win'},
+{emoji:'\uD83E\uDD14',text:'肥皂？',next:'candy_apple_win2'}
+]},
+candy_apple_win2:{
+text:'\uD83C\uDF33「嗯\u2026\u2026虽然标准答案是\u2018水\u2019，但肥皂也说得通。算你对吧！」\n\n苹果树不情不愿地抖落一个金苹果。',
+item:'golden_apple',
+choices:[
+{emoji:'\uD83D\uDC78',text:'给白雪公主送去',next:'snow_golden'},
+{emoji:'\uD83D\uDEB6',text:'继续探索',next:'crossroad'}
+]},
+candy_lesson:{
+text:'双胞胎教你做了一个超级可爱的小熊蛋糕。虽然你的小熊看起来更像\u2026\u2026一坨土豆，但味道很好！\n\n\uD83D\uDC66「做甜品最重要的是开心！」\n\n\uD83D\uDC67「对了，我们有一把糖果钥匙，据说能打开森林里任何一扇门。送给你吧！」',
+item:'candy_key',
+choices:[
+{emoji:'\uD83C\uDF4E',text:'你们有金苹果吗？',next:'candy_apple',needFlag:'snow_quest'},
+{emoji:'\uD83D\uDEB6',text:'谢谢！继续冒险',next:'crossroad'}
+]},
+snow_golden:{
+text:'你把金苹果带给白雪公主。她的手在发抖。\n\n\uD83D\uDC78「这个\u2026\u2026真的安全吗？」\n\n你点点头。她深吸一口气，咬了一小口\u2026\u2026\n\n\uD83D\uDC78「\u2026\u2026好甜！像阳光一样！我\u2026\u2026我没有晕倒！」\n\n她开心得跳了起来，眼泪都流出来了：「谢谢你！我终于不怕苹果了！」',
+flag:'snow_cured',
+choices:[
+{emoji:'\uD83D\uDC38',text:'去帮青蛙王子',next:'frog_pond'},
+{emoji:'\uD83C\uDF19',text:'去月光空地',next:'moonlight_check'}
+]},
+moonlight_check:{
+text:'你来到月光空地。银色的月光洒在草地上，形成一个完美的光圈。空地中央有一个石台，上面刻着古老的符文：\n\n\u201C将真心之物放于此处，森林将为你指引回家的路。\u201D',
+choices:[
+{emoji:'\u2728',text:'开始解咒仪式',next:'final_ritual',need:'magic_bread'},
+{emoji:'\uD83D\uDD2E',text:'用糖果钥匙打开石台密室',next:'secret_path',need:'candy_key'},
+{emoji:'\uD83D\uDD19',text:'材料还没齐，回去准备',next:'crossroad'}
+]},
+final_ritual:{
+text:'你将魔法面包、金苹果和魔法药水放在石台上。月光突然变得耀眼，三样物品融合成一团金色的光芒！\n\n所有你帮助过的朋友都出现了！沃夫先生端着新烤的面包，白雪公主抱着一篮苹果，弗洛格\u2014\u2014竟然变回了英俊的王子！\n\n\uD83E\uDD34「你的善良打破了所有诅咒！」',
+choices:[
+{emoji:'\uD83C\uDF89',text:'和大家一起庆祝',next:'ending_hero'},
+{emoji:'\uD83D\uDD2E',text:'等等，我还有糖果钥匙\u2026',next:'secret_path',need:'candy_key'}
+]},
+secret_path:{
+text:'你用糖果钥匙插入石台上一个隐藏的锁孔。石台缓缓打开，露出一个发光的楼梯通向地下！\n\n你走下去，发现一个巨大的水晶洞穴。洞穴中央有一本巨大的书，封面写着：《格林童话\u00B7原始手稿》\n\n书页自动翻开，金色的文字浮现：\u201C找到这本书的人，将成为魔法森林的新守护者。\u201D',
+choices:[
+{emoji:'\uD83D\uDCD6',text:'接受成为守护者',next:'ending_guardian'},
+{emoji:'\uD83C\uDFE0',text:'我只想回家\u2026',next:'ending_home'}
+]},
+wolf_secret_recipe:{
+text:'\u6C83\u592B\u5148\u751F\u795E\u79D8\u5730\u538B\u4F4E\u58F0\u97F3\uFF0C\u8033\u6735\u7D27\u5F20\u5730\u7AD6\u4E86\u8D77\u6765\u3002\n\n\uD83D\uDC3A\u300C\u4F60\u600E\u4E48\u77E5\u9053\u79D8\u5BC6\u914D\u65B9\u7684\u4E8B\uFF1F\uFF01\u2026\u2026\u597D\u5427\uFF0C\u6211\u544A\u8BC9\u4F60\u3002\u6211\u4E00\u76F4\u5728\u7814\u7A76\u4E00\u79CD\u201C\u6708\u5149\u9762\u5305\u201D\u2014\u2014\u53EA\u6709\u5728\u6EE1\u6708\u4E4B\u591C\uFF0C\u7528\u6708\u5149\u6E56\u7684\u6C34\u548C\u9762\uFF0C\u624D\u80FD\u70E4\u51FA\u6765\u3002\u300D\n\n\uD83D\uDC3A\u300C\u636E\u8BF4\u5403\u4E86\u6708\u5149\u9762\u5305\u7684\u4EBA\uFF0C\u80FD\u542C\u61C2\u6240\u6709\u52A8\u7269\u7684\u8BED\u8A00\u3002\u6211\u4EE5\u524D\u5F53\u574F\u86CB\u7684\u65F6\u5019\uFF0C\u4ECE\u6765\u6CA1\u6709\u4EBA\u613F\u610F\u8DDF\u6211\u8BF4\u8BDD\u2026\u2026\u6240\u4EE5\u6211\u60F3\uFF0C\u5982\u679C\u5927\u5BB6\u90FD\u80FD\u4E92\u76F8\u7406\u89E3\uFF0C\u4E5F\u8BB8\u5C31\u4E0D\u4F1A\u6709\u574F\u4EBA\u4E86\u3002\u300D\n\n\u4ED6\u7684\u773C\u795E\u53D8\u5F97\u67D4\u548C\uFF0C\u5927\u5C3E\u5DF4\u4E0D\u81EA\u89C9\u5730\u6447\u4E86\u6447\u3002',
+flag:'wolf_recipe_known',
+choices:[
+{emoji:'\uD83D\uDC68\u200D\uD83C\uDF73',text:'\u6211\u6765\u5E2E\u4F60\u70E4\u666E\u901A\u9762\u5305\u5427',next:'help_wolf'},
+{emoji:'\uD83C\uDF19',text:'\u6708\u5149\u6E56\u5728\u54EA\u91CC\uFF1F\u6211\u5E2E\u4F60\u53D6\u6C34\uFF01',next:'moon_lake'},
+{emoji:'\uD83D\uDC4B',text:'\u597D\u611F\u4EBA\uFF0C\u6211\u5148\u53BB\u63A2\u7D22\u4E86',next:'crossroad'}
+]},
+wolf_regret:{
+text:'\u6C83\u592B\u5148\u751F\u6C89\u9ED8\u4E86\u4E00\u4F1A\u513F\uFF0C\u628A\u56F4\u88D9\u7684\u89D2\u63C9\u6765\u63C9\u53BB\u3002\u7A97\u5916\u7684\u9633\u5149\u7167\u5728\u4ED6\u7070\u8272\u7684\u6BDB\u4E0A\uFF0C\u663E\u5F97\u683C\u5916\u6E29\u67D4\u3002\n\n\uD83D\uDC3A\u300C\u5F53\u7136\u540E\u6094\u3002\u4F60\u77E5\u9053\u5417\uFF0C\u6211\u5439\u5012\u5C0F\u732A\u623F\u5B50\u7684\u90A3\u5929\u665A\u4E0A\uFF0C\u56DE\u5230\u81EA\u5DF1\u7684\u6D1E\u7A74\u91CC\uFF0C\u4E00\u4E2A\u4EBA\u5750\u4E86\u5F88\u4E45\u3002\u6D1E\u7A74\u5F88\u5927\uFF0C\u5F88\u7A7A\uFF0C\u98CE\u4ECE\u6BCF\u4E2A\u7F1D\u9699\u91CC\u704C\u8FDB\u6765\uFF0C\u51B7\u5F97\u53D1\u6296\u3002\u300D\n\n\uD83D\uDC3A\u300C\u6211\u90A3\u65F6\u5019\u60F3\uFF0C\u6211\u5439\u5012\u4E86\u522B\u4EBA\u7684\u5BB6\uFF0C\u53EF\u6211\u81EA\u5DF1\u8FDE\u4E00\u4E2A\u6E29\u6696\u7684\u5BB6\u90FD\u6CA1\u6709\u3002\u540E\u6765\u5728\u793E\u533A\u53A8\u623F\u91CC\uFF0C\u7B2C\u4E00\u6B21\u6709\u4EBA\u5BF9\u6211\u8BF4\u201C\u8C22\u8C22\u201D\u2014\u2014\u662F\u4E00\u53EA\u5C0F\u677E\u9F20\uFF0C\u6211\u7ED9\u5979\u70ED\u4E86\u4E00\u676F\u725B\u5976\u3002\u90A3\u4E00\u523B\u6211\u5C31\u51B3\u5B9A\uFF0C\u6211\u8981\u505A\u4E00\u4E2A\u8BA9\u522B\u4EBA\u8BF4\u201C\u8C22\u8C22\u201D\u7684\u4EBA\u3002\u300D\n\n\u4ED6\u62B9\u4E86\u62B9\u773C\u89D2\uFF1A\u300C\u867D\u7136\u9762\u5305\u8FD8\u662F\u70E4\u4E0D\u597D\u5C31\u662F\u4E86\u2026\u2026\u563F\u563F\u3002\u300D',
+choices:[
+{emoji:'\uD83D\uDC68\u200D\uD83C\uDF73',text:'\u6211\u6765\u5E2E\u4F60\u70E4\u9762\u5305\uFF01',next:'help_wolf'},
+{emoji:'\uD83E\uDD17',text:'\u4F60\u5DF2\u7ECF\u662F\u4E2A\u597D\u4EBA\u4E86\uFF0C\u6C83\u592B\u5148\u751F',next:'wolf_info'},
+{emoji:'\uD83D\uDC4B',text:'\u7EE7\u7EED\u63A2\u7D22\u68EE\u6797',next:'crossroad'}
+]},
+wolf_midnight:{
+text:'\u6C83\u592B\u5148\u751F\u7684\u8033\u6735\u7A81\u7136\u8037\u62C9\u4E0B\u6765\uFF0C\u8138\u4E0A\u9732\u51FA\u4E0D\u597D\u610F\u601D\u7684\u8868\u60C5\u3002\n\n\uD83D\uDC3A\u300C\u4F60\u2026\u2026\u4F60\u600E\u4E48\u77E5\u9053\u7684\uFF1F\u597D\u5427\uFF0C\u6211\u627F\u8BA4\u3002\u6BCF\u5929\u534A\u591C\uFF0C\u7B49\u6240\u6709\u4EBA\u90FD\u7761\u4E86\uFF0C\u6211\u4F1A\u5077\u5077\u8DD1\u5230\u68EE\u6797\u6DF1\u5904\u7684\u53E4\u8001\u56FE\u4E66\u9986\u53BB\u3002\u300D\n\n\uD83D\uDC3A\u300C\u90A3\u91CC\u6709\u4E00\u672C\u300A\u4E00\u5343\u96F6\u4E00\u79CD\u9762\u5305\u7684\u505A\u6CD5\u300B\uFF0C\u662F\u7CBE\u7075\u8BED\u5199\u7684\uFF0C\u6211\u770B\u4E0D\u592A\u61C2\uFF0C\u4F46\u6211\u6BCF\u5929\u90FD\u5728\u52AA\u529B\u5B66\u3002\u56FE\u4E66\u9986\u7684\u732B\u5934\u9E70\u7BA1\u7406\u5458\u4EBA\u5F88\u597D\uFF0C\u4F1A\u5E2E\u6211\u7FFB\u8BD1\u51E0\u9875\u3002\u300D\n\n\u4ED6\u4ECE\u56F4\u88D9\u53E3\u888B\u91CC\u638F\u51FA\u4E00\u5F20\u76B1\u5DF4\u5DF4\u7684\u7EB8\u6761\uFF0C\u4E0A\u9762\u753B\u6EE1\u4E86\u6B6A\u6B6A\u626D\u626D\u7684\u9762\u5305\u8349\u56FE\u548C\u7CBE\u7075\u6587\u5B57\u6CE8\u91CA\u3002\n\n\uD83D\uDC3A\u300C\u5982\u679C\u4F60\u6709\u7A7A\uFF0C\u53EF\u4EE5\u53BB\u56FE\u4E66\u9986\u770B\u770B\u3002\u5C31\u5728\u68EE\u6797\u6DF1\u5904\uFF0C\u8DDF\u7740\u8424\u706B\u866B\u8D70\u5C31\u80FD\u627E\u5230\u3002\u300D',
+flag:'library_known',
+choices:[
+{emoji:'\uD83D\uDCDA',text:'\u53BB\u53E4\u8001\u56FE\u4E66\u9986\u770B\u770B',next:'ancient_library'},
+{emoji:'\uD83D\uDC68\u200D\uD83C\uDF73',text:'\u5148\u5E2E\u4F60\u70E4\u9762\u5305\u5427',next:'help_wolf'},
+{emoji:'\uD83D\uDEB6',text:'\u7EE7\u7EED\u63A2\u7D22\u5176\u4ED6\u5730\u65B9',next:'crossroad'}
+]},
+ruby_backstory:{
+text:'\u9732\u6BD4\u653E\u4E0B\u6C89\u91CD\u7684\u5305\u88F9\uFF0C\u5750\u5728\u8DEF\u8FB9\u7684\u77F3\u5934\u4E0A\uFF0C\u7EA2\u6597\u7BF7\u5728\u5FAE\u98CE\u4E2D\u8F7B\u8F7B\u98D8\u52A8\u3002\n\n\uD83E\uDDD2\u300C\u8BF4\u8D77\u6765\u597D\u7B11\u3002\u4F60\u77E5\u9053\u90A3\u4E2A\u7ECF\u5178\u6545\u4E8B\u5427\u2014\u2014\u5C0F\u7EA2\u5E3D\u53BB\u7ED9\u5916\u5A46\u9001\u4E1C\u897F\uFF0C\u7ED3\u679C\u88AB\u5927\u7070\u72FC\u9A97\u4E86\u3002\u4F46\u6545\u4E8B\u6CA1\u8BB2\u7684\u662F\uFF0C\u90A3\u6B21\u4E4B\u540E\u6211\u5C31\u8FF7\u4E0A\u4E86\u201C\u9001\u4E1C\u897F\u201D\u8FD9\u4EF6\u4E8B\u3002\u300D\n\n\uD83E\uDDD2\u300C\u5916\u5A46\u8BF4\u6211\u5929\u751F\u5C31\u662F\u8DD1\u817F\u7684\u547D\u3002\u540E\u6765\u6211\u53D1\u73B0\uFF0C\u68EE\u6797\u91CC\u7684\u5C45\u6C11\u4EEC\u4E92\u76F8\u5BC4\u4E1C\u897F\u7279\u522B\u4E0D\u65B9\u4FBF\u2014\u2014\u4FE1\u9E3D\u603B\u662F\u8FF7\u8DEF\uFF0C\u677E\u9F20\u5FEB\u9012\u53C8\u8001\u662F\u5077\u5403\u575A\u679C\u5305\u88F9\u3002\u6240\u4EE5\u6211\u5C31\u5F00\u4E86\u201C\u7EA2\u6597\u7BF7\u5FEB\u9012\u201D\uFF01\u300D\n\n\u5979\u9A84\u50B2\u5730\u62CD\u62CD\u80F8\u53E3\uFF1A\u300C\u73B0\u5728\u6574\u4E2A\u9B54\u6CD5\u68EE\u6797\u7684\u5FEB\u9012\u90FD\u5F52\u6211\u7BA1\u3002\u867D\u7136\u6709\u65F6\u5019\u8DEF\u4F1A\u81EA\u5DF1\u53D8\u6765\u53D8\u53BB\uFF0C\u4F46\u6211\u6709\u79D8\u5BC6\u8DEF\u7EBF\uFF01\u300D',
+choices:[
+{emoji:'\uD83D\uDDFA\uFE0F',text:'\u79D8\u5BC6\u8DEF\u7EBF\uFF1F\u80FD\u544A\u8BC9\u6211\u5417\uFF1F',next:'ruby_secret_route'},
+{emoji:'\uD83D\uDCE6',text:'\u90A3\u4F60\u73B0\u5728\u8FD9\u4E2A\u5305\u88F9\u8981\u9001\u53BB\u54EA\uFF1F',next:'ruby_package'},
+{emoji:'\uD83D\uDEB6',text:'\u8C22\u8C22\u4F60\u7684\u6545\u4E8B\uFF0C\u6211\u7EE7\u7EED\u8D70\u4E86',next:'crossroad'}
+]},
+ruby_secret_route:{
+text:'\u9732\u6BD4\u5DE6\u53F3\u770B\u4E86\u770B\uFF0C\u786E\u8BA4\u6CA1\u6709\u4EBA\u5077\u542C\uFF0C\u7136\u540E\u538B\u4F4E\u58F0\u97F3\u3002\n\n\uD83E\uDDD2\u300C\u597D\u5427\uFF0C\u770B\u4F60\u4EBA\u4E0D\u9519\uFF0C\u544A\u8BC9\u4F60\u4E00\u4E2A\u79D8\u5BC6\u3002\u68EE\u6797\u91CC\u6709\u4E00\u6761\u9690\u85CF\u7684\u8DEF\uFF0C\u8FDE\u63A5\u7740\u6240\u6709\u91CD\u8981\u5730\u70B9\u2014\u2014\u6211\u53EB\u5B83\u201C\u7EA2\u7EBF\u201D\u3002\u5165\u53E3\u5728\u7CBE\u7075\u5E02\u96C6\u540E\u9762\u7684\u90A3\u68F5\u6700\u5927\u7684\u6A61\u6811\u4E0B\u3002\u300D\n\n\uD83E\uDDD2\u300C\u4E0D\u8FC7\u8981\u8FDB\u53BB\u5F97\u6709\u7CBE\u7075\u94C3\u94DB\u624D\u884C\u3002\u7CBE\u7075\u5E02\u96C6\u7684\u4E50\u5E08\u6709\u65F6\u5019\u4F1A\u9001\u7ED9\u6709\u7F18\u4EBA\u3002\u8FD8\u6709\u554A\uFF0C\u68EE\u6797\u6DF1\u5904\u65B0\u5F00\u4E86\u4E00\u4E2A\u53E4\u8001\u56FE\u4E66\u9986\uFF0C\u542C\u8BF4\u662F\u732B\u5934\u9E70\u4EEC\u81EA\u5DF1\u5EFA\u7684\uFF0C\u91CC\u9762\u7684\u4E66\u4F1A\u81EA\u5DF1\u7FFB\u9875\u5462\uFF01\u300D\n\n\u5979\u8DF3\u8D77\u6765\u91CD\u65B0\u80CC\u4E0A\u5305\u88F9\uFF1A\u300C\u597D\u5566\uFF0C\u6211\u8FD8\u6709\u5341\u4E03\u4E2A\u5305\u88F9\u8981\u9001\uFF01\u6709\u7F18\u518D\u89C1\uFF01\u300D',
+flag:'secret_route_known',
+choices:[
+{emoji:'\uD83E\uDDDD',text:'\u53BB\u7CBE\u7075\u5E02\u96C6\u627E\u94C3\u94DB',next:'elf_market'},
+{emoji:'\uD83D\uDCDA',text:'\u53BB\u53E4\u8001\u56FE\u4E66\u9986',next:'ancient_library'},
+{emoji:'\uD83D\uDDFA\uFE0F',text:'\u6309\u5730\u56FE\u63A2\u7D22',next:'crossroad'}
+]},
+sleepy_cafe:{
+text:'\u4E00\u95F4\u7528\u7384\u7470\u85E4\u8513\u88C5\u9970\u7684\u5C0F\u5496\u5561\u9986\uFF0C\u95E8\u53E3\u6302\u7740\u201C\u6C38\u7761\u5496\u5561\u9986\u201D\u7684\u62DB\u724C\u3002\u63A8\u5F00\u95E8\uFF0C\u4E00\u4F4D\u7A7F\u7C89\u8272\u88D9\u5B50\u7684\u7F8E\u4E3D\u516C\u4E3B\u6B63\u8D34\u5728\u67DC\u53F0\u4E0A\u6253\u76F9\u7761\uFF0C\u65C1\u8FB9\u7684\u5496\u5561\u58F6\u5495\u5495\u5730\u54CD\u7740\u3002\u4E00\u53EA\u6A58\u732B\u5728\u89D2\u843D\u4E5F\u5728\u7761\u3002\n\n\u4F60\u8F7B\u8F7B\u6572\u4E86\u6572\u67DC\u53F0\u3002\n\n\uD83D\uDC78\u300C\u5475\u2026\u2026\u554A\uFF1F\u5BA2\u4EBA\uFF1F\u6B22\u8FCE\u5149\u4E34\uFF01\u6211\u6CA1\u6709\u5728\u7761\u89C9\uFF0C\u6211\u53EA\u662F\u5728\u2026\u2026\u54C1\u9274\u5496\u5561\u7684\u9999\u6C14\u3002\u300D\n\n\u5979\u63C9\u63C9\u773C\u775B\uFF0C\u6253\u4E86\u4E2A\u5927\u5927\u7684\u54C8\u6B20\u3002\u83DC\u5355\u4E0A\u5199\u7740\uFF1A\u201C\u6625\u7720\u62FF\u94C1\u201D\u201C\u7761\u524D\u6469\u5361\u201D\u201C\u68A6\u6E38\u62FF\u94C1\u201D\u2026\u2026\u6BCF\u4E00\u6B3E\u90FD\u548C\u7761\u89C9\u6709\u5173\u3002',
+choices:[
+{emoji:'\u2615',text:'\u6765\u4E00\u676F\u6625\u7720\u62FF\u94C1',next:'sleepy_coffee'},
+{emoji:'\uD83D\uDCA4',text:'\u4F60\u4E3A\u4EC0\u4E48\u603B\u662F\u72AF\u56F0\uFF1F',next:'sleepy_story'},
+{emoji:'\uD83D\uDC4B',text:'\u4E0B\u6B21\u518D\u6765',next:'crossroad'}
+]},
+sleepy_coffee:{
+text:'\u7761\u7F8E\u4EBA\u516C\u4E3B\u2014\u2014\u5979\u8BF4\u53EB\u5979\u201C\u6D1B\u62C9\u201D\u5C31\u597D\u2014\u2014\u6253\u7740\u54C8\u6B20\u7ED9\u4F60\u505A\u4E86\u4E00\u676F\u62FF\u94C1\u3002\u5947\u602A\u7684\u662F\uFF0C\u5496\u5561\u4E0A\u6F02\u6D6E\u7740\u91D1\u8272\u7684\u5149\u7C92\u3002\n\n\uD83D\uDC78\u300C\u8FD9\u662F\u6211\u7684\u7279\u8272\u2014\u2014\u201C\u68A6\u5883\u62FF\u94C1\u201D\u3002\u559D\u4E86\u4E4B\u540E\uFF0C\u4ECA\u665A\u4F1A\u505A\u4E00\u4E2A\u7279\u522B\u7F8E\u597D\u7684\u68A6\u3002\u300D\n\n\u4F60\u5C1D\u4E86\u4E00\u53E3\uFF0C\u5473\u9053\u50CF\u662F\u6625\u5929\u7684\u82B1\u56ED\u548C\u661F\u7A7A\u6DF7\u5408\u5728\u4E00\u8D77\u3002\n\n\uD83D\uDC78\u300C\u5BF9\u4E86\uFF0C\u6211\u6709\u4E00\u7F50\u201C\u6C38\u4E0D\u53D8\u51C9\u7684\u5496\u5561\u8C46\u201D\uFF0C\u662F\u7CBE\u7075\u5E02\u96C6\u4E70\u7684\u3002\u9001\u7ED9\u4F60\u5427\uFF0C\u6211\u53CD\u6B63\u559D\u4EC0\u4E48\u90FD\u4F1A\u7761\u7740\u2026\u2026\u300D',
+item:'dream_coffee',
+choices:[
+{emoji:'\uD83D\uDCA4',text:'\u4F60\u4E3A\u4EC0\u4E48\u603B\u662F\u72AF\u56F0\uFF1F',next:'sleepy_story'},
+{emoji:'\uD83D\uDEB6',text:'\u8C22\u8C22\u6D1B\u62C9\uFF0C\u7EE7\u7EED\u5192\u9669',next:'crossroad'}
+]},
+sleepy_story:{
+text:'\u6D1B\u62C9\u7684\u8868\u60C5\u53D8\u5F97\u6709\u4E9B\u65E0\u5948\u3002\n\n\uD83D\uDC78\u300C\u4F60\u77E5\u9053\u90A3\u4E2A\u8BC5\u5492\u5417\uFF1F\u201C\u624E\u5230\u7EBA\u9524\u5C31\u4F1A\u6C89\u7761\u201D\u2014\u2014\u867D\u7136\u738B\u5B50\u540E\u6765\u628A\u6211\u543B\u9192\u4E86\uFF0C\u4F46\u8BC5\u5492\u6CA1\u6709\u5B8C\u5168\u89E3\u9664\u3002\u6211\u53D8\u6210\u4E86\u201C\u968F\u65F6\u53EF\u80FD\u7761\u7740\u201D\u4F53\u8D28\u3002\u300D\n\n\uD83D\uDC78\u300C\u738B\u5B50\uFF1F\u522B\u63D0\u4E86\u3002\u4ED6\u53D1\u73B0\u6211\u6BCF\u5929\u7761\u5341\u516D\u4E2A\u5C0F\u65F6\u4E4B\u540E\u5C31\u8DD1\u4E86\u3002\u8BF4\u4EC0\u4E48\u201C\u6211\u8981\u7684\u662F\u516C\u4E3B\uFF0C\u4E0D\u662F\u7761\u795E\u201D\u3002\u54FC\u3002\u300D\n\n\u5979\u6253\u4E86\u4E2A\u54C8\u6B20\uFF1A\u300C\u6240\u4EE5\u6211\u5C31\u5F00\u4E86\u5496\u5561\u9986\u2014\u2014\u65E2\u7136\u6211\u603B\u662F\u7761\u7740\uFF0C\u4E0D\u5982\u628A\u7761\u7720\u53D8\u6210\u4E8B\u4E1A\u3002\u800C\u4E14\u6211\u53D1\u73B0\uFF0C\u6211\u7684\u68A6\u91CC\u80FD\u770B\u5230\u5F88\u591A\u4E1C\u897F\u2026\u2026\u300D\n\n\u5979\u7A81\u7136\u7761\u610F\u5168\u6D88\uFF0C\u773C\u795B\u53D1\u4EAE\uFF1A\u300C\u6BD4\u5982\u6211\u6628\u665A\u68A6\u5230\u6708\u5149\u6E56\u5E95\u6709\u4E00\u4E2A\u6C34\u6676\u5BAB\u6BBF\uFF0C\u91CC\u9762\u4F4F\u7740\u4E00\u4F4D\u53D8\u6210\u7CBE\u7075\u7684\u5973\u58EB\u2026\u2026\u5979\u5728\u5531\u6B4C\uFF0C\u5F88\u60B2\u4F24\u7684\u6B4C\u3002\u300D',
+flag:'sleepy_vision',
+choices:[
+{emoji:'\uD83C\uDF19',text:'\u6708\u5149\u6E56\uFF1F\u6211\u8981\u53BB\u627E\uFF01',next:'moon_lake'},
+{emoji:'\u2615',text:'\u6765\u676F\u5496\u5561\u518D\u8BF4',next:'sleepy_coffee'},
+{emoji:'\uD83D\uDEB6',text:'\u8C22\u8C22\u4F60\u7684\u7EBF\u7D22',next:'crossroad'}
+]},
+rapunzel_salon:{
+text:'\u4E00\u95F4\u7528\u91D1\u8272\u5934\u53D1\u7F16\u6210\u7684\u85E4\u8513\u88C5\u9970\u7684\u5C0F\u5E97\uFF0C\u62DB\u724C\u5199\u7740\u201C\u4E50\u4F69\u59D0\u7684\u5947\u8FF9\u7F8E\u53D1\u5C4B\u201D\u3002\u4E00\u4F4D\u91D1\u53D1\u59D1\u5A18\u6B63\u5728\u7ED9\u4E00\u53EA\u5154\u5B50\u4FEE\u526A\u6BDB\u53D1\uFF0C\u5979\u7684\u5934\u53D1\u957F\u5F97\u96BE\u4EE5\u7F6E\u4FE1\uFF0C\u76D8\u6210\u5404\u79CD\u82B1\u6837\u7ED5\u5728\u5E97\u91CC\u3002\n\n\uD83D\uDC71\u200D\u2640\uFE0F\u300C\u6B22\u8FCE\uFF01\u8981\u5265\u5934\u53D1\u5417\uFF1F\u554A\u4E0D\u662F\uFF0C\u526A\u5934\u53D1\uFF01\u300D\n\n\u5899\u4E0A\u6302\u6EE1\u4E86\u5404\u79CD\u53D1\u578B\u7684\u7167\u7247\uFF0C\u6709\u51E0\u5F20\u660E\u663E\u662F\u7528\u9B54\u6CD5\u505A\u7684\u2014\u2014\u5934\u53D1\u53D8\u6210\u4E86\u5F69\u8679\u8272\uFF0C\u8FD8\u6709\u4E00\u5F20\u5934\u53D1\u53D8\u6210\u4E86\u4F1A\u52A8\u7684\u82B1\u74E3\u3002',
+choices:[
+{emoji:'\u2702\uFE0F',text:'\u7ED9\u6211\u505A\u4E2A\u9B54\u6CD5\u53D1\u578B\uFF01',next:'rapunzel_haircut'},
+{emoji:'\uD83D\uDCAC',text:'\u4F60\u600E\u4E48\u4ECE\u5854\u91CC\u51FA\u6765\u5F00\u5E97\u7684\uFF1F',next:'rapunzel_story'},
+{emoji:'\uD83D\uDC4B',text:'\u968F\u4FBF\u770B\u770B\u5C31\u8D70',next:'crossroad'}
+]},
+rapunzel_haircut:{
+text:'\u4E50\u4F69\u59D0\u7684\u624B\u6307\u7075\u5DE7\u5730\u7A7F\u68AD\u5728\u4F60\u7684\u5934\u53D1\u95F4\uFF0C\u5265\u5200\u53D1\u51FA\u94F6\u94C3\u822C\u7684\u58F0\u97F3\u3002\u5979\u8FB9\u526A\u8FB9\u5531\u7740\u4E00\u9996\u8F7B\u5FEB\u7684\u5C0F\u66F2\u3002\n\n\uD83D\uDC71\u200D\u2640\uFE0F\u300C\u5265\u5200\u662F\u9B54\u6CD5\u7684\u54E6\uFF01\u6BCF\u526A\u4E00\u5200\uFF0C\u90FD\u4F1A\u7ED9\u4F60\u5E26\u6765\u4E00\u70B9\u597D\u8FD0\u3002\u300D\n\n\u526A\u5B8C\u4E4B\u540E\uFF0C\u4F60\u7684\u5934\u53D1\u53D1\u51FA\u6DE1\u6DE1\u7684\u5149\u8292\u3002\u955C\u5B50\u91CC\u7684\u4F60\u770B\u8D77\u6765\u795E\u91C7\u5955\u5955\u3002\n\n\uD83D\uDC71\u200D\u2640\uFE0F\u300C\u9001\u4F60\u4E00\u6839\u6211\u7684\u5934\u53D1\u7F16\u7684\u624B\u7EF3\u5427\uFF01\u636E\u8BF4\u80FD\u5728\u5371\u9669\u7684\u65F6\u5019\u4FDD\u62A4\u4F60\u3002\u300D',
+item:'hair_bracelet',
+choices:[
+{emoji:'\uD83D\uDCAC',text:'\u8C22\u8C22\uFF01\u8BB2\u8BB2\u4F60\u7684\u6545\u4E8B\u5427',next:'rapunzel_story'},
+{emoji:'\uD83D\uDEB6',text:'\u8C22\u8C22\u4E50\u4F69\u59D0\uFF01\u7EE7\u7EED\u5192\u9669',next:'crossroad'}
+]},
+rapunzel_story:{
+text:'\u4E50\u4F69\u59D0\u653E\u4E0B\u5265\u5200\uFF0C\u7528\u624B\u6307\u7ED5\u7740\u81EA\u5DF1\u7684\u957F\u53D1\u3002\n\n\uD83D\uDC71\u200D\u2640\uFE0F\u300C\u5854\u91CC\u7684\u65E5\u5B50\uFF1F\u5176\u5B9E\u6CA1\u6709\u6545\u4E8B\u91CC\u8BF4\u7684\u90A3\u4E48\u60E8\u3002\u5DEB\u5A46\u867D\u7136\u628A\u6211\u5173\u8D77\u6765\uFF0C\u4F46\u5979\u6559\u6211\u8BFB\u4E66\u3001\u7ED8\u753B\u3001\u5531\u6B4C\u2026\u2026\u5979\u53EA\u662F\u592A\u5BB3\u6015\u5931\u53BB\u6211\u4E86\u3002\u300D\n\n\uD83D\uDC71\u200D\u2640\uFE0F\u300C\u540E\u6765\u738B\u5B50\u6765\u4E86\uFF0C\u6211\u4EEC\u4E00\u8D77\u9003\u8D70\u3002\u4F46\u6211\u5F88\u5FEB\u53D1\u73B0\u2014\u2014\u738B\u5B50\u53EA\u60F3\u8BA9\u6211\u5F53\u738B\u5983\uFF0C\u6574\u5929\u5750\u5728\u57CE\u5821\u91CC\u3002\u8FD9\u548C\u5854\u91CC\u6709\u4EC0\u4E48\u533A\u522B\uFF1F\u300D\n\n\u5979\u7B11\u4E86\uFF1A\u300C\u6240\u4EE5\u6211\u79BB\u5F00\u4E86\u738B\u5B50\uFF0C\u6765\u5230\u68EE\u6797\u5F00\u4E86\u8FD9\u5BB6\u5E97\u3002\u73B0\u5728\u6211\u6BCF\u5929\u90FD\u80FD\u89C1\u5230\u4E0D\u540C\u7684\u4EBA\uFF0C\u542C\u4E0D\u540C\u7684\u6545\u4E8B\u3002\u8FD9\u624D\u662F\u81EA\u7531\u3002\u300D\n\n\uD83D\uDC71\u200D\u2640\uFE0F\u300C\u5BF9\u4E86\uFF0C\u6211\u5077\u5077\u544A\u8BC9\u4F60\u2014\u2014\u6211\u7684\u5934\u53D1\u80FD\u611F\u5E94\u5230\u9644\u8FD1\u7684\u9B54\u6CD5\u6CE2\u52A8\u3002\u6700\u8FD1\u6708\u5149\u6E56\u65B9\u5411\u4F20\u6765\u5F88\u5F3A\u7684\u9B54\u529B\uFF0C\u597D\u50CF\u6709\u4EC0\u4E48\u4E1C\u897F\u8981\u82CF\u9192\u4E86\u2026\u2026\u300D',
+flag:'rapunzel_hint',
+choices:[
+{emoji:'\uD83C\uDF19',text:'\u6708\u5149\u6E56\uFF1F\u6211\u53BB\u770B\u770B',next:'moon_lake'},
+{emoji:'\u2702\uFE0F',text:'\u7ED9\u6211\u505A\u4E2A\u9B54\u6CD5\u53D1\u578B\u5427',next:'rapunzel_haircut'},
+{emoji:'\uD83D\uDEB6',text:'\u7EE7\u7EED\u63A2\u7D22',next:'crossroad'}
+]},
+elf_market:{
+text:'\u4E94\u989C\u516D\u8272\u7684\u5E10\u7BF7\u548C\u6446\u644A\u94FA\u6EE1\u4E86\u6574\u7247\u6797\u95F4\u7A7A\u5730\u3002\u5C0F\u7CBE\u7075\u4EEC\u5728\u6446\u644A\u95F4\u7A7F\u68AD\uFF0C\u5356\u7740\u5404\u79CD\u5947\u5947\u602A\u602A\u7684\u4E1C\u897F\u2014\u2014\u88C5\u5728\u74F6\u5B50\u91CC\u7684\u661F\u5149\u3001\u4F1A\u53D8\u8272\u7684\u7CD6\u679C\u3001\u80FD\u8BB0\u5F55\u68A6\u5883\u7684\u6C34\u6676\u7403\u3002\n\n\u4E00\u4E2A\u6234\u7740\u5C16\u5E3D\u5B50\u7684\u7CBE\u7075\u5411\u4F60\u62DB\u624B\uFF1A\u300C\u65B0\u6765\u7684\u670B\u53CB\uFF01\u6765\u770B\u770B\u6211\u4EEC\u7684\u5B9D\u8D1D\u5427\uFF01\u300D\n\n\u8FDC\u5904\u4F20\u6765\u60A0\u626C\u7684\u7434\u58F0\uFF0C\u4E00\u4F4D\u7CBE\u7075\u4E50\u5E08\u5728\u5927\u6A61\u6811\u4E0B\u5F39\u594F\u7740\u4EC0\u4E48\u3002',
+choices:[
+{emoji:'\uD83D\uDED2',text:'\u901B\u901B\u6446\u644A',next:'elf_shop'},
+{emoji:'\uD83C\uDFB5',text:'\u53BB\u542C\u4E50\u5E08\u5F39\u7434',next:'elf_music'},
+{emoji:'\uD83D\uDD2E',text:'\u627E\u7B97\u547D\u7CBE\u7075',next:'elf_fortune'},
+{emoji:'\uD83D\uDEB6',text:'\u56DE\u5341\u5B57\u8DEF\u53E3',next:'crossroad'}
+]},
+elf_shop:{
+text:'\u4F60\u5728\u6446\u644A\u95F4\u95F2\u901B\u3002\u4E00\u4E2A\u5356\u201C\u7F50\u88C5\u6708\u5149\u201D\u7684\u7CBE\u7075\u70ED\u60C5\u5730\u5411\u4F60\u63A8\u9500\uFF1A\n\n\uD83E\uDDDD\u300C\u8FD9\u53EF\u662F\u4E0A\u4E2A\u6708\u7684\u6EE1\u6708\u5149\uFF01\u6D82\u5728\u4EFB\u4F55\u4E1C\u897F\u4E0A\u90FD\u4F1A\u53D1\u5149\u3002\u53EA\u8981\u4E09\u679A\u6A61\u679C\uFF01\u300D\n\n\u65C1\u8FB9\u7684\u6446\u644A\u5356\u7740\u201C\u8BB0\u5FC6\u6C34\u6676\u7403\u201D\uFF0C\u53EF\u4EE5\u5F55\u4E0B\u4E00\u6BB5\u8BB0\u5FC6\u53CD\u590D\u64AD\u653E\u3002\u8FD8\u6709\u4E00\u4E2A\u6446\u644A\u5356\u201C\u9690\u8EAB\u62AB\u98CE\u201D\uFF0C\u4E0D\u8FC7\u770B\u8D77\u6765\u5C31\u662F\u4E00\u5757\u900F\u660E\u7684\u5E03\u3002\n\n\u4F60\u6CE8\u610F\u5230\u4E00\u4E2A\u5C0F\u6446\u644A\u4E0A\u6446\u7740\u4E00\u9897\u53D1\u5149\u7684\u77F3\u5934\uFF0C\u6807\u7B7E\u5199\u7740\u201C\u6708\u5149\u77F3\u2014\u2014\u6765\u81EA\u6708\u5149\u6E56\u5E95\u201D\u3002',
+choices:[
+{emoji:'\uD83D\uDC8E',text:'\u4E70\u6708\u5149\u77F3',next:'elf_moonstone'},
+{emoji:'\uD83C\uDFB5',text:'\u53BB\u542C\u4E50\u5E08\u5F39\u7434',next:'elf_music'},
+{emoji:'\uD83D\uDEB6',text:'\u7EE7\u7EED\u63A2\u7D22',next:'crossroad'}
+]},
+elf_moonstone:{
+text:'\u5356\u6708\u5149\u77F3\u7684\u7CBE\u7075\u662F\u4E00\u4F4D\u767D\u53D1\u82CD\u82CD\u7684\u8001\u5976\u5976\uFF0C\u5979\u7684\u773C\u775B\u50CF\u6E56\u6C34\u4E00\u6837\u6E05\u6F88\u3002\n\n\uD83E\uDDDD\u300C\u8FD9\u9897\u6708\u5149\u77F3\u662F\u6211\u5E74\u8F7B\u65F6\u4ECE\u6708\u5149\u6E56\u5E95\u6363\u4E0A\u6765\u7684\u3002\u90A3\u65F6\u5019\u6E56\u5E95\u8FD8\u6709\u4E00\u5EA7\u6C34\u6676\u5BAB\u6BBF\u2026\u2026\u300D\n\n\u5979\u7684\u58F0\u97F3\u53D8\u5F97\u60A0\u8FDC\uFF1A\u300C\u5982\u679C\u4F60\u771F\u7684\u9700\u8981\u5B83\uFF0C\u6211\u53EF\u4EE5\u9001\u7ED9\u4F60\u3002\u4F46\u4F60\u8981\u7B54\u5E94\u6211\u4E00\u4EF6\u4E8B\u2014\u2014\u5982\u679C\u4F60\u53BB\u4E86\u6708\u5149\u6E56\uFF0C\u5E2E\u6211\u770B\u770B\u90A3\u5EA7\u5BAB\u6BBF\u8FD8\u5728\u4E0D\u5728\u3002\u6211\u592A\u8001\u4E86\uFF0C\u6F5C\u4E0D\u4E0B\u53BB\u4E86\u3002\u300D',
+item:'moon_stone',
+flag:'moonstone_quest',
+choices:[
+{emoji:'\uD83C\uDF19',text:'\u6211\u7B54\u5E94\u4F60\uFF01\u53BB\u6708\u5149\u6E56',next:'moon_lake'},
+{emoji:'\uD83C\uDFB5',text:'\u5148\u53BB\u542C\u4E50\u5E08\u5F39\u7434',next:'elf_music'},
+{emoji:'\uD83D\uDEB6',text:'\u8C22\u8C22\u5976\u5976\uFF0C\u6211\u5148\u63A2\u7D22',next:'crossroad'}
+]},
+elf_music:{
+text:'\u5927\u6A61\u6811\u4E0B\uFF0C\u4E00\u4F4D\u7CBE\u7075\u4E50\u5E08\u76D8\u817F\u5750\u5728\u6811\u6839\u4E0A\uFF0C\u5F39\u594F\u7740\u4E00\u628A\u7528\u6708\u5149\u505A\u5F26\u7684\u7434\u3002\u97F3\u7B26\u53D8\u6210\u4E86\u91D1\u8272\u7684\u8776\u8776\uFF0C\u5728\u7A7A\u4E2D\u7FFE\u7FFE\u8D77\u821E\u3002\n\n\uD83C\uDFB6\u300C\u4F60\u6709\u4E00\u53CC\u80FD\u542C\u89C1\u97F3\u4E50\u7684\u8033\u6735\u3002\u8FD9\u5F88\u7F55\u89C1\u3002\u300D\n\n\u4ED6\u4ECE\u53E3\u888B\u91CC\u53D6\u51FA\u4E00\u4E2A\u5C0F\u5C0F\u7684\u94F6\u8272\u94C3\u94DB\uFF1A\u300C\u9001\u7ED9\u4F60\u3002\u8FD9\u662F\u7CBE\u7075\u94C3\u94DB\uFF0C\u6447\u54CD\u5B83\uFF0C\u68EE\u6797\u91CC\u7684\u9690\u85CF\u901A\u9053\u5C31\u4F1A\u4E3A\u4F60\u6253\u5F00\u3002\u300D\n\n\u94C3\u94DB\u53D1\u51FA\u6E05\u8106\u7684\u58F0\u97F3\uFF0C\u4F3C\u4E4E\u6574\u7247\u68EE\u6797\u90FD\u5728\u56DE\u5E94\u3002',
+item:'elf_bell',
+choices:[
+{emoji:'\uD83D\uDED2',text:'\u53BB\u901B\u901B\u6446\u644A',next:'elf_shop'},
+{emoji:'\uD83D\uDD2E',text:'\u627E\u7B97\u547D\u7CBE\u7075',next:'elf_fortune'},
+{emoji:'\uD83D\uDEB6',text:'\u8C22\u8C22\uFF01\u7EE7\u7EED\u5192\u9669',next:'crossroad'}
+]},
+elf_fortune:{
+text:'\u4E00\u4E2A\u7D2B\u8272\u5E10\u7BF7\u91CC\uFF0C\u4E00\u4F4D\u7CBE\u7075\u5973\u5DEB\u5750\u5728\u6C34\u6676\u7403\u524D\u3002\u6C34\u6676\u7403\u91CC\u6D6E\u73B0\u51FA\u5404\u79CD\u5F71\u50CF\u3002\n\n\uD83E\uDDDD\u200D\u2640\uFE0F\u300C\u6211\u770B\u5230\u4F60\u7684\u547D\u8FD0\u7EBF\u4E86\u2026\u2026\u4F60\u4E0D\u5C5E\u4E8E\u8FD9\u4E2A\u4E16\u754C\uFF0C\u4F46\u4F60\u6765\u8FD9\u91CC\u662F\u6709\u539F\u56E0\u7684\u3002\u300D\n\n\u5979\u7684\u58F0\u97F3\u53D8\u5F97\u4F4E\u6C89\uFF1A\u300C\u68EE\u6797\u6B63\u5728\u5931\u53BB\u9B54\u6CD5\u3002\u6BCF\u5929\u90FD\u6709\u4E00\u70B9\u70B9\u5149\u8292\u6D88\u5931\u3002\u53EA\u6709\u5F53\u6240\u6709\u7AE5\u8BDD\u89D2\u8272\u91CD\u65B0\u627E\u5230\u81EA\u5DF1\u7684\u610F\u4E49\u65F6\uFF0C\u68EE\u6797\u624D\u80FD\u590D\u82CF\u3002\u300D\n\n\uD83E\uDDDD\u200D\u2640\uFE0F\u300C\u4F60\u5DF2\u7ECF\u5728\u505A\u8FD9\u4EF6\u4E8B\u4E86\u2014\u2014\u5E2E\u52A9\u6C83\u592B\u70E4\u9762\u5305\uFF0C\u542C\u9752\u86D9\u7684\u5FC3\u4E8B\uFF0C\u7406\u89E3\u5DEB\u5A46\u7684\u5B64\u72EC\u3002\u7EE7\u7EED\u4E0B\u53BB\u5427\u3002\u300D',
+choices:[
+{emoji:'\uD83D\uDED2',text:'\u901B\u901B\u6446\u644A',next:'elf_shop'},
+{emoji:'\uD83C\uDFB5',text:'\u53BB\u542C\u4E50\u5E08\u5F39\u7434',next:'elf_music'},
+{emoji:'\uD83D\uDEB6',text:'\u7EE7\u7EED\u63A2\u7D22',next:'crossroad'}
+]},
+ancient_library:{
+text:'\u8DDF\u7740\u8424\u706B\u866B\u7684\u5F15\u5BFC\uFF0C\u4F60\u6765\u5230\u4E00\u68F5\u5DE8\u5927\u7684\u53E4\u6811\u524D\u3002\u6811\u5E72\u4E2D\u95F4\u6709\u4E00\u6247\u96D5\u82B1\u7684\u6728\u95E8\uFF0C\u63A8\u5F00\u540E\u662F\u4E00\u4E2A\u4EE4\u4EBA\u5C4F\u606F\u7684\u7A7A\u95F4\u2014\u2014\u4E66\u67B6\u4ECE\u5730\u9762\u5EF6\u4F38\u5230\u6811\u51A0\uFF0C\u4E66\u672C\u5728\u7A7A\u4E2D\u81EA\u5DF1\u98DE\u821E\u7FFB\u9875\u3002\u8611\u83C7\u706F\u53D1\u51FA\u6E29\u6696\u7684\u5149\u8292\uFF0C\u85E4\u8513\u7F20\u7ED5\u7740\u4E66\u67B6\u3002\n\n\u4E00\u53EA\u6234\u7740\u5706\u6846\u773C\u955C\u7684\u732B\u5934\u9E70\u4ECE\u9AD8\u5904\u98DE\u4E0B\u6765\u3002\n\n\uD83E\uDD89\u300C\u5475\uFF0C\u65B0\u8BFB\u8005\u3002\u6211\u662F\u56FE\u4E66\u9986\u7BA1\u7406\u5458\u5965\u5229\u5F17\u3002\u8FD9\u91CC\u6536\u85CF\u7740\u6240\u6709\u7AE5\u8BDD\u7684\u539F\u59CB\u7248\u672C\u2014\u2014\u4E0D\u662F\u4EBA\u7C7B\u5199\u7684\u90A3\u79CD\uFF0C\u662F\u771F\u5B9E\u53D1\u751F\u8FC7\u7684\u3002\u300D',
+choices:[
+{emoji:'\uD83D\uDCD6',text:'\u770B\u770B\u6709\u4EC0\u4E48\u6709\u8DA3\u7684\u4E66',next:'library_browse'},
+{emoji:'\uD83C\uDF5E',text:'\u6C83\u592B\u5148\u751F\u8BF4\u8FD9\u91CC\u6709\u9762\u5305\u4E66\uFF1F',next:'library_bread_book'},
+{emoji:'\uD83D\uDEB6',text:'\u968F\u4FBF\u770B\u770B\u5C31\u8D70',next:'crossroad'}
+]},
+library_browse:{
+text:'\u4F60\u5728\u4E66\u67B6\u95F4\u6F2B\u6B65\u3002\u4E00\u672C\u4E66\u81EA\u5DF1\u98DE\u5230\u4F60\u9762\u524D\u7FFB\u5F00\uFF0C\u91CC\u9762\u8BB0\u8F7D\u7740\u201C\u9B54\u6CD5\u68EE\u6797\u7684\u771F\u5B9E\u5386\u53F2\u201D\u3002\n\n\u300A\u5F88\u4E45\u4EE5\u524D\uFF0C\u68EE\u6797\u91CC\u7684\u6BCF\u4E2A\u89D2\u8272\u90FD\u662F\u666E\u901A\u4EBA\u3002\u72FC\u662F\u7267\u7F8A\u4EBA\uFF0C\u516C\u4E3B\u662F\u519C\u5BB6\u5973\u5B69\uFF0C\u9752\u86D9\u662F\u6E14\u592B\u3002\u662F\u4EBA\u7C7B\u7684\u6545\u4E8B\u628A\u4ED6\u4EEC\u53D8\u6210\u4E86\u201C\u89D2\u8272\u201D\u2014\u2014\u88AB\u56FA\u5B9A\u5728\u6C38\u6052\u7684\u5267\u672C\u91CC\u3002\u300B\n\n\u300A\u4F46\u6709\u4E00\u5929\uFF0C\u89D2\u8272\u4EEC\u5F00\u59CB\u89C9\u9192\u3002\u72FC\u4E0D\u60F3\u518D\u5F53\u574F\u4EBA\uFF0C\u516C\u4E3B\u4E0D\u60F3\u518D\u7B49\u738B\u5B50\uFF0C\u9752\u86D9\u4E0D\u60F3\u518D\u9760\u4EB2\u543B\u89E3\u5492\u3002\u4ED6\u4EEC\u5F00\u59CB\u4E66\u5199\u81EA\u5DF1\u7684\u6545\u4E8B\u3002\u300B\n\n\uD83E\uDD89\u300C\u800C\u4F60\uFF0C\u5C31\u662F\u89C1\u8BC1\u8FD9\u4E00\u5207\u7684\u4EBA\u3002\u300D',
+choices:[
+{emoji:'\uD83C\uDF5E',text:'\u627E\u9762\u5305\u914D\u65B9\u4E66',next:'library_bread_book'},
+{emoji:'\uD83D\uDEB6',text:'\u7EE7\u7EED\u63A2\u7D22',next:'crossroad'}
+]},
+library_bread_book:{
+text:'\u5965\u5229\u5F17\u98DE\u5230\u9AD8\u5904\u7684\u4E66\u67B6\uFF0C\u7528\u722A\u5B50\u62BD\u51FA\u4E00\u672C\u539A\u539A\u7684\u4E66\u3002\u5C01\u9762\u5199\u7740\u300A\u4E00\u5343\u96F6\u4E00\u79CD\u9762\u5305\u7684\u505A\u6CD5\u300B\uFF0C\u7CBE\u7075\u6587\u5B57\u95EA\u70C1\u7740\u5FAE\u5149\u3002\n\n\uD83E\uDD89\u300C\u8FD9\u672C\u4E66\u662F\u7CBE\u7075\u8BED\u5199\u7684\uFF0C\u666E\u901A\u4EBA\u770B\u4E0D\u61C2\u3002\u4F46\u6211\u53EF\u4EE5\u5E2E\u4F60\u7FFB\u8BD1\u4E00\u9875\u3002\u300D\n\n\u4ED6\u7FFB\u5230\u5176\u4E2D\u4E00\u9875\uFF1A\u300C\u8FD9\u4E00\u9875\u8BB2\u7684\u662F\u201C\u6708\u5149\u9762\u5305\u201D\u2014\u2014\u9700\u8981\u6708\u5149\u6E56\u7684\u6C34\u3001\u6708\u5149\u77F3\u7684\u7C89\u672B\u3001\u548C\u4E00\u9897\u771F\u5FC3\u7684\u7740\u6CE3\u3002\u70E4\u51FA\u6765\u7684\u9762\u5305\u80FD\u8BA9\u6240\u6709\u751F\u7269\u4E92\u76F8\u7406\u89E3\u3002\u300D\n\n\uD83E\uDD89\u300C\u6C83\u592B\u5148\u751F\u6BCF\u665A\u90FD\u6765\u8FD9\u91CC\u5B66\u4E60\u3002\u4ED6\u662F\u6211\u89C1\u8FC7\u6700\u52AA\u529B\u7684\u72FC\u3002\u300D',
+flag:'bread_recipe_known',
+choices:[
+{emoji:'\uD83C\uDF19',text:'\u53BB\u6708\u5149\u6E56\u53D6\u6C34',next:'moon_lake'},
+{emoji:'\uD83D\uDEB6',text:'\u8C22\u8C22\u5965\u5229\u5F17\uFF0C\u7EE7\u7EED\u63A2\u7D22',next:'crossroad'}
+]},
+moon_lake:{
+text:'\u7A7F\u8FC7\u4E00\u7247\u94F6\u8272\u7684\u6811\u6797\uFF0C\u4F60\u6765\u5230\u4E86\u6708\u5149\u6E56\u3002\u6E56\u9762\u5982\u955C\uFF0C\u5012\u6620\u7740\u6EE1\u5929\u661F\u8FB0\u2014\u2014\u5373\u4F7F\u73B0\u5728\u662F\u767D\u5929\u3002\u6E56\u4E2D\u592E\u6709\u4E00\u5EA7\u5C0F\u5C9B\uFF0C\u5C9B\u4E0A\u6709\u4E00\u5EA7\u6C34\u6676\u4EAD\u5B50\u3002\u8377\u82B1\u53D1\u51FA\u67D4\u548C\u7684\u5149\uFF0C\u5929\u9E45\u5728\u6E56\u9762\u6E38\u5F0B\uFF0C\u8424\u706B\u866B\u5982\u661F\u6CB3\u3002\n\n\u6E56\u8FB9\u7ACB\u7740\u4E00\u5757\u77F3\u7891\uFF0C\u4E0A\u9762\u5199\u7740\uFF1A\u201C\u6B64\u6E56\u8FDE\u63A5\u68A6\u4E0E\u73B0\u5B9E\u3002\u6708\u5706\u4E4B\u591C\uFF0C\u6C34\u9762\u4E4B\u4E0B\u4F1A\u663E\u73B0\u53E6\u4E00\u4E2A\u4E16\u754C\u3002\u201D\n\n\u4F60\u4FEF\u8EAB\u770B\u5411\u6E56\u6C34\uFF0C\u9690\u7EA6\u80FD\u770B\u5230\u6C34\u4E0B\u6709\u4EC0\u4E48\u5728\u95EA\u70C1\u3002',
+choices:[
+{emoji:'\uD83C\uDF0A',text:'\u5C1D\u8BD5\u89E6\u6478\u6E56\u6C34',next:'moon_lake_touch'},
+{emoji:'\uD83C\uDFB6',text:'\u5BF9\u7740\u6E56\u9762\u5531\u6B4C',next:'moon_lake_sing'},
+{emoji:'\uD83D\uDEB6',text:'\u56DE\u53BB\u5427',next:'crossroad'}
+]},
+moon_lake_touch:{
+text:'\u4F60\u7684\u624B\u6307\u89E6\u78B0\u6E56\u9762\u7684\u77AC\u95F4\uFF0C\u6574\u4E2A\u6E56\u53D1\u51FA\u94F6\u8272\u7684\u5149\u8292\u3002\u6C34\u9762\u4E0B\u51FA\u73B0\u4E86\u4E00\u5EA7\u6C34\u6676\u5BAB\u6BBF\u7684\u8F6E\u5ED3\uFF0C\u91CC\u9762\u6709\u4E00\u4E2A\u5973\u6027\u7684\u8EAB\u5F71\u5728\u7F13\u7F13\u8D77\u821E\u3002\n\n\u7A81\u7136\uFF0C\u4E00\u4E2A\u6E29\u67D4\u7684\u58F0\u97F3\u4ECE\u6C34\u4E2D\u4F20\u6765\uFF1A\u300C\u4F60\u80FD\u770B\u5230\u6211\u5417\uFF1F\u5F88\u4E45\u6CA1\u6709\u4EBA\u80FD\u770B\u5230\u6211\u4E86\u2026\u2026\u300D\n\n\u5979\u662F\u4E00\u4F4D\u53D8\u6210\u6C34\u7CBE\u7075\u7684\u5973\u58EB\uFF0C\u900F\u660E\u7684\u8EAB\u4F53\u6563\u53D1\u7740\u6708\u5149\u3002\n\n\u300C\u6211\u7684\u5973\u513F\u2026\u2026\u5979\u66FE\u7ECF\u6258\u4E00\u4E2A\u7A7F\u7EA2\u6597\u7BF7\u7684\u5973\u5B69\u7ED9\u6211\u9001\u4FE1\u3002\u4F60\u89C1\u8FC7\u5979\u5417\uFF1F\u300D',
+choices:[
+{emoji:'\uD83D\uDC8C',text:'\u6211\u77E5\u9053\u90A3\u5C01\u4FE1\uFF01',next:'moon_lake_letter',needFlag:'lost_letter_quest'},
+{emoji:'\uD83C\uDFB6',text:'\u5BF9\u7740\u6E56\u9762\u5531\u6B4C',next:'moon_lake_sing'},
+{emoji:'\uD83D\uDEB6',text:'\u6211\u4F1A\u5E2E\u4F60\u627E\u5230\u5979\u7684',next:'crossroad'}
+]},
+moon_lake_sing:{
+text:'\u4F60\u5BF9\u7740\u6E56\u9762\u8F7B\u8F7B\u54FC\u8D77\u4E86\u4E00\u9996\u6B4C\u3002\u6E56\u6C34\u5F00\u59CB\u6CE2\u52A8\uFF0C\u8377\u82B1\u4E00\u6735\u63A5\u4E00\u6735\u7EFD\u653E\uFF0C\u6BCF\u4E00\u6735\u90FD\u53D1\u51FA\u4E0D\u540C\u989C\u8272\u7684\u5149\u3002\u5929\u9E45\u4EEC\u56F4\u7740\u4F60\u6E38\u6210\u4E00\u4E2A\u5706\u5708\u3002\n\n\u6E56\u5E95\u7684\u6C34\u6676\u5BAB\u6BBF\u53D1\u51FA\u8000\u773C\u7684\u5149\u8292\uFF0C\u4E00\u9897\u6C34\u6EF4\u5F62\u7684\u5B9D\u77F3\u4ECE\u6C34\u4E2D\u5347\u8D77\uFF0C\u6F02\u6D6E\u5230\u4F60\u9762\u524D\u3002\n\n\u4E00\u4E2A\u58F0\u97F3\u4F20\u6765\uFF1A\u300C\u8FD9\u662F\u6708\u6CF3\u5B9D\u77F3\u2014\u2014\u6E56\u7684\u773C\u6CF3\u3002\u5B83\u80FD\u7167\u4EAE\u6700\u9ED1\u6697\u7684\u5730\u65B9\uFF0C\u4E5F\u80FD\u6253\u5F00\u6700\u7D27\u9501\u7684\u5FC3\u3002\u5E26\u4E0A\u5B83\u5427\u3002\u300D',
+item:'moon_tear',
+choices:[
+{emoji:'\uD83C\uDF0A',text:'\u89E6\u6478\u6E56\u6C34',next:'moon_lake_touch'},
+{emoji:'\uD83D\uDEB6',text:'\u5E26\u7740\u5B9D\u77F3\u7EE7\u7EED\u5192\u9669',next:'crossroad'}
+]},
+moon_lake_letter:{
+text:'\u4F60\u544A\u8BC9\u6C34\u7CBE\u7075\u5173\u4E8E\u9732\u6BD4\u548C\u90A3\u5C01\u4FE1\u7684\u4E8B\u3002\u5979\u7684\u900F\u660E\u8EAB\u4F53\u53D1\u51FA\u8000\u773C\u7684\u5149\u8292\uFF0C\u6E56\u9762\u6CE2\u5149\u7CB2\u7CB2\u3002\n\n\u300C\u6211\u7684\u5C0F\u5973\u513F\u2026\u2026\u5979\u8FD8\u8BB0\u5F97\u6211\u3002\u300D\u6C34\u7CBE\u7075\u7684\u58F0\u97F3\u98A4\u6296\u7740\u3002\n\n\u4E00\u6EF4\u6676\u8396\u7684\u6CF3\u73E0\u4ECE\u5979\u773C\u4E2D\u6EDA\u843D\uFF0C\u5728\u7A7A\u4E2D\u51DD\u7ED3\u6210\u4E00\u9897\u53D1\u5149\u7684\u6C34\u6676\u3002\n\n\u300C\u8BF7\u628A\u8FD9\u9897\u6CF3\u73E0\u5E26\u7ED9\u5979\u3002\u544A\u8BC9\u5979\uFF0C\u5988\u5988\u6BCF\u4E2A\u6EE1\u6708\u90FD\u4F1A\u5728\u6E56\u9762\u5531\u6B4C\uFF0C\u5531\u7684\u90FD\u662F\u5979\u5C0F\u65F6\u5019\u7231\u542C\u7684\u6447\u7BEE\u66F2\u3002\u300D\n\n\u300C\u8FD8\u6709\u2026\u2026\u8C22\u8C22\u4F60\u3002\u8C22\u8C22\u90A3\u4E2A\u7A7F\u7EA2\u6597\u7BF7\u7684\u5973\u5B69\u3002\u5FEB\u9012\u5458\u7684\u627F\u8BFA\uFF0C\u6BD4\u4EC0\u4E48\u9B54\u6CD5\u90FD\u5F3A\u5927\u3002\u300D',
+item:'spirit_tear',
+choices:[
+{emoji:'\uD83D\uDEB6',text:'\u5E26\u7740\u6CF3\u73E0\u7EE7\u7EED\u65C5\u7A0B',next:'crossroad'}
+]},
+cat_court:{
+text:'\u68EE\u6797\u6DF1\u5904\u4E00\u68F5\u5DE8\u5927\u7684\u6A61\u6811\u88AB\u6539\u9020\u6210\u4E86\u6CD5\u5EAD\u3002\u4E00\u53EA\u7A7F\u7740\u957F\u9774\u3001\u6234\u7740\u5047\u53D1\u7684\u6A58\u732B\u5750\u5728\u9AD8\u9AD8\u7684\u5BA1\u5224\u53F0\u4E0A\uFF0C\u624B\u6301\u5C0F\u6728\u69CC\uFF0C\u8868\u60C5\u4E25\u8083\u3002\n\n\uD83D\uDC31\u300C\u8083\u9759\uFF01\u672C\u5EAD\u73B0\u5728\u5F00\u5EAD\u3002\u4ECA\u5929\u7684\u6848\u4EF6\u662F\u2014\u2014\u300D\n\n\u4ED6\u63A8\u4E86\u63A8\u773C\u955C\uFF1A\u300C\u5509\uFF0C\u53C8\u6CA1\u6848\u4EF6\u3002\u6700\u8FD1\u68EE\u6797\u592A\u548C\u5E73\u4E86\uFF0C\u6211\u90FD\u5FEB\u5931\u4E1A\u4E86\u3002\u300D\n\n\u4ED6\u770B\u5230\u4F60\uFF0C\u773C\u775B\u4E00\u4EAE\uFF1A\u300C\u54E6\uFF1F\u65B0\u9762\u5B54\uFF01\u4F60\u662F\u6765\u62A5\u6848\u7684\u8FD8\u662F\u6765\u65C1\u542C\u7684\uFF1F\u300D',
+choices:[
+{emoji:'\uD83D\uDCDC',text:'\u6211\u60F3\u542C\u542C\u68EE\u6797\u7684\u6CD5\u5F8B',next:'cat_law'},
+{emoji:'\uD83D\uDC3A',text:'\u6C83\u592B\u5148\u751F\u7684\u6848\u5B50\u662F\u4F60\u5224\u7684\uFF1F',next:'cat_wolf_case'},
+{emoji:'\uD83D\uDC4B',text:'\u968F\u4FBF\u770B\u770B',next:'crossroad'}
+]},
+cat_law:{
+text:'\u732B\u6CD5\u5B98\u5F97\u610F\u5730\u6478\u4E86\u6478\u80E1\u5B50\uFF0C\u4ECE\u62BD\u5C49\u91CC\u62FF\u51FA\u4E00\u672C\u5389\u5389\u7684\u300A\u68EE\u6797\u6CD5\u5178\u300B\u3002\n\n\uD83D\uDC31\u300C\u7B2C\u4E00\u6761\uFF1A\u4E0D\u5F97\u5403\u6389\u522B\u4EBA\u7684\u623F\u5B50\u3002\u7B2C\u4E8C\u6761\uFF1A\u4E0D\u5F97\u672A\u7ECF\u540C\u610F\u4EB2\u543B\u522B\u4EBA\u3002\u7B2C\u4E09\u6761\uFF1A\u4E0D\u5F97\u628A\u4EBA\u53D8\u6210\u52A8\u7269\uFF08\u9664\u975E\u5BF9\u65B9\u540C\u610F\uFF09\u3002\u300D\n\n\uD83D\uDC31\u300C\u7B2C\u56DB\u6761\u662F\u6211\u52A0\u7684\u2014\u2014\u6240\u6709\u7A7F\u9774\u5B50\u7684\u732B\u514D\u8D39\u559D\u725B\u5976\u3002\u300D\n\n\u4ED6\u5F97\u610F\u5730\u6643\u4E86\u6643\u9774\u5B50\u3002',
+choices:[
+{emoji:'\uD83D\uDC3A',text:'\u6C83\u592B\u7684\u6848\u5B50\u600E\u4E48\u5224\u7684\uFF1F',next:'cat_wolf_case'},
+{emoji:'\uD83D\uDEB6',text:'\u6709\u8DA3\uFF0C\u7EE7\u7EED\u63A2\u7D22',next:'crossroad'}
+]},
+cat_wolf_case:{
+text:'\u732B\u6CD5\u5B98\u7684\u8868\u60C5\u53D8\u5F97\u8BA4\u771F\u8D77\u6765\u3002\n\n\uD83D\uDC31\u300C\u6C83\u592B\u7684\u6848\u5B50\u554A\u2026\u2026\u8BF4\u5B9E\u8BDD\uFF0C\u90A3\u662F\u6211\u5224\u8FC7\u6700\u96BE\u7684\u6848\u5B50\u3002\u4E09\u53EA\u5C0F\u732A\u8981\u6C42\u5224\u4ED6\u7EC8\u8EAB\u76D1\u7981\uFF0C\u4F46\u6211\u770B\u5230\u4E86\u4ED6\u773C\u91CC\u7684\u540E\u6094\u3002\u300D\n\n\uD83D\uDC31\u300C\u6CD5\u5F8B\u4E0D\u53EA\u662F\u60E9\u7F5A\uFF0C\u4E5F\u662F\u7ED9\u4EBA\u7B2C\u4E8C\u6B21\u673A\u4F1A\u3002\u6240\u4EE5\u6211\u5224\u4E86\u793E\u533A\u670D\u52A1\u3002\u73B0\u5728\u770B\u6765\uFF0C\u6211\u5224\u5BF9\u4E86\u2014\u2014\u4ED6\u7684\u9762\u5305\u867D\u7136\u8FD8\u662F\u4E0D\u600E\u4E48\u6837\uFF0C\u4F46\u4ED6\u5DF2\u7ECF\u662F\u68EE\u6797\u91CC\u6700\u5584\u826F\u7684\u5C45\u6C11\u4E4B\u4E00\u4E86\u3002\u300D\n\n\u4ED6\u8F7B\u8F7B\u6572\u4E86\u6572\u6728\u69CC\uFF1A\u300C\u6BCF\u4E2A\u4EBA\u90FD\u503C\u5F97\u7B2C\u4E8C\u6B21\u673A\u4F1A\u3002\u8FD9\u662F\u672C\u6CD5\u5B98\u7684\u4FE1\u6761\u3002\u300D',
+choices:[
+{emoji:'\uD83D\uDCDC',text:'\u68EE\u6797\u6CD5\u5F8B\u8FD8\u6709\u4EC0\u4E48\uFF1F',next:'cat_law'},
+{emoji:'\uD83D\uDEB6',text:'\u8C22\u8C22\u6CD5\u5B98\u5927\u4EBA',next:'crossroad'}
+]},
+magic_tower:{
+text:'\u68EE\u6797\u8FB9\u7F18\u7ACB\u7740\u4E00\u5EA7\u5E9F\u5F03\u7684\u77F3\u5854\uFF0C\u85E4\u8513\u722C\u6EE1\u4E86\u5899\u58C1\uFF0C\u4F46\u5854\u9876\u7684\u6C34\u6676\u7403\u4ECD\u7136\u53D1\u51FA\u5FAE\u5F31\u7684\u7D2B\u8272\u5149\u8292\u3002\u5468\u56F4\u7684\u82B1\u56ED\u867D\u7136\u8352\u829C\uFF0C\u4F46\u6709\u65B0\u82BD\u4ECE\u77F3\u7F1D\u4E2D\u5192\u51FA\u3002\n\n\u5854\u95E8\u865A\u63A9\u7740\uFF0C\u91CC\u9762\u4F20\u6765\u5FAE\u5F31\u7684\u5609\u5495\u58F0\u2014\u2014\u50CF\u662F\u4EC0\u4E48\u4E1C\u897F\u5728\u8F6C\u52A8\u3002',
+choices:[
+{emoji:'\uD83D\uDEAA',text:'\u63A8\u5F00\u5854\u95E8',next:'tower_inside'},
+{emoji:'\uD83D\uDD2E',text:'\u7814\u7A76\u5854\u9876\u7684\u6C34\u6676\u7403',next:'tower_crystal'},
+{emoji:'\uD83D\uDEB6',text:'\u8FD9\u5730\u65B9\u6709\u70B9\u6050\u6016\uFF0C\u8D70\u5427',next:'crossroad'}
+]},
+tower_inside:{
+text:'\u5854\u5185\u662F\u4E00\u4E2A\u5706\u5F62\u7684\u623F\u95F4\uFF0C\u5899\u4E0A\u753B\u6EE1\u4E86\u661F\u8FB0\u56FE\u548C\u9B54\u6CD5\u9635\u3002\u4E2D\u95F4\u6709\u4E00\u5F20\u5E03\u6EE1\u7070\u5C18\u7684\u684C\u5B50\uFF0C\u4E0A\u9762\u6446\u7740\u4E00\u672C\u65E5\u8BB0\u3002\n\n\u65E5\u8BB0\u7684\u6700\u540E\u4E00\u9875\u5199\u7740\uFF1A\u300C\u6211\u7EC8\u4E8E\u660E\u767D\u4E86\uFF0C\u9B54\u6CD5\u4E0D\u662F\u7528\u6765\u63A7\u5236\u522B\u4EBA\u7684\uFF0C\u800C\u662F\u7528\u6765\u4FDD\u62A4\u3002\u6211\u628A\u6240\u6709\u7684\u9B54\u6CD5\u5C01\u5370\u5728\u5854\u9876\u7684\u6C34\u6676\u7403\u91CC\uFF0C\u7559\u7ED9\u6709\u7F18\u4EBA\u3002\u2014\u2014\u6885\u6797\u300D\n\n\u684C\u4E0A\u8FD8\u6709\u4E00\u5F20\u7167\u7247\uFF0C\u662F\u4E00\u4F4D\u5E74\u8F7B\u7684\u5973\u5DEB\u5E08\u548C\u4E00\u53EA\u5C0F\u732B\u7684\u5408\u5F71\u2014\u2014\u90A3\u53EA\u732B\u770B\u8D77\u6765\u5F88\u50CF\u7A7F\u9774\u5B50\u7684\u732B\u6CD5\u5B98\u3002',
+flag:'tower_diary_read',
+choices:[
+{emoji:'\uD83D\uDD2E',text:'\u53BB\u770B\u5854\u9876\u6C34\u6676\u7403',next:'tower_crystal'},
+{emoji:'\uD83D\uDEB6',text:'\u79BB\u5F00\u9B54\u6CD5\u5854',next:'crossroad'}
+]},
+tower_crystal:{
+text:'\u4F60\u6CBF\u7740\u8725\u65CB\u697C\u68AF\u722C\u5230\u5854\u9876\u3002\u6C34\u6676\u7403\u60AC\u6D6E\u5728\u7A7A\u4E2D\uFF0C\u91CC\u9762\u65CB\u8F6C\u7740\u7D2B\u8272\u7684\u5149\u8292\u3002\u4F60\u4F38\u624B\u89E6\u78B0\u5B83\u7684\u77AC\u95F4\uFF0C\u773C\u524D\u95EA\u8FC7\u65E0\u6570\u753B\u9762\u2014\u2014\n\n\u6C83\u592B\u5148\u751F\u7B2C\u4E00\u6B21\u70E4\u51FA\u5B8C\u7F8E\u7684\u9762\u5305\uFF0C\u6EE1\u773C\u6CF3\u5149\u3002\u767D\u96EA\u516C\u4E3B\u7B11\u7740\u54AC\u4E0B\u4E00\u53E3\u82F9\u679C\u3002\u9752\u86D9\u738B\u5B50\u53D8\u56DE\u4EBA\u5F62\uFF0C\u548C\u6C60\u5858\u8FB9\u7684\u670B\u53CB\u4EEC\u62E5\u62B1\u3002\u53CC\u80DE\u80CE\u548C\u5DEB\u5A46\u7684\u7075\u9B42\u4E00\u8D77\u505A\u86CB\u7CD5\u3002\u6D1B\u62C9\u7EC8\u4E8E\u7761\u4E86\u4E00\u4E2A\u4E0D\u4F1A\u88AB\u6253\u65AD\u7684\u597D\u89C9\u3002\n\n\u8FD9\u662F\u68EE\u6797\u7684\u672A\u6765\u2014\u2014\u5982\u679C\u6709\u4EBA\u613F\u610F\u5E2E\u52A9\u6BCF\u4E00\u4E2A\u89D2\u8272\u627E\u5230\u81EA\u5DF1\u7684\u610F\u4E49\u3002\n\n\u6C34\u6676\u7403\u53D1\u51FA\u6E29\u6696\u7684\u5149\uFF0C\u4F3C\u4E4E\u5728\u8BF4\uFF1A\u300C\u4F60\u5DF2\u7ECF\u5728\u505A\u4E86\u3002\u300D',
+choices:[
+{emoji:'\uD83C\uDF1F',text:'\u6211\u4F1A\u7EE7\u7EED\u52AA\u529B\u7684',next:'crossroad'},
+{emoji:'\uD83D\uDCDA',text:'\u53BB\u56FE\u4E66\u9986\u4E86\u89E3\u66F4\u591A',next:'ancient_library'}
+]},
+ruby_lost_letter:{
+text:'\u9732\u6BD4\u7684\u8868\u60C5\u7A81\u7136\u53D8\u5F97\u6709\u4E9B\u5FE7\u4F24\uFF0C\u5979\u4ECE\u6597\u7BF7\u5185\u888B\u91CC\u638F\u51FA\u4E00\u5C01\u6CDB\u9EC4\u7684\u4FE1\u3002\n\n\uD83E\uDDD2\u300C\u8FD9\u5C01\u4FE1\u2026\u2026\u662F\u4E09\u5E74\u524D\u4E00\u4E2A\u5C0F\u5973\u5B69\u6258\u6211\u9001\u7684\uFF0C\u6536\u4EF6\u4EBA\u662F\u201C\u4F4F\u5728\u6708\u5149\u6E56\u5E95\u7684\u5988\u5988\u201D\u3002\u6211\u627E\u4E86\u4E09\u5E74\uFF0C\u90FD\u6CA1\u627E\u5230\u6708\u5149\u6E56\u7684\u5165\u53E3\u3002\u300D\n\n\u5979\u5C0F\u5FC3\u7FFC\u7FFC\u5730\u628A\u4FE1\u6536\u597D\uFF1A\u300C\u5982\u679C\u4F60\u78B0\u5DE7\u627E\u5230\u6708\u5149\u6E56\uFF0C\u80FD\u5E2E\u6211\u7559\u610F\u4E00\u4E0B\u5417\uFF1F\u5FEB\u9012\u5458\u7684\u627F\u8BFA\uFF0C\u6BD4\u4EC0\u4E48\u90FD\u91CD\u8981\u3002\u300D',
+flag:'lost_letter_quest',
+choices:[
+{emoji:'\uD83C\uDF19',text:'\u6211\u4F1A\u5E2E\u4F60\u627E\u6708\u5149\u6E56\u7684',next:'moon_lake'},
+{emoji:'\uD83D\uDEB6',text:'\u6211\u8BB0\u4F4F\u4E86\uFF0C\u5148\u53BB\u63A2\u7D22',next:'crossroad'}
+]},
+ending_hero:{
+text:'森林里所有的居民都来庆祝！沃夫先生带来了终于烤成功的面包，白雪公主鼓起勇气端来了苹果汁，露比送来了派对装饰，赫尔达奶奶放了一场差点搞砸的烟花，双胞胎做了一个巨大的庆祝蛋糕。\n\n弗洛格王子宣布你为\u201C魔法森林荣誉市民\u201D，并送你一条回家的魔法通道。\n\n你挥手告别，心里知道\u2014\u2014这片森林永远欢迎你回来。',
+ending:'\uD83C\uDF1F 英雄结局',
+endDesc:'你帮助了所有人，成为了魔法森林的英雄！'
+},
+ending_guardian:{
+text:'你翻开那本古老的书，金色的光芒将你包围。你能听到树木的低语，感受到每一朵花的心跳。\n\n从此，你成为了魔法森林的守护者。白天你是普通的孩子，晚上你会在梦中回到森林，守护这里的每一个居民。\n\n沃夫先生的面包越来越好吃，白雪公主终于敢碰苹果了，弗洛格再也没有变回青蛙。这一切，都因为有你。',
+ending:'\uD83D\uDC51 隐藏结局 \u00B7 森林守护者',
+endDesc:'你发现了森林最深处的秘密，成为了传说中的守护者！'
+},
+ending_home:{
+text:'书页温柔地翻动，一道温暖的光门出现在你面前。你穿过光门，发现自己回到了家里的床上。\n\n窗外是熟悉的街道，妈妈在厨房做饭的声音传来。一切好像只是一场梦\u2026\u2026\n\n但你低头一看\u2014\u2014口袋里还有一块金色的糖果碎片，散发着魔法的微光。你微笑着把它放在枕头下。',
+ending:'\uD83C\uDFE0 温馨结局 \u00B7 回家的路',
+endDesc:'有时候最大的冒险，就是找到回家的路。'
+}
+};
+goTo('start');
+</script>
+</body>
+</html>

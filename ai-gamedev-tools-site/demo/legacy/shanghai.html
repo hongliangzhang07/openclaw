@@ -1,0 +1,712 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>水墨上海 · 城市漫游</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@300;400;600;700&family=ZCOOL+XiaoWei&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+:root{--paper:#f5f0e8;--ink:#2c2420;--ink2:#5a4e44;--ink3:#8a7e74;--red:#c0392b;--gold:#b8860b;--jade:#2e8b57;}
+body{overflow:hidden;background:var(--paper);font-family:'Noto Serif SC',serif;color:var(--ink);}
+
+/* Loading */
+#loading{position:fixed;inset:0;background:var(--paper);z-index:1000;display:flex;align-items:center;justify-content:center;flex-direction:column;transition:opacity 1s;}
+#loading.hide{opacity:0;pointer-events:none;}
+#loading h1{font-family:'ZCOOL XiaoWei',serif;font-size:2.8rem;letter-spacing:14px;margin-bottom:6px;}
+#loading p{color:var(--ink3);letter-spacing:6px;font-size:0.85rem;margin-bottom:24px;}
+.loader{width:36px;height:36px;border-radius:50%;background:radial-gradient(circle,var(--ink) 0%,transparent 70%);animation:pulse 1.5s ease-in-out infinite;}
+@keyframes pulse{0%,100%{transform:scale(0.8);opacity:0.3;}50%{transform:scale(1.3);opacity:0.8;}}
+
+/* Map */
+#map-wrap{position:fixed;inset:0;overflow:hidden;cursor:grab;}
+#map-wrap:active{cursor:grabbing;}
+#map-inner{position:absolute;width:200%;height:200%;top:-50%;left:-50%;transition:transform 0.05s linear;}
+.map-bg{position:absolute;inset:0;}
+.map-bg img{width:100%;height:100%;object-fit:cover;filter:sepia(0.25) saturate(0.5) contrast(0.85) brightness(1.08);opacity:0.6;}
+
+/* Particles & overlay */
+#particles{position:fixed;inset:0;z-index:2;pointer-events:none;}
+.vignette{position:fixed;inset:0;z-index:3;pointer-events:none;background:radial-gradient(ellipse at center,transparent 40%,rgba(44,36,32,0.35) 100%);}
+.paper-ov{position:fixed;inset:0;z-index:4;pointer-events:none;opacity:0.06;mix-blend-mode:multiply;}
+.paper-ov img{width:100%;height:100%;object-fit:cover;}
+
+/* POI */
+.poi{position:absolute;z-index:10;cursor:pointer;transform:translate(-50%,-50%);text-align:center;transition:transform 0.3s;}
+.poi:hover{transform:translate(-50%,-50%) scale(1.1);}
+.poi-dot{width:18px;height:18px;border-radius:50%;background:var(--red);border:3px solid rgba(245,240,232,0.9);box-shadow:0 2px 12px rgba(192,57,43,0.4);margin:0 auto;position:relative;}
+.poi-dot::after{content:'';position:absolute;inset:-6px;border-radius:50%;border:2px solid rgba(192,57,43,0.3);animation:poiPulse 2s ease-in-out infinite;}
+@keyframes poiPulse{0%,100%{transform:scale(1);opacity:0.6;}50%{transform:scale(1.4);opacity:0;}}
+.poi-label{margin-top:6px;font-size:0.75rem;color:var(--ink);background:rgba(245,240,232,0.85);padding:2px 10px;border-radius:10px;backdrop-filter:blur(4px);white-space:nowrap;letter-spacing:2px;box-shadow:0 2px 8px rgba(0,0,0,0.06);}
+.poi.visited .poi-dot{background:var(--gold);}
+.poi.visited .poi-dot::after{border-color:rgba(184,134,11,0.3);}
+
+/* NPC on map */
+.npc-marker{position:absolute;z-index:11;cursor:pointer;transform:translate(-50%,-50%);text-align:center;animation:npcBob 3s ease-in-out infinite;}
+@keyframes npcBob{0%,100%{transform:translate(-50%,-50%) translateY(0);}50%{transform:translate(-50%,-50%) translateY(-5px);}}
+.npc-marker:hover{z-index:12;}
+.npc-marker .ring{position:relative;width:64px;height:64px;border-radius:50%;margin:0 auto;}
+.npc-marker .ring::before{content:'';position:absolute;inset:-4px;border-radius:50%;border:2px solid rgba(184,134,11,0.4);animation:ringP 2s ease-in-out infinite;}
+@keyframes ringP{0%,100%{transform:scale(1);opacity:0.4;}50%{transform:scale(1.1);opacity:0.8;}}
+.npc-marker .ring img{width:58px;height:58px;border-radius:50%;object-fit:cover;border:2px solid rgba(245,240,232,0.9);box-shadow:0 3px 14px rgba(0,0,0,0.2);transition:transform 0.3s;}
+.npc-marker:hover .ring img{transform:scale(1.08);}
+.npc-marker .badge{position:absolute;top:-2px;right:-2px;width:22px;height:22px;background:var(--jade);color:#fff;border-radius:50%;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(46,139,87,0.4);}
+.npc-marker .nm{margin-top:4px;font-size:0.7rem;color:var(--ink2);background:rgba(245,240,232,0.8);padding:1px 8px;border-radius:8px;white-space:nowrap;opacity:0;transition:opacity 0.3s;}
+.npc-marker:hover .nm{opacity:1;}
+
+/* UI */
+#ui{position:fixed;inset:0;z-index:20;pointer-events:none;}
+#ui>*{pointer-events:auto;}
+.top-bar{position:absolute;top:16px;left:16px;right:16px;display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;}
+.city-badge{background:rgba(245,240,232,0.92);backdrop-filter:blur(8px);border:1px solid rgba(0,0,0,0.08);border-radius:6px;padding:10px 18px;}
+.city-badge h1{font-family:'ZCOOL XiaoWei',serif;font-size:1.3rem;letter-spacing:6px;}
+.city-badge .sub{font-size:0.72rem;color:var(--ink3);letter-spacing:3px;}
+.stats{display:flex;gap:8px;flex-wrap:wrap;}
+.stat-pill{background:rgba(245,240,232,0.92);backdrop-filter:blur(8px);border:1px solid rgba(0,0,0,0.08);border-radius:20px;padding:6px 14px;font-size:0.78rem;color:var(--ink2);display:flex;align-items:center;gap:5px;}
+.prog-bar{width:60px;height:4px;background:rgba(0,0,0,0.08);border-radius:2px;overflow:hidden;}
+.prog-fill{height:100%;background:var(--gold);border-radius:2px;transition:width 0.5s;}
+
+.zoom-ctrl{position:absolute;bottom:20px;left:16px;display:flex;flex-direction:column;gap:4px;}
+.zoom-btn{width:34px;height:34px;border-radius:6px;border:1px solid rgba(0,0,0,0.1);background:rgba(245,240,232,0.92);backdrop-filter:blur(8px);font-size:1.1rem;color:var(--ink2);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all 0.2s;}
+.zoom-btn:hover{background:var(--paper);color:var(--ink);}
+.map-hint{position:absolute;bottom:20px;left:50%;transform:translateX(-50%);font-size:0.75rem;color:var(--ink3);letter-spacing:2px;background:rgba(245,240,232,0.8);padding:5px 14px;border-radius:10px;}
+.stamp{position:absolute;bottom:20px;right:16px;width:50px;height:50px;border:2px solid var(--red);border-radius:4px;display:flex;align-items:center;justify-content:center;color:var(--red);font-size:0.55rem;writing-mode:vertical-rl;letter-spacing:4px;opacity:0.35;pointer-events:none;font-family:'ZCOOL XiaoWei',serif;}
+
+/* Detail panel */
+.panel-overlay{position:fixed;inset:0;z-index:30;display:none;align-items:center;justify-content:center;}
+.panel-overlay.open{display:flex;}
+.panel-bg{position:absolute;inset:0;background:rgba(0,0,0,0.3);backdrop-filter:blur(4px);}
+.panel-card{position:relative;background:var(--paper);border:1px solid rgba(0,0,0,0.1);border-radius:10px;max-width:520px;width:92%;overflow:hidden;box-shadow:0 16px 60px rgba(0,0,0,0.15);animation:cardIn 0.5s cubic-bezier(0.16,1,0.3,1);max-height:90vh;overflow-y:auto;}
+@keyframes cardIn{from{opacity:0;transform:scale(0.92) translateY(20px);}}
+.panel-card .p-img{width:100%;height:220px;object-fit:cover;display:block;filter:sepia(0.2) saturate(0.7) contrast(0.9) brightness(1.05);}
+.panel-card .p-body{padding:20px 24px;}
+.panel-card h2{font-family:'ZCOOL XiaoWei',serif;font-size:1.4rem;letter-spacing:5px;margin-bottom:4px;}
+.panel-card .tag{display:inline-block;font-size:0.68rem;padding:2px 10px;border-radius:10px;background:rgba(192,57,43,0.1);color:var(--red);margin-bottom:10px;letter-spacing:1px;}
+.panel-card p{font-size:0.88rem;line-height:1.9;color:var(--ink2);letter-spacing:1px;margin-bottom:12px;}
+.panel-card .meta{font-size:0.76rem;color:var(--ink3);display:flex;gap:14px;margin-bottom:14px;}
+.p-actions{display:flex;gap:8px;}
+.btn{padding:9px 18px;border-radius:6px;border:none;font-family:inherit;font-size:0.82rem;letter-spacing:2px;cursor:pointer;transition:all 0.2s;}
+.btn-primary{background:var(--ink);color:var(--paper);}
+.btn-primary:hover{background:var(--ink2);}
+.btn-jade{background:var(--jade);color:#fff;}
+.btn-jade:hover{background:#247a4a;}
+.btn-ghost{background:none;border:1px solid rgba(0,0,0,0.12);color:var(--ink2);}
+.btn-ghost:hover{border-color:var(--ink3);}
+.p-close{position:absolute;top:10px;right:12px;width:30px;height:30px;border-radius:50%;background:rgba(245,240,232,0.9);border:none;font-size:1rem;color:var(--ink2);cursor:pointer;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(4px);z-index:2;}
+
+/* NPC dialogue */
+.dlg-overlay{position:fixed;inset:0;z-index:40;display:none;align-items:flex-end;justify-content:center;padding:0 16px 30px;}
+.dlg-overlay.open{display:flex;}
+.dlg-bg{position:absolute;inset:0;background:rgba(0,0,0,0.25);backdrop-filter:blur(2px);}
+.dlg-box{position:relative;width:100%;max-width:720px;background:rgba(245,240,232,0.97);border:1px solid rgba(0,0,0,0.1);border-radius:10px;display:flex;gap:16px;padding:22px 24px;box-shadow:0 -4px 40px rgba(0,0,0,0.1);animation:dlgUp 0.5s cubic-bezier(0.16,1,0.3,1);}
+@keyframes dlgUp{from{opacity:0;transform:translateY(40px);}}
+.dlg-portrait{flex-shrink:0;text-align:center;width:100px;}
+.dlg-portrait img{width:80px;height:80px;border-radius:50%;object-fit:cover;border:3px solid rgba(0,0,0,0.08);box-shadow:0 4px 16px rgba(0,0,0,0.1);}
+.dlg-portrait .name{margin-top:6px;font-size:0.78rem;font-weight:600;letter-spacing:2px;}
+.dlg-content{flex:1;display:flex;flex-direction:column;justify-content:center;min-height:80px;}
+.dlg-text{font-size:0.92rem;line-height:1.9;letter-spacing:1px;margin-bottom:12px;min-height:40px;}
+.dlg-text .ch{opacity:0;animation:chIn 0.03s forwards;}
+@keyframes chIn{to{opacity:1;}}
+.dlg-choices{display:flex;flex-direction:column;gap:5px;}
+.dlg-choice{background:none;border:1px solid rgba(0,0,0,0.1);border-radius:6px;padding:9px 12px;text-align:left;font-family:inherit;font-size:0.85rem;color:var(--ink2);cursor:pointer;transition:all 0.2s;letter-spacing:1px;display:flex;align-items:center;gap:7px;}
+.dlg-choice:hover{background:rgba(184,134,11,0.06);border-color:var(--gold);color:var(--ink);}
+.dlg-choice .num{width:18px;height:18px;border-radius:50%;background:rgba(0,0,0,0.06);display:flex;align-items:center;justify-content:center;font-size:0.68rem;flex-shrink:0;color:var(--gold);font-weight:600;}
+.dlg-close{position:absolute;top:8px;right:12px;background:none;border:none;font-size:1rem;color:var(--ink3);cursor:pointer;padding:4px;}
+
+/* Game overlay */
+.game-overlay{position:fixed;inset:0;z-index:50;display:none;align-items:center;justify-content:center;}
+.game-overlay.open{display:flex;}
+.game-bg{position:absolute;inset:0;background:rgba(0,0,0,0.35);backdrop-filter:blur(4px);}
+.game-card{position:relative;background:var(--paper);border:1px solid rgba(0,0,0,0.1);border-radius:10px;max-width:480px;width:92%;padding:28px 24px;box-shadow:0 16px 60px rgba(0,0,0,0.15);animation:cardIn 0.5s cubic-bezier(0.16,1,0.3,1);max-height:85vh;overflow-y:auto;}
+.game-card h3{font-family:'ZCOOL XiaoWei',serif;font-size:1.3rem;letter-spacing:4px;text-align:center;margin-bottom:4px;}
+.game-card .g-sub{text-align:center;font-size:0.78rem;color:var(--ink3);margin-bottom:18px;letter-spacing:2px;}
+.game-card .g-close{position:absolute;top:10px;right:12px;background:none;border:none;font-size:1rem;color:var(--ink3);cursor:pointer;}
+
+/* Quiz game */
+.quiz-q{font-size:0.95rem;line-height:1.8;margin-bottom:14px;padding:12px;background:rgba(0,0,0,0.02);border-radius:6px;border-left:3px solid var(--gold);}
+.quiz-opts{display:flex;flex-direction:column;gap:6px;margin-bottom:16px;}
+.quiz-opt{background:none;border:1px solid rgba(0,0,0,0.1);border-radius:6px;padding:10px 14px;text-align:left;font-family:inherit;font-size:0.88rem;color:var(--ink2);cursor:pointer;transition:all 0.2s;letter-spacing:1px;}
+.quiz-opt:hover{background:rgba(184,134,11,0.06);border-color:var(--gold);}
+.quiz-opt.correct{background:rgba(46,139,87,0.1);border-color:var(--jade);color:var(--jade);}
+.quiz-opt.wrong{background:rgba(192,57,43,0.1);border-color:var(--red);color:var(--red);}
+.quiz-opt:disabled{cursor:default;opacity:0.7;}
+.quiz-score{text-align:center;font-size:0.85rem;color:var(--ink3);margin-bottom:10px;}
+.quiz-progress{display:flex;gap:4px;justify-content:center;margin-bottom:14px;}
+.quiz-dot{width:8px;height:8px;border-radius:50%;background:rgba(0,0,0,0.1);}
+.quiz-dot.done{background:var(--jade);}
+.quiz-dot.fail{background:var(--red);}
+.quiz-dot.cur{background:var(--gold);transform:scale(1.3);}
+
+/* Match game */
+.match-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px;}
+.match-item{padding:10px;border:1px solid rgba(0,0,0,0.1);border-radius:6px;text-align:center;font-size:0.85rem;cursor:pointer;transition:all 0.2s;letter-spacing:1px;user-select:none;}
+.match-item:hover{border-color:var(--gold);}
+.match-item.selected{background:rgba(184,134,11,0.1);border-color:var(--gold);color:var(--ink);}
+.match-item.matched{background:rgba(46,139,87,0.08);border-color:var(--jade);color:var(--jade);cursor:default;}
+.match-item.wrong-flash{animation:wrongShake 0.4s ease;}
+@keyframes wrongShake{0%,100%{transform:translateX(0);}25%{transform:translateX(-4px);}75%{transform:translateX(4px);}}
+
+/* Poetry game */
+.poem-line{font-size:1rem;line-height:2.2;text-align:center;letter-spacing:3px;margin-bottom:6px;}
+.poem-blank{display:inline-block;min-width:80px;border-bottom:2px solid var(--gold);margin:0 4px;text-align:center;color:var(--jade);font-weight:600;}
+.poem-opts{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:16px 0;}
+.poem-opt{padding:6px 14px;border:1px solid rgba(0,0,0,0.1);border-radius:16px;font-family:inherit;font-size:0.85rem;cursor:pointer;transition:all 0.2s;letter-spacing:2px;}
+.poem-opt:hover{border-color:var(--gold);background:rgba(184,134,11,0.06);}
+.poem-opt.picked{background:var(--jade);color:#fff;border-color:var(--jade);}
+.poem-opt.wrong-pick{background:rgba(192,57,43,0.1);border-color:var(--red);color:var(--red);}
+
+/* Result */
+.game-result{text-align:center;padding:16px 0;}
+.game-result .emoji{font-size:2.5rem;margin-bottom:8px;}
+.game-result h4{font-family:'ZCOOL XiaoWei',serif;font-size:1.2rem;letter-spacing:4px;margin-bottom:6px;}
+.game-result p{font-size:0.85rem;color:var(--ink2);line-height:1.8;margin-bottom:14px;}
+.game-result .reward-tag{display:inline-flex;align-items:center;gap:5px;background:rgba(184,134,11,0.1);border:1px solid rgba(184,134,11,0.2);padding:5px 16px;border-radius:16px;font-size:0.82rem;color:var(--gold);margin-bottom:14px;}
+
+/* Notif */
+.notif{position:fixed;top:60px;left:50%;transform:translateX(-50%);background:rgba(245,240,232,0.95);border:1px solid rgba(184,134,11,0.25);padding:9px 22px;border-radius:6px;font-size:0.82rem;letter-spacing:2px;z-index:60;box-shadow:0 4px 20px rgba(0,0,0,0.08);animation:nIn 0.3s ease,nOut 0.3s ease 2.5s forwards;}
+@keyframes nIn{from{opacity:0;transform:translateX(-50%) translateY(-10px);}}
+@keyframes nOut{to{opacity:0;transform:translateX(-50%) translateY(-10px);}}
+
+/* Inventory */
+.inv-bar{position:absolute;top:60px;right:16px;display:flex;gap:4px;flex-wrap:wrap;max-width:200px;justify-content:flex-end;}
+.inv-item{width:30px;height:30px;border-radius:4px;background:rgba(245,240,232,0.9);border:1px solid rgba(0,0,0,0.06);display:flex;align-items:center;justify-content:center;font-size:1rem;position:relative;animation:slotPop 0.4s cubic-bezier(0.16,1,0.3,1);backdrop-filter:blur(4px);}
+@keyframes slotPop{from{transform:scale(0);}}
+.inv-item .tip{position:absolute;bottom:110%;right:0;background:var(--ink);color:var(--paper);padding:2px 8px;border-radius:3px;font-size:0.6rem;white-space:nowrap;opacity:0;transition:opacity 0.2s;pointer-events:none;}
+.inv-item:hover .tip{opacity:1;}
+
+@media(max-width:768px){
+  .city-badge h1{font-size:1.1rem;}
+  .stats{display:none;}
+  .stamp{display:none;}
+  .dlg-box{flex-direction:column;align-items:center;padding:18px;gap:8px;}
+  .dlg-portrait{width:auto;}
+  .dlg-portrait img{width:60px;height:60px;}
+  .npc-marker .ring{width:50px;height:50px;}
+  .npc-marker .ring img{width:44px;height:44px;}
+}
+</style>
+</head>
+<body>
+
+<div id="loading">
+  <h1>水墨上海</h1>
+  <p>城 市 漫 游</p>
+  <div class="loader"></div>
+</div>
+
+<div id="map-wrap">
+  <div id="map-inner">
+    <div class="map-bg"><img src="img/shanghai/panorama.png" alt="上海全景"></div>
+  </div>
+</div>
+<canvas id="particles"></canvas>
+<div class="vignette"></div>
+<div class="paper-ov"><img src="img/paper.png" alt=""></div>
+
+<div id="ui">
+  <div class="top-bar">
+    <div class="city-badge"><div><h1>水墨上海</h1><div class="sub">城市文旅漫游</div></div></div>
+    <div class="stats">
+      <div class="stat-pill"><span>🏮</span><span id="prog-text">0/6</span><div class="prog-bar"><div class="prog-fill" id="prog-fill" style="width:0%"></div></div></div>
+      <div class="stat-pill"><span>🎮</span><span id="game-text">0/4</span></div>
+      <div class="stat-pill"><span>🎒</span><span id="bag-text">0</span></div>
+    </div>
+  </div>
+  <div class="inv-bar" id="inv-bar"></div>
+  <div class="zoom-ctrl">
+    <button class="zoom-btn" onclick="zoomIn()">+</button>
+    <button class="zoom-btn" onclick="zoomOut()">−</button>
+    <button class="zoom-btn" onclick="resetView()" style="font-size:0.65rem;">⟲</button>
+  </div>
+  <div class="map-hint">拖拽移动 · 点击景点探索 · 找到 NPC 玩小游戏</div>
+  <div class="stamp">水墨上海</div>
+</div>
+
+<!-- Detail -->
+<div class="panel-overlay" id="detail"><div class="panel-bg" onclick="closeDetail()"></div>
+  <div class="panel-card">
+    <button class="p-close" onclick="closeDetail()">✕</button>
+    <img class="p-img" id="det-img" src="" alt="">
+    <div class="p-body">
+      <h2 id="det-title"></h2><span class="tag" id="det-tag"></span>
+      <p id="det-desc"></p>
+      <div class="meta"><span id="det-addr"></span><span id="det-time"></span></div>
+      <div class="p-actions">
+        <button class="btn btn-primary" onclick="markVisited()">✓ 标记已游览</button>
+        <button class="btn btn-ghost" onclick="closeDetail()">返回地图</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- NPC Dialogue -->
+<div class="dlg-overlay" id="dlg"><div class="dlg-bg" onclick="closeDlg()"></div>
+  <div class="dlg-box">
+    <button class="dlg-close" onclick="closeDlg()">✕</button>
+    <div class="dlg-portrait"><img id="dlg-img" src="" alt=""><div class="name" id="dlg-name"></div></div>
+    <div class="dlg-content"><div class="dlg-text" id="dlg-text"></div><div class="dlg-choices" id="dlg-choices"></div></div>
+  </div>
+</div>
+
+<!-- Game -->
+<div class="game-overlay" id="game-ov"><div class="game-bg"></div>
+  <div class="game-card">
+    <button class="g-close" onclick="closeGame()">✕</button>
+    <h3 id="game-title"></h3>
+    <div class="g-sub" id="game-sub"></div>
+    <div id="game-body"></div>
+  </div>
+</div>
+
+<script>
+// ============================================================
+// DATA
+// ============================================================
+const POIS = [
+  {id:'bund',name:'外滩',tag:'经典地标',img:'img/shanghai/bund.png',
+   desc:'外滩全长1.5公里的万国建筑博览群沿黄浦江西岸一字排开。52幢风格迥异的古典建筑，见证了上海百年沧桑。夜幕降临，华灯初上，对岸陆家嘴天际线与老建筑交相辉映。',
+   addr:'📍 黄浦区中山东一路',time:'🕐 1-2小时',x:58,y:42},
+  {id:'yuyuan',name:'豫园',tag:'古典园林',img:'img/shanghai/yuyuan.png',
+   desc:'豫园始建于明嘉靖年间，园内亭台楼阁、假山池塘、曲径通幽。九曲桥上的湖心亭茶楼是上海最古老的茶馆，一壶清茶，看锦鲤戏水，恍若穿越回数百年前。',
+   addr:'📍 黄浦区安仁街218号',time:'🕐 2-3小时',x:55,y:52},
+  {id:'shikumen',name:'石库门',tag:'海派文化',img:'img/shanghai/shikumen.png',
+   desc:'石库门融合中西建筑风格，走进弄堂，晾衣竿上飘着衣物，老人门口下棋，孩子巷子里追逐——最真实的上海市井生活。新天地将石库门改造为时尚街区，百年老建筑焕发新生。',
+   addr:'📍 黄浦区太仓路181弄',time:'🕐 1-2小时',x:48,y:48},
+  {id:'wukang',name:'武康路',tag:'文艺街区',img:'img/shanghai/wukang.png',
+   desc:'武康路全长1.17公里，法国梧桐遮天蔽日，沿街30多幢优秀历史建筑。武康大楼如巨轮驶入街口，巴金、黄兴故居隐于梧桐深处。秋天落叶铺满街道，上海最浪漫的马路。',
+   addr:'📍 徐汇区武康路',time:'🕐 1-2小时',x:38,y:55},
+  {id:'zhujiajiao',name:'朱家角',tag:'水乡古镇',img:'img/shanghai/zhujiajiao.png',
+   desc:'朱家角是上海保存最完整的水乡古镇。放生桥横跨漕港河，乌篷船穿行于小桥流水之间，两岸白墙黑瓦的明清建筑倒映水中，一派江南水乡的诗意画卷。',
+   addr:'📍 青浦区朱家角镇',time:'🕐 半天',x:22,y:45},
+  {id:'lujiazui',name:'陆家嘴',tag:'现代天际线',img:'img/shanghai/panorama.png',
+   desc:'陆家嘴是中国最具影响力的金融中心，东方明珠、金茂大厦、上海中心构成举世闻名的天际线。站在119层观光厅俯瞰，黄浦江如玉带蜿蜒，整座城市尽收眼底。',
+   addr:'📍 浦东新区陆家嘴',time:'🕐 2-3小时',x:68,y:40}
+];
+
+const NPCS = [
+  {id:'laokele',name:'张先生',title:'外滩老克勒',img:'img/shanghai/npc/laokele.png',
+   x:62,y:38,game:'quiz',
+   intro:'侬好！我是老张，在外滩混了大半辈子。上海滩的故事，我晓得蛮多的。要不要考考侬，看侬对上海了解多少？',
+   introChoices:[{text:'来吧，考考我！',action:'startGame_quiz'},{text:'先聊聊外滩的故事',next:'chat1'},{text:'改天再来',action:'close'}],
+   chat:[
+     {id:'chat1',text:'外滩这排房子，每一幢都有故事。和平饭店以前叫华懋饭店，老板是犹太人沙逊。当年上海滩最洋气的地方，爵士乐队一直演到现在。',
+      choices:[{text:'真有历史感',next:'chat2'},{text:'那来考考我吧',action:'startGame_quiz'}]},
+     {id:'chat2',text:'是呀，上海就是这样，新的旧的混在一起，反而有味道。侬要是想更了解上海，去弄堂里找王阿婆，她的小吃才叫一个地道！',
+      choices:[{text:'好的，谢谢张先生！',action:'close'}]}
+   ]},
+  {id:'teaboss',name:'李老板娘',title:'豫园茶馆掌柜',img:'img/shanghai/npc/teaboss.png',
+   x:52,y:56,game:'poetry',
+   intro:'欢迎来到湖心亭！本店传承百年，最讲究的就是一个"品"字。我这里有个对诗的小游戏，都是和上海、江南有关的名句，要不要试试？',
+   introChoices:[{text:'好呀，来对诗！',action:'startGame_poetry'},{text:'先聊聊这茶馆',next:'chat1'},{text:'下次再来',action:'close'}],
+   chat:[
+     {id:'chat1',text:'湖心亭建于清乾隆年间，是上海最古老的茶楼。当年英国人想在这开咖啡馆，被我们祖上拒了——这里只喝茶！',
+      choices:[{text:'有骨气！',next:'chat2'},{text:'来对诗吧',action:'startGame_poetry'}]},
+     {id:'chat2',text:'我们家的招牌是"碧螺春"配桂花糕。茶要用虎跑泉水泡，80度，三起三落。你若喝过，别处的茶都寡淡了。',
+      choices:[{text:'说得我都馋了',action:'close'}]}
+   ]},
+  {id:'apo',name:'王阿婆',title:'弄堂美食家',img:'img/shanghai/npc/apo.png',
+   x:44,y:44,game:'match',
+   intro:'小囡来啦！阿婆在这弄堂住了六十年，最拿手的就是做吃的。上海的小吃你认得几样？来玩个连连看，把小吃和它的特点配对起来！',
+   introChoices:[{text:'来玩连连看！',action:'startGame_match'},{text:'阿婆给我讲讲',next:'chat1'},{text:'下次来找您',action:'close'}],
+   chat:[
+     {id:'chat1',text:'上海小吃讲究一个"鲜"字。小笼包要十八个褶子，汤汁要烫嘴；生煎底要脆得嘎吱响；葱油拌面看着简单，葱油要熬两个钟头。',
+      choices:[{text:'听着就饿了！',next:'chat2'},{text:'来玩连连看吧',action:'startGame_match'}]},
+     {id:'chat2',text:'现在年轻人都吃外卖，哪晓得这些手艺。阿婆最怕的就是这些味道慢慢没了。你要是喜欢，阿婆教你做！',
+      choices:[{text:'阿婆真好！',action:'close'}]}
+   ]},
+  {id:'boatniang',name:'小莲',title:'朱家角船娘',img:'img/shanghai/npc/boatniang.png',
+   x:26,y:49,game:'quiz2',
+   intro:'客人好呀～我是小莲，在朱家角摇船十年了。这古镇的每座桥、每条巷子我都熟。要不要来答几道关于水乡古镇的题？',
+   introChoices:[{text:'好呀，来答题！',action:'startGame_quiz2'},{text:'先带我逛逛',next:'chat1'},{text:'下次再来',action:'close'}],
+   chat:[
+     {id:'chat1',text:'你看那座桥，叫放生桥，是长三角最大的五孔石拱桥。每年中秋，桥上挂满灯笼，倒映在水里，美得像画一样。',
+      choices:[{text:'真想看看中秋的样子',next:'chat2'},{text:'来答题吧',action:'startGame_quiz2'}]},
+     {id:'chat2',text:'朱家角最好吃的是扎肉和阿婆粽。扎肉用稻草扎着红烧，入口即化。你要是秋天来，还能吃到大闸蟹，那才叫鲜！',
+      choices:[{text:'一定要来！',action:'close'}]}
+   ]}
+];
+
+// Quiz: 上海话/文化
+const QUIZ_DATA = [
+  {q:'上海话里"阿拉"是什么意思？',opts:['我们','他们','你们','大家'],ans:0},
+  {q:'外滩的"万国建筑博览群"主要是哪个时期建造的？',opts:['明清时期','民国时期','新中国成立后','改革开放后'],ans:1},
+  {q:'上海话"老嗲了"是什么意思？',opts:['很老了','很棒/很好','很累了','很贵了'],ans:1},
+  {q:'东方明珠塔建成于哪一年？',opts:['1990年','1994年','1998年','2000年'],ans:1},
+  {q:'上海话"十三点"形容什么样的人？',opts:['很聪明','很傻/神经兮兮','很小气','很勤快'],ans:1}
+];
+
+// Quiz2: 水乡古镇
+const QUIZ2_DATA = [
+  {q:'朱家角的放生桥有几个桥孔？',opts:['三孔','五孔','七孔','九孔'],ans:1},
+  {q:'江南水乡民居的典型特征是？',opts:['红墙金瓦','白墙黑瓦','青砖红瓦','土墙草顶'],ans:1},
+  {q:'乌篷船的"乌篷"指的是什么？',opts:['黑色的船篷','乌木做的船','乌鸦栖息的船','乌镇产的船'],ans:0},
+  {q:'"小桥流水人家"出自哪位诗人？',opts:['李白','杜甫','马致远','白居易'],ans:2},
+  {q:'朱家角古镇位于上海哪个区？',opts:['松江区','嘉定区','青浦区','奉贤区'],ans:2}
+];
+
+// Match: 上海小吃配对
+const MATCH_DATA = [
+  {left:'小笼包',right:'十八个褶子'},
+  {left:'生煎馒头',right:'底脆汤鲜'},
+  {left:'葱油拌面',right:'熬两小时葱油'},
+  {left:'排骨年糕',right:'甜咸交融'},
+  {left:'蟹壳黄',right:'酥脆咸香'}
+];
+
+// Poetry: 填空
+const POETRY_DATA = [
+  {lines:['日出江花红胜火','春来江水绿如____'],blank:'蓝',answer:'蓝',opts:['蓝','碧','翠','青']},
+  {lines:['姑苏城外寒山寺','夜半____到客船'],blank:'钟声',answer:'钟声',opts:['钟声','风声','雨声','歌声']},
+  {lines:['____莺飞二月天','拂堤杨柳醉春烟'],blank:'草长',answer:'草长',opts:['草长','花开','春暖','风吹']},
+  {lines:['接天莲叶无穷碧','映日荷花别样____'],blank:'红',answer:'红',opts:['红','美','香','艳']}
+];
+
+const REWARDS = {
+  quiz:{icon:'🎩',name:'老克勒礼帽'},
+  poetry:{icon:'🍵',name:'百年碧螺春'},
+  match:{icon:'🥟',name:'秘制小笼包'},
+  quiz2:{icon:'🛶',name:'乌篷船模型'}
+};
+
+// ============================================================
+// STATE
+// ============================================================
+let visited = new Set(), gamesWon = new Set(), bag = [];
+let currentPOI = null, currentNPC = null, dlgNode = null, inDlg = false;
+let scale = 1, panX = 0, panY = 0, dragging = false;
+let dragSX = 0, dragSY = 0, panSX = 0, panSY = 0;
+let typeTimer = null;
+// ============================================================
+// MAP RENDER
+// ============================================================
+const mapInner = document.getElementById('map-inner');
+const mapWrap = document.getElementById('map-wrap');
+
+function renderMap() {
+  mapInner.querySelectorAll('.poi,.npc-marker').forEach(e => e.remove());
+  POIS.forEach(poi => {
+    const el = document.createElement('div');
+    el.className = 'poi' + (visited.has(poi.id) ? ' visited' : '');
+    el.style.left = poi.x + '%'; el.style.top = poi.y + '%';
+    el.innerHTML = `<div class="poi-dot"></div><div class="poi-label">${poi.name}</div>`;
+    el.onclick = e => { e.stopPropagation(); openDetail(poi); };
+    mapInner.appendChild(el);
+  });
+  NPCS.forEach(npc => {
+    const el = document.createElement('div');
+    el.className = 'npc-marker';
+    el.style.left = npc.x + '%'; el.style.top = npc.y + '%';
+    const won = gamesWon.has(npc.game);
+    el.innerHTML = `
+      <div class="ring">
+        <img src="${npc.img}" alt="${npc.name}">
+        ${won ? '' : '<div class="badge">🎮</div>'}
+      </div>
+      <div class="nm">${npc.name} · ${npc.title}</div>`;
+    el.onclick = e => { e.stopPropagation(); openNPC(npc); };
+    mapInner.appendChild(el);
+  });
+}
+
+function updateMap() { mapInner.style.transform = `translate(${panX}px,${panY}px) scale(${scale})`; }
+
+// Pan
+mapWrap.addEventListener('mousedown', e => {
+  if (e.target.closest('.poi,.npc-marker')) return;
+  dragging = true; dragSX = e.clientX; dragSY = e.clientY; panSX = panX; panSY = panY;
+});
+window.addEventListener('mousemove', e => { if (!dragging) return; panX = panSX + e.clientX - dragSX; panY = panSY + e.clientY - dragSY; updateMap(); });
+window.addEventListener('mouseup', () => dragging = false);
+let tId = null;
+mapWrap.addEventListener('touchstart', e => {
+  if (e.target.closest('.poi,.npc-marker') || e.touches.length > 1) return;
+  tId = e.touches[0].identifier; dragSX = e.touches[0].clientX; dragSY = e.touches[0].clientY; panSX = panX; panSY = panY; dragging = true;
+});
+mapWrap.addEventListener('touchmove', e => {
+  if (!dragging) return; const t = [...e.touches].find(t => t.identifier === tId); if (!t) return;
+  panX = panSX + t.clientX - dragSX; panY = panSY + t.clientY - dragSY; updateMap();
+});
+mapWrap.addEventListener('touchend', () => dragging = false);
+mapWrap.addEventListener('wheel', e => { e.preventDefault(); scale = Math.max(0.5, Math.min(3, scale + (e.deltaY > 0 ? -0.1 : 0.1))); updateMap(); }, {passive:false});
+window.zoomIn = () => { scale = Math.min(3, scale + 0.2); updateMap(); };
+window.zoomOut = () => { scale = Math.max(0.5, scale - 0.2); updateMap(); };
+window.resetView = () => { scale = 1; panX = 0; panY = 0; updateMap(); };
+
+// ============================================================
+// UI UPDATE
+// ============================================================
+function updateUI() {
+  document.getElementById('prog-text').textContent = `${visited.size}/${POIS.length}`;
+  document.getElementById('prog-fill').style.width = (visited.size / POIS.length * 100) + '%';
+  document.getElementById('game-text').textContent = `${gamesWon.size}/${NPCS.length}`;
+  document.getElementById('bag-text').textContent = bag.length;
+  const inv = document.getElementById('inv-bar');
+  inv.innerHTML = bag.map(b => `<div class="inv-item">${b.icon}<span class="tip">${b.name}</span></div>`).join('');
+}
+
+function notify(text) {
+  const n = document.createElement('div'); n.className = 'notif'; n.textContent = text;
+  document.body.appendChild(n); setTimeout(() => n.remove(), 3000);
+}
+
+// ============================================================
+// DETAIL PANEL
+// ============================================================
+function openDetail(poi) {
+  currentPOI = poi;
+  document.getElementById('det-img').src = poi.img;
+  document.getElementById('det-title').textContent = poi.name;
+  document.getElementById('det-tag').textContent = poi.tag;
+  document.getElementById('det-desc').textContent = poi.desc;
+  document.getElementById('det-addr').textContent = poi.addr;
+  document.getElementById('det-time').textContent = poi.time;
+  document.getElementById('detail').classList.add('open');
+}
+window.closeDetail = () => { document.getElementById('detail').classList.remove('open'); currentPOI = null; };
+window.markVisited = () => {
+  if (!currentPOI) return;
+  if (!visited.has(currentPOI.id)) { visited.add(currentPOI.id); renderMap(); updateUI(); notify('🏮 已标记：' + currentPOI.name); }
+  closeDetail();
+  if (visited.size === POIS.length && gamesWon.size === NPCS.length) setTimeout(() => notify('🎉 恭喜！上海全部景点和小游戏通关！'), 600);
+};
+
+// ============================================================
+// NPC DIALOGUE
+// ============================================================
+function openNPC(npc) {
+  if (inDlg) return; inDlg = true; currentNPC = npc;
+  document.getElementById('dlg-img').src = npc.img;
+  document.getElementById('dlg-name').textContent = npc.name;
+  typeText(npc.intro, () => showDlgChoices(npc.introChoices));
+  document.getElementById('dlg').classList.add('open');
+}
+
+function typeText(text, cb) {
+  const el = document.getElementById('dlg-text'); el.innerHTML = '';
+  document.getElementById('dlg-choices').innerHTML = '';
+  if (typeTimer) clearTimeout(typeTimer);
+  const chars = text.split(''); let i = 0;
+  el.onclick = () => { if (i < chars.length) { clearTimeout(typeTimer); el.innerHTML = text.replace(/\n/g,'<br>'); i = chars.length; if (cb) cb(); } };
+  function t() {
+    if (i < chars.length) { if (chars[i]==='\n') el.appendChild(document.createElement('br')); else { const s=document.createElement('span'); s.className='ch'; s.textContent=chars[i]; el.appendChild(s); } i++; typeTimer=setTimeout(t,28); }
+    else { if (cb) cb(); }
+  }
+  t();
+}
+
+function showDlgChoices(choices) {
+  const el = document.getElementById('dlg-choices'); el.innerHTML = '';
+  choices.forEach((ch, idx) => {
+    const btn = document.createElement('button'); btn.className = 'dlg-choice';
+    btn.innerHTML = `<span class="num">${idx+1}</span>${ch.text}`;
+    btn.onclick = () => handleChoice(ch);
+    el.appendChild(btn);
+  });
+}
+
+function handleChoice(ch) {
+  if (ch.action) {
+    ch.action.split(',').forEach(a => {
+      if (a === 'close') closeDlg();
+      else if (a.startsWith('startGame_')) { closeDlg(); setTimeout(() => startGame(a.replace('startGame_','')), 300); }
+    });
+    return;
+  }
+  if (ch.next && currentNPC) {
+    const node = currentNPC.chat.find(n => n.id === ch.next);
+    if (node) typeText(node.text, () => showDlgChoices(node.choices));
+  }
+}
+
+window.closeDlg = () => { inDlg = false; currentNPC = null; if (typeTimer) clearTimeout(typeTimer); document.getElementById('dlg').classList.remove('open'); };
+
+// ============================================================
+// GAMES
+// ============================================================
+function startGame(type) {
+  if (type === 'quiz') startQuiz(QUIZ_DATA, 'quiz', '上海知多少', '张先生的海派文化问答');
+  else if (type === 'quiz2') startQuiz(QUIZ2_DATA, 'quiz2', '水乡知多少', '小莲的古镇知识问答');
+  else if (type === 'match') startMatch();
+  else if (type === 'poetry') startPoetry();
+}
+
+window.closeGame = () => { document.getElementById('game-ov').classList.remove('open'); };
+
+// --- QUIZ ---
+let quizState = {};
+function startQuiz(data, type, title, sub) {
+  quizState = { data, type, idx: 0, score: 0 };
+  document.getElementById('game-title').textContent = title;
+  document.getElementById('game-sub').textContent = sub;
+  document.getElementById('game-ov').classList.add('open');
+  renderQuiz();
+}
+
+function renderQuiz() {
+  const s = quizState, d = s.data[s.idx], body = document.getElementById('game-body');
+  let dots = s.data.map((_, i) => `<div class="quiz-dot ${i < s.idx ? (s.results && s.results[i] ? 'done' : 'fail') : i === s.idx ? 'cur' : ''}"></div>`).join('');
+  if (!s.results) s.results = [];
+  body.innerHTML = `
+    <div class="quiz-progress">${dots}</div>
+    <div class="quiz-score">第 ${s.idx+1}/${s.data.length} 题</div>
+    <div class="quiz-q">${d.q}</div>
+    <div class="quiz-opts">${d.opts.map((o,i) => `<button class="quiz-opt" onclick="pickQuiz(${i})">${o}</button>`).join('')}</div>`;
+}
+
+window.pickQuiz = (i) => {
+  const s = quizState, d = s.data[s.idx];
+  const btns = document.querySelectorAll('.quiz-opt');
+  btns.forEach((b, j) => { b.disabled = true; if (j === d.ans) b.classList.add('correct'); if (j === i && i !== d.ans) b.classList.add('wrong'); });
+  const correct = i === d.ans;
+  if (correct) s.score++;
+  s.results[s.idx] = correct;
+  setTimeout(() => {
+    s.idx++;
+    if (s.idx < s.data.length) renderQuiz();
+    else showGameResult(s.type, s.score, s.data.length);
+  }, 800);
+};
+
+// --- MATCH ---
+let matchState = {};
+function startMatch() {
+  document.getElementById('game-title').textContent = '上海小吃连连看';
+  document.getElementById('game-sub').textContent = '王阿婆的美食配对挑战';
+  document.getElementById('game-ov').classList.add('open');
+  const shuffledL = [...MATCH_DATA].sort(() => Math.random() - 0.5);
+  const shuffledR = [...MATCH_DATA].sort(() => Math.random() - 0.5);
+  matchState = { pairs: MATCH_DATA, left: shuffledL, right: shuffledR, selL: null, selR: null, matched: new Set(), attempts: 0 };
+  renderMatch();
+}
+
+function renderMatch() {
+  const s = matchState, body = document.getElementById('game-body');
+  body.innerHTML = `
+    <div class="quiz-score">已配对 ${s.matched.size}/${s.pairs.length}</div>
+    <div class="match-grid">
+      <div>${s.left.map((p,i) => `<div class="match-item ${s.matched.has(p.left)?'matched':''} ${s.selL===i?'selected':''}" onclick="pickMatch('L',${i})" style="margin-bottom:6px">${p.left}</div>`).join('')}</div>
+      <div>${s.right.map((p,i) => `<div class="match-item ${s.matched.has(p.right)?'matched':''} ${s.selR===i?'selected':''}" onclick="pickMatch('R',${i})" style="margin-bottom:6px">${p.right}</div>`).join('')}</div>
+    </div>`;
+}
+
+window.pickMatch = (side, idx) => {
+  const s = matchState;
+  if (side === 'L') { if (s.matched.has(s.left[idx].left)) return; s.selL = idx; }
+  else { if (s.matched.has(s.right[idx].right)) return; s.selR = idx; }
+  if (s.selL !== null && s.selR !== null) {
+    s.attempts++;
+    const lItem = s.left[s.selL], rItem = s.right[s.selR];
+    const pair = s.pairs.find(p => p.left === lItem.left);
+    if (pair && pair.right === rItem.right) {
+      s.matched.add(lItem.left); s.matched.add(rItem.right);
+      s.selL = null; s.selR = null;
+      renderMatch();
+      if (s.matched.size === s.pairs.length * 2) setTimeout(() => showGameResult('match', s.pairs.length, s.pairs.length), 500);
+    } else {
+      renderMatch();
+      document.querySelectorAll('.match-item.selected').forEach(e => e.classList.add('wrong-flash'));
+      setTimeout(() => { s.selL = null; s.selR = null; renderMatch(); }, 500);
+    }
+  } else { renderMatch(); }
+};
+
+// --- POETRY ---
+let poetryState = {};
+function startPoetry() {
+  document.getElementById('game-title').textContent = '诗词接龙';
+  document.getElementById('game-sub').textContent = '李老板娘的江南诗词填空';
+  document.getElementById('game-ov').classList.add('open');
+  poetryState = { data: POETRY_DATA, idx: 0, score: 0 };
+  renderPoetry();
+}
+
+function renderPoetry() {
+  const s = poetryState, d = s.data[s.idx], body = document.getElementById('game-body');
+  let dots = s.data.map((_, i) => `<div class="quiz-dot ${i < s.idx ? 'done' : i === s.idx ? 'cur' : ''}"></div>`).join('');
+  const lines = d.lines.map(l => `<div class="poem-line">${l.replace('____', `<span class="poem-blank" id="pblank">____</span>`)}</div>`).join('');
+  const opts = d.opts.sort(() => Math.random() - 0.5).map(o => `<button class="poem-opt" onclick="pickPoem('${o}')">${o}</button>`).join('');
+  body.innerHTML = `
+    <div class="quiz-progress">${dots}</div>
+    <div class="quiz-score">第 ${s.idx+1}/${s.data.length} 首</div>
+    <div style="padding:16px 0">${lines}</div>
+    <div class="poem-opts">${opts}</div>`;
+}
+
+window.pickPoem = (val) => {
+  const s = poetryState, d = s.data[s.idx];
+  const blank = document.getElementById('pblank');
+  const btns = document.querySelectorAll('.poem-opt');
+  if (val === d.answer) {
+    s.score++; blank.textContent = val; blank.style.color = 'var(--jade)';
+    btns.forEach(b => { b.disabled = true; if (b.textContent === val) b.classList.add('picked'); });
+  } else {
+    blank.textContent = val; blank.style.color = 'var(--red)';
+    btns.forEach(b => { if (b.textContent === val) b.classList.add('wrong-pick'); });
+    setTimeout(() => { blank.textContent = d.answer; blank.style.color = 'var(--jade)';
+      btns.forEach(b => { b.disabled = true; if (b.textContent === d.answer) b.classList.add('picked'); });
+    }, 600);
+  }
+  setTimeout(() => { s.idx++; if (s.idx < s.data.length) renderPoetry(); else showGameResult('poetry', s.score, s.data.length); }, 1200);
+};
+
+// --- RESULT ---
+function showGameResult(type, score, total) {
+  const pct = score / total;
+  const r = REWARDS[type];
+  const won = pct >= 0.6;
+  const body = document.getElementById('game-body');
+  body.innerHTML = `<div class="game-result">
+    <div class="emoji">${won ? '🎉' : '😅'}</div>
+    <h4>${won ? '恭喜通关！' : '再接再厉！'}</h4>
+    <p>答对 ${score}/${total} 题${won ? '，表现出色！' : '，下次一定行！'}</p>
+    ${won ? `<div class="reward-tag">获得 ${r.icon} ${r.name}</div><br>` : ''}
+    <button class="btn ${won ? 'btn-jade' : 'btn-primary'}" onclick="closeGame()">${won ? '收下奖励' : '返回地图'}</button>
+  </div>`;
+  if (won && !gamesWon.has(type)) {
+    gamesWon.add(type); bag.push(r); renderMap(); updateUI();
+    notify(`🎮 获得 ${r.icon} ${r.name}`);
+    if (visited.size === POIS.length && gamesWon.size === NPCS.length) setTimeout(() => notify('🎉 上海全部景点和小游戏通关！'), 800);
+  }
+}
+// ============================================================
+// PARTICLES
+// ============================================================
+const pCvs = document.getElementById('particles');
+const pCtx = pCvs.getContext('2d');
+let pW, pH;
+function resizeP() { pW = pCvs.width = innerWidth; pH = pCvs.height = innerHeight; }
+resizeP(); addEventListener('resize', resizeP);
+const pts = [];
+for (let i = 0; i < 40; i++) pts.push({
+  x: Math.random()*innerWidth, y: Math.random()*innerHeight,
+  s: Math.random()*1.5+0.5, vy: Math.random()*0.3+0.1,
+  vx: (Math.random()-0.5)*0.15, o: Math.random()*0.25+0.05
+});
+let tm = 0;
+function drawP() {
+  requestAnimationFrame(drawP); tm += 0.016;
+  pCtx.clearRect(0,0,pW,pH);
+  pts.forEach(p => {
+    p.y += p.vy; p.x += p.vx + Math.sin(tm*0.3+p.y*0.006)*0.1;
+    if (p.y > pH) { p.y = -5; p.x = Math.random()*pW; }
+    pCtx.beginPath(); pCtx.arc(p.x,p.y,p.s,0,Math.PI*2);
+    pCtx.fillStyle = `rgba(44,36,32,${p.o})`; pCtx.fill();
+  });
+}
+drawP();
+
+// ============================================================
+// KEYBOARD
+// ============================================================
+addEventListener('keydown', e => {
+  if (e.key === 'Escape') { closeGame(); closeDlg(); closeDetail(); }
+  if (e.key === '+' || e.key === '=') zoomIn();
+  if (e.key === '-') zoomOut();
+});
+
+// ============================================================
+// INIT
+// ============================================================
+renderMap(); updateUI();
+setTimeout(() => document.getElementById('loading').classList.add('hide'), 600);
+</script></body></html>

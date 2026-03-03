@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>墨痕录 · 上海篇</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@300;400;600;700&family=ZCOOL+XiaoWei&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+:root{--paper:#f5f0e8;--ink:#2c2420;--ink2:#5a4e44;--ink3:#8a7e74;--red:#c0392b;--gold:#b8860b;--jade:#2e8b57;}
+html,body{width:100%;height:100%;overflow:hidden;}
+body{background:var(--paper);font-family:'Noto Serif SC',serif;color:var(--ink);}
+body::before{content:'';position:fixed;inset:0;z-index:0;pointer-events:none;
+  background-image:url("data:image/svg+xml,%3Csvg width='200' height='200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");opacity:0.5;}
+#ink-transition{position:fixed;inset:0;z-index:1000;pointer-events:none;
+  background:radial-gradient(ellipse at center,var(--ink) 0%,transparent 70%);opacity:0;transition:opacity 0.6s ease;}
+#ink-transition.active{opacity:1;pointer-events:all;}
+#title-screen{position:fixed;inset:0;z-index:100;display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--paper);transition:opacity 1s ease;}
+#title-screen.hide{opacity:0;pointer-events:none;}
+#title-screen h1{font-family:'ZCOOL XiaoWei',serif;font-size:clamp(2rem,6vw,3.5rem);letter-spacing:12px;margin-bottom:8px;}
+#title-screen .subtitle{font-size:clamp(0.8rem,2vw,1rem);color:var(--ink3);letter-spacing:6px;margin-bottom:40px;}
+#title-screen .start-btn{background:none;border:2px solid var(--ink);color:var(--ink);padding:12px 40px;font-family:'Noto Serif SC',serif;font-size:1rem;letter-spacing:6px;cursor:pointer;transition:all 0.3s;border-radius:2px;}
+#title-screen .start-btn:hover{background:var(--ink);color:var(--paper);}
+#title-screen .continue-btn{margin-top:12px;background:none;border:1px solid var(--ink3);color:var(--ink3);padding:8px 30px;font-family:'Noto Serif SC',serif;font-size:0.85rem;letter-spacing:4px;cursor:pointer;transition:all 0.3s;border-radius:2px;display:none;}
+#title-screen .continue-btn:hover{border-color:var(--ink);color:var(--ink);}
+.title-ink-wash{position:absolute;bottom:0;left:0;right:0;height:30%;background:linear-gradient(to top,rgba(44,36,32,0.08),transparent);pointer-events:none;}
+.title-stamp{position:absolute;top:20%;right:10%;width:60px;height:60px;border:2px solid var(--red);border-radius:4px;display:flex;align-items:center;justify-content:center;color:var(--red);font-size:0.6rem;writing-mode:vertical-rl;letter-spacing:4px;opacity:0.4;font-family:'ZCOOL XiaoWei',serif;transform:rotate(12deg);}
+#game{position:fixed;inset:0;z-index:10;display:none;flex-direction:column;overflow:hidden;}
+#game.active{display:flex;}
+.scene-wrap{position:relative;width:100%;height:45vh;min-height:200px;overflow:hidden;flex-shrink:0;background:#d8d0c4;}
+.scene-img{width:100%;height:100%;object-fit:cover;filter:sepia(0.15) saturate(0.6) contrast(0.9) brightness(1.05);transition:opacity 1s ease;}
+.scene-placeholder{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#e8e0d4 0%,#d4ccc0 30%,#c8bfb3 50%,#d8d0c4 100%);}
+.scene-placeholder .ink-blob{width:100px;height:100px;border-radius:50%;background:radial-gradient(ellipse at 40% 40%,rgba(44,36,32,0.3),rgba(44,36,32,0.05) 60%,transparent 80%);animation:blobPulse 3s ease-in-out infinite;}
+@keyframes blobPulse{0%,100%{transform:scale(1);opacity:0.6;}50%{transform:scale(1.2);opacity:0.9;}}
+.scene-vignette{position:absolute;inset:0;pointer-events:none;background:linear-gradient(to bottom,transparent 50%,rgba(245,240,232,0.9) 100%);}
+.chapter-label{position:absolute;top:16px;left:16px;font-family:'ZCOOL XiaoWei',serif;font-size:0.8rem;color:rgba(255,255,255,0.8);letter-spacing:4px;text-shadow:0 1px 8px rgba(0,0,0,0.5);background:rgba(44,36,32,0.3);padding:4px 12px;border-radius:2px;backdrop-filter:blur(4px);}
+.img-loading{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;}
+.ink-spinner{width:50px;height:50px;border-radius:50%;background:radial-gradient(circle,rgba(44,36,32,0.4) 0%,transparent 60%);animation:spinPulse 2s ease-in-out infinite;}
+@keyframes spinPulse{0%{transform:scale(0.6) rotate(0deg);opacity:0.3;}50%{transform:scale(1.3) rotate(180deg);opacity:0.8;}100%{transform:scale(0.6) rotate(360deg);opacity:0.3;}}
+.img-loading span{font-size:0.75rem;color:var(--ink3);letter-spacing:3px;}
+.story-area{flex:1;overflow-y:auto;padding:16px 20px 110px;position:relative;}
+.narration{max-width:560px;margin:0 auto;font-size:clamp(0.95rem,2.5vw,1.08rem);line-height:2;letter-spacing:1.5px;text-align:center;color:var(--ink2);}
+.dialogue-row{max-width:560px;margin:0 auto;display:flex;gap:14px;align-items:flex-start;}
+.avatar-wrap{flex-shrink:0;text-align:center;width:64px;}
+.avatar-img{width:56px;height:56px;border-radius:50%;object-fit:cover;border:2px solid rgba(44,36,32,0.12);box-shadow:0 3px 12px rgba(0,0,0,0.1);background:var(--paper);}
+.avatar-fallback{width:56px;height:56px;border-radius:50%;background:linear-gradient(135deg,#d4ccc0,#c0b8ac);display:flex;align-items:center;justify-content:center;font-size:1.1rem;color:var(--ink2);font-weight:600;border:2px solid rgba(44,36,32,0.12);}
+.avatar-name{font-size:0.65rem;color:var(--ink3);margin-top:4px;letter-spacing:2px;}
+.dialogue-bubble{flex:1;background:rgba(44,36,32,0.03);border:1px solid rgba(44,36,32,0.08);border-radius:8px;padding:12px 16px;font-size:clamp(0.9rem,2.3vw,1rem);line-height:1.9;letter-spacing:1px;position:relative;}
+.dialogue-bubble::before{content:'';position:absolute;left:-6px;top:18px;border:6px solid transparent;border-right-color:rgba(44,36,32,0.08);}
+.choices{max-width:560px;margin:20px auto 0;display:flex;flex-direction:column;gap:8px;opacity:0;transform:translateY(10px);transition:all 0.5s ease;}
+.choices.show{opacity:1;transform:translateY(0);}
+.choice-btn{background:rgba(245,240,232,0.9);border:1px solid rgba(44,36,32,0.15);padding:12px 18px;font-family:'Noto Serif SC',serif;font-size:0.92rem;color:var(--ink);cursor:pointer;text-align:left;border-radius:4px;transition:all 0.3s;letter-spacing:1px;line-height:1.6;}
+.choice-btn:hover{background:rgba(44,36,32,0.06);border-color:var(--ink3);transform:translateX(4px);}
+.choice-btn::before{content:attr(data-idx);display:inline-block;width:22px;height:22px;line-height:22px;text-align:center;border:1px solid var(--ink3);border-radius:50%;margin-right:10px;font-size:0.75rem;color:var(--ink3);vertical-align:middle;}
+#inventory-bar{position:fixed;bottom:0;left:0;right:0;z-index:50;background:rgba(245,240,232,0.95);backdrop-filter:blur(8px);border-top:1px solid rgba(44,36,32,0.1);padding:8px 16px;display:flex;align-items:center;gap:12px;min-height:50px;}
+.inv-label{font-size:0.7rem;color:var(--ink3);letter-spacing:3px;writing-mode:vertical-rl;flex-shrink:0;}
+.inv-items{display:flex;gap:8px;overflow-x:auto;flex:1;padding:4px 0;}
+.inv-item{flex-shrink:0;width:38px;height:38px;border-radius:6px;border:1px solid rgba(44,36,32,0.15);background:rgba(44,36,32,0.04);display:flex;align-items:center;justify-content:center;font-size:1.1rem;position:relative;animation:itemIn 0.5s cubic-bezier(0.16,1,0.3,1);cursor:pointer;transition:transform 0.2s;}
+.inv-item:hover{transform:scale(1.1);}
+.inv-tip{position:absolute;bottom:110%;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--paper);font-size:0.65rem;padding:2px 8px;border-radius:3px;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity 0.2s;}
+.inv-item:hover .inv-tip{opacity:1;}
+@keyframes itemIn{from{opacity:0;transform:scale(0.5);}}
+#sound-toggle{position:fixed;top:16px;right:16px;z-index:60;width:36px;height:36px;border-radius:50%;border:1px solid rgba(44,36,32,0.15);background:rgba(245,240,232,0.9);backdrop-filter:blur(8px);cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:1rem;transition:all 0.3s;}
+#sound-toggle:hover{background:var(--paper);}
+.save-toast{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(44,36,32,0.9);color:var(--paper);padding:10px 24px;border-radius:4px;font-size:0.85rem;letter-spacing:3px;opacity:0;transition:opacity 0.3s;z-index:200;pointer-events:none;}
+.save-toast.show{opacity:1;}
+#ending-screen{position:fixed;inset:0;z-index:90;display:none;flex-direction:column;align-items:center;justify-content:center;background:var(--paper);text-align:center;padding:40px;}
+#ending-screen.active{display:flex;}
+#ending-screen h2{font-family:'ZCOOL XiaoWei',serif;font-size:clamp(1.5rem,4vw,2.5rem);letter-spacing:8px;margin-bottom:16px;}
+#ending-screen .ending-text{font-size:1rem;color:var(--ink2);line-height:2;max-width:500px;margin-bottom:30px;letter-spacing:1px;white-space:pre-line;}
+#ending-screen .restart-btn{background:none;border:1px solid var(--ink3);color:var(--ink3);padding:10px 30px;font-family:'Noto Serif SC',serif;font-size:0.9rem;letter-spacing:4px;cursor:pointer;transition:all 0.3s;border-radius:2px;}
+#ending-screen .restart-btn:hover{border-color:var(--ink);color:var(--ink);}
+.tap-hint{text-align:center;margin-top:16px;font-size:0.72rem;color:var(--ink3);letter-spacing:3px;animation:hintBlink 2s ease-in-out infinite;cursor:pointer;}
+@keyframes hintBlink{0%,100%{opacity:0.4;}50%{opacity:0.9;}}
+@media(max-width:600px){
+  .scene-wrap{height:38vh;min-height:180px;}.story-area{padding:12px 14px 100px;}.dialogue-row{gap:10px;}.avatar-wrap{width:50px;}.avatar-img,.avatar-fallback{width:44px;height:44px;}.dialogue-bubble{padding:10px 12px;}.choice-btn{padding:10px 14px;font-size:0.88rem;}#inventory-bar{padding:6px 10px;}.inv-item{width:34px;height:34px;font-size:1rem;}.chapter-label{font-size:0.7rem;top:10px;left:10px;}
+}
+.story-area::-webkit-scrollbar{width:4px;}.story-area::-webkit-scrollbar-track{background:transparent;}.story-area::-webkit-scrollbar-thumb{background:rgba(44,36,32,0.15);border-radius:2px;}
+</style>
+</head>
+<body>
+<div id="ink-transition"></div>
+<div id="title-screen">
+  <div class="title-stamp">墨痕录</div><h1>墨痕录</h1><p class="subtitle">上 海 篇</p>
+  <button class="start-btn" onclick="startGame(false)">开 始 游 戏</button>
+  <button class="continue-btn" onclick="startGame(true)">继 续 游 戏</button>
+  <div class="title-ink-wash"></div>
+</div>
+<div id="game">
+  <div class="scene-wrap"><div id="scene-container"><div class="scene-placeholder"><div class="ink-blob"></div></div></div><div class="scene-vignette"></div><div class="chapter-label" id="chapter-label"></div></div>
+  <div class="story-area" id="story-area"><div id="content-area"></div><div class="choices" id="choices"></div></div>
+</div>
+<div id="inventory-bar"><span class="inv-label">物品</span><div class="inv-items" id="inv-items"></div></div>
+<button id="sound-toggle" onclick="toggleSound()" title="音效">🔊</button>
+<div class="save-toast" id="save-toast">墨迹已存</div>
+<div id="ending-screen"><h2 id="ending-title"></h2><div class="ending-text" id="ending-text"></div><button class="restart-btn" onclick="restartGame()">重 新 开 始</button></div>
+<script>
+const API_URL='https://open.bigmodel.cn/api/paas/v4/images/generations';
+const API_KEY='9aaf25943494e0f414e1d74f5c02e8f5.ECAIGXwAEX1kdcvr';
+const CHARS={
+  linmo:{name:'林墨',prompt:'水墨画风格人物肖像，年轻中国男子，清秀面容，短发，穿白色素衣，画师气质，神情专注，留白背景，工笔细描'},
+  subai:{name:'苏白',prompt:'水墨画风格人物肖像，年轻中国男子，略显憔悴但眼神坚定明亮，艺术家气质，穿深灰棉麻衣，头发微乱，留白背景'},
+  zhang:{name:'张先生',prompt:'水墨画风格人物肖像，中国老年男子，满头白发，穿深色旧式长衫，慈祥而深邃的眼神，面容清瘦，留白背景'},
+  qingyi:{name:'青衣',prompt:'水墨画风格人物肖像，中国女子三十出头，穿素色旗袍，眉眼沉静，气质淡雅，发髻简洁，留白背景，工笔细描'}
+};
+const STORY={start:'p1',nodes:{
+  p1:{ch:'序章 · 来信',sc:{prompt:'水墨画风格，中国传统画室，窗外细雨朦胧，青瓦屋檐滴水，室内宣纸毛笔墨砚，意境空灵，留白',k:'p1'},text:'雨打青瓦。画室里，毛笔悬在半空。',next:'p2'},
+  p2:{ch:'序章 · 来信',sp:{name:'林墨',k:'linmo'},text:'三个月了……苏白，你到底在哪？',next:'p3'},
+  p3:{ch:'序章 · 来信',sc:{prompt:'水墨画风格，一封泛黄信件特写，宣纸上毛笔字迹，旁边墨砚印章，光影柔和，留白意境',k:'p3'},text:'信上只有一句：「墨痕深处藏旧影，黄浦江畔问归人。」背面——外滩十八号。',item:{emoji:'📜',name:'神秘信件',id:'letter'},choices:[{text:'立刻出发，买最近的火车票',next:'c1n1'},{text:'仔细端详信纸，寻找暗记',next:'c1n1b'}]},
+  c1n1:{ch:'第一章 · 外滩旧影',sc:{prompt:'水墨画风格，上海外滩夜景，万国建筑群剪影，月光倒映黄浦江，远处轮船灯火，水墨晕染，留白',k:'c1n1'},text:'月色下的外滩。万国建筑如沉默的巨人。黄浦江水无声东流。',next:'c1n2'},
+  c1n1b:{ch:'第一章 · 外滩旧影',sc:{prompt:'水墨画风格，上海外滩夜景，万国建筑群剪影，月光倒映黄浦江，远处轮船灯火，水墨晕染，留白',k:'c1n1'},sp:{name:'林墨',k:'linmo'},text:'纸背有淡淡水渍，像一枚印章的轮廓……记下细节，连夜赶往上海。',next:'c1n2'},
+  c1n2:{ch:'第一章 · 外滩旧影',sc:{prompt:'水墨画风格，老上海洋楼内部，铜门壁灯昏黄，旋转楼梯，百年石砌建筑，怀旧氛围，水墨渲染',k:'c1n2'},text:'外滩十八号。铜门沉重，壁灯昏黄。楼梯转角，一位白发老人坐在藤椅上。',next:'c1n3'},
+  c1n3:{ch:'第一章 · 外滩旧影',sp:{name:'张先生',k:'zhang'},text:'你终于来了。苏白说你会来的。',choices:[{text:'「苏白在哪？」直接追问',next:'c1n4a'},{text:'注意到他手中的印章',next:'c1n4b'},{text:'用信中诗句试探',next:'c1n4c'}]},
+  c1n4a:{ch:'第一章 · 外滩旧影',sc:{prompt:'水墨画风格，老人手中古旧印章特写，篆体墨字，藤椅一角，昏黄灯光，留白',k:'c1n4'},sp:{name:'张先生',k:'zhang'},text:'心急吃不了热豆腐。先证明你是他说的那个人。',item:{emoji:'🔏',name:'墨痕印章',id:'seal'},next:'c2n1'},
+  c1n4b:{ch:'第一章 · 外滩旧影',sc:{prompt:'水墨画风格，老人手中古旧印章特写，篆体墨字，藤椅一角，昏黄灯光，留白',k:'c1n4'},sp:{name:'林墨',k:'linmo'},text:'这是……墨痕社的印章？篆体「墨」字，和苏白送我的一模一样。',item:{emoji:'🔏',name:'墨痕印章',id:'seal'},next:'c2n1'},
+  c1n4c:{ch:'第一章 · 外滩旧影',sc:{prompt:'水墨画风格，老人手中古旧印章特写，篆体墨字，藤椅一角，昏黄灯光，留白',k:'c1n4'},sp:{name:'张先生',k:'zhang'},text:'你知道这句诗？那你一定就是林墨了。来，上楼。',item:{emoji:'🔏',name:'墨痕印章',id:'seal'},next:'c2n1'},
+  c2n1:{ch:'第二章 · 豫园茶局',sc:{prompt:'水墨画风格，上海豫园九曲桥，湖心亭，荷花池塘，游人剪影，飞檐翘角，淡墨渲染，留白意境',k:'c2n1'},text:'九曲桥上人来人往。湖心亭二楼，茶烟袅袅。',next:'c2n2'},
+  c2n2:{ch:'第二章 · 豫园茶局',sc:{prompt:'水墨画风格，中式茶馆雅间内部，茶具冒热气，竹帘半卷，窗外园林一角，安静氛围，留白',k:'c2n2'},text:'茶过三巡。门开了。',next:'c2n3'},
+  c2n3:{ch:'第二章 · 豫园茶局',sp:{name:'青衣',k:'qingyi'},text:'你就是林墨？苏白托我保管这个。',item:{emoji:'🖼️',name:'残缺画卷',id:'painting'},choices:[{text:'「画为何只有一半？」',next:'c2n4a'},{text:'「苏白现在安全吗？」',next:'c2n4b'},{text:'凑近灯光，细看画中暗号',next:'c2n4c'}]},
+  c2n4a:{ch:'第二章 · 豫园茶局',sc:{prompt:'水墨画风格，残缺水墨画卷展开在茶桌上，画中弄堂场景被撕去一半，茶具旁，灯光柔和',k:'c2n4'},sp:{name:'青衣',k:'qingyi'},text:'墨痕社最后一幅合作画。画社解散时，一分为二。另一半，藏在画中那条弄堂里。',next:'c3n1'},
+  c2n4b:{ch:'第二章 · 豫园茶局',sc:{prompt:'水墨画风格，残缺水墨画卷展开在茶桌上，画中弄堂场景被撕去一半，茶具旁，灯光柔和',k:'c2n4'},sp:{name:'青衣',k:'qingyi'},text:'一个月前他来取画，说快找到真相了。十天没消息就把画交出去。已经三十天了。',next:'c3n1'},
+  c2n4c:{ch:'第二章 · 豫园茶局',sc:{prompt:'水墨画风格，残缺水墨画卷展开在茶桌上，画中弄堂场景被撕去一半，茶具旁，灯光柔和',k:'c2n4'},sp:{name:'林墨',k:'linmo'},text:'墙上有墨痕社暗号……「石库门，第七条弄堂，红漆门。」',next:'c3n1'},
+  c3n1:{ch:'第三章 · 弄堂暗号',sc:{prompt:'水墨画风格，上海石库门弄堂暮色，晾衣绳飘着衣物，老式路灯昏黄，青砖墙梧桐树影，怀旧水墨晕染',k:'c3n1'},text:'暮色中的弄堂。晾衣绳上飘着旧时光。第七条弄堂，红漆门。',next:'c3n2'},
+  c3n2:{ch:'第三章 · 弄堂暗号',sc:{prompt:'水墨画风格，旧画社内部，四面墙壁挂满水墨画作，天井光线洒落，灰尘飞舞，岁月感，留白',k:'c3n2'},text:'推开红漆门。满墙的画，扑面而来。几十年的笔墨。这里就是墨痕社旧址。',next:'c3n3'},
+  c3n3:{ch:'第三章 · 弄堂暗号',sc:{prompt:'水墨画风格，两半残画拼合成完整画面，画中弄堂尽头站着孤独背影，角落有小字，光影交错',k:'c3n3'},sp:{name:'林墨',k:'linmo'},text:'两半画拼在一起——弄堂尽头，一个背影。角落小字：「武康路，梧桐深处，等风来。」',item:{emoji:'🗝️',name:'画社钥匙',id:'key'},choices:[{text:'拍下所有画作，记录历史',next:'c3n4a'},{text:'研究完整画面的隐藏信息',next:'c3n4b'},{text:'搜索房间，翻找苏白线索',next:'c3n4c'}]},
+  c3n4a:{ch:'第三章 · 弄堂暗号',sc:{prompt:'水墨画风格，墙上集体肖像画特写，十几位画师意气风发，旧照片质感，岁月痕迹，留白',k:'c3n4a'},sp:{name:'林墨',k:'linmo'},text:'集体肖像里，年轻时的张先生——还有一个和苏白极像的身影。',next:'c4n1'},
+  c3n4b:{ch:'第三章 · 弄堂暗号',sc:{prompt:'水墨画风格，画中弄堂墙上隐约门牌号，背影衣角绣着白字，灯光下细节浮现',k:'c3n4b'},sp:{name:'林墨',k:'linmo'},text:'门牌号——武康路115号。背影衣角上，绣着一个小小的「白」字。',next:'c4n1'},
+  c3n4c:{ch:'第三章 · 弄堂暗号',sc:{prompt:'水墨画风格，落满灰尘旧书桌，抽屉打开露出泛黄日记，光线从天井洒下，留白',k:'c3n4c'},sp:{name:'林墨',k:'linmo'},text:'日记最后一页：「那些画里藏着的秘密，比我想象的更重要。我要去武康路。」',next:'c4n1'},
+  c4n1:{ch:'终章 · 武康路真相',sc:{prompt:'水墨画风格，上海武康路深秋，法国梧桐金黄落叶铺满街道，阳光斑驳，武康大楼远景，温暖水墨色调',k:'c4n1'},text:'梧桐叶落满长街。阳光斑驳。武康大楼如停泊在时光中的巨轮。',next:'c4n2'},
+  c4n2:{ch:'终章 · 武康路真相',sc:{prompt:'水墨画风格，一扇门打开瞬间，门口年轻男子背光剪影，梧桐落叶飘入，温暖光线，重逢氛围',k:'c4n2'},sp:{name:'苏白',k:'subai'},text:'你果然来了。',next:'c4n2b'},
+  c4n2b:{ch:'终章 · 武康路真相',sp:{name:'林墨',k:'linmo'},text:'三个月……你知道大家多担心吗？',next:'c4n3'},
+  c4n3:{ch:'终章 · 武康路真相',sc:{prompt:'水墨画风格，室内墙上巨幅水墨画，画的是上海天际线从外滩到陆家嘴，笔触精妙，窗户光线洒入',k:'c4n3'},sp:{name:'苏白',k:'subai'},text:'这是祖父的遗作。墨痕社最后的秘密。',item:{emoji:'🎨',name:'墨痕遗画',id:'masterpiece'},choices:[{text:'「什么秘密值得你消失三个月？」',next:'end_truth'},{text:'「你祖父和墨痕社到底什么关系？」',next:'end_legacy'},{text:'紧紧拥抱苏白，什么都不说',next:'end_friend'}]},
+  end_truth:{ch:'终章 · 武康路真相',sp:{name:'苏白',k:'subai'},text:'祖父那代画师，用画记录了老上海的秘密。地下通道、隐藏花园、被遗忘的建筑。我需要你帮我，用新的方式保存它们。',ending:{title:'真相之墨',text:'林墨与苏白，将墨痕社的秘密数字化保存。\n武康路梧桐树下，两个画师开始新的创作。\n\n墨痕不灭，故事永续。'}},
+  end_legacy:{ch:'终章 · 武康路真相',sp:{name:'苏白',k:'subai'},text:'墨痕社不只是画社。每幅画里都藏着密码。建筑、人物、事件——一个时代的记忆。现在，轮到我们了。',ending:{title:'传承之墨',text:'武康路上，一间小小的画室重新开张。\n墙上新旧水墨交织，薪火相传。\n\n旧墨新痕，生生不息。'}},
+  end_friend:{ch:'终章 · 武康路真相',text:'三个月的担心，化作沉默的拥抱。窗外梧桐叶落，阳光照在墙上那幅巨画。画中的上海，仿佛活了过来。',ending:{title:'知己之墨',text:'有些东西比秘密更重要。\n一个画山水，一个画人物，配合天衣无缝。\n\n此心安处是吾乡。'}}
+}};
+let state={node:'p1',items:[],flags:[],soundOn:true,typing:false};
+let audioCtx=null,bgmPlaying=false,bgmTimeout=null,bgmGain=null,lastSceneKey=null;
+function getAC(){if(!audioCtx)audioCtx=new(window.AudioContext||window.webkitAudioContext)();return audioCtx;}
+function tone(f,d,t='sine',v=0.1){if(!state.soundOn)return;try{const c=getAC(),o=c.createOscillator(),g=c.createGain();o.type=t;o.frequency.value=f;g.gain.setValueAtTime(v,c.currentTime);g.gain.exponentialRampToValueAtTime(0.001,c.currentTime+d);o.connect(g);g.connect(c.destination);o.start();o.stop(c.currentTime+d);}catch(e){}}
+function sfxPage(){tone(800,0.15,'sine',0.05);tone(600,0.1,'sine',0.03);}
+function sfxItem(){tone(523,0.1,'sine',0.08);setTimeout(()=>tone(659,0.1,'sine',0.08),100);setTimeout(()=>tone(784,0.15,'sine',0.08),200);}
+function sfxChoice(){tone(440,0.08,'triangle',0.06);}
+function sfxTrans(){tone(200,0.5,'sine',0.04);tone(300,0.8,'sine',0.03);}
+const PENTA=[261.6,293.7,329.6,392.0,440.0,523.3,587.3,659.3,784.0,880.0];
+function startBGM(){if(bgmPlaying||!state.soundOn)return;bgmPlaying=true;const c=getAC();if(!bgmGain){bgmGain=c.createGain();bgmGain.gain.value=0.035;bgmGain.connect(c.destination);}function play(){if(!bgmPlaying||!state.soundOn)return;const f=PENTA[Math.floor(Math.random()*PENTA.length)],d=1.5+Math.random()*2.5;const o=c.createOscillator(),g=c.createGain();o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(0,c.currentTime);g.gain.linearRampToValueAtTime(0.6,c.currentTime+0.3);g.gain.linearRampToValueAtTime(0,c.currentTime+d);o.connect(g);g.connect(bgmGain);o.start();o.stop(c.currentTime+d+0.1);if(Math.random()<0.35){const h=c.createOscillator(),hg=c.createGain();h.type='triangle';h.frequency.value=f*1.5;hg.gain.setValueAtTime(0,c.currentTime);hg.gain.linearRampToValueAtTime(0.25,c.currentTime+0.4);hg.gain.linearRampToValueAtTime(0,c.currentTime+d*0.8);h.connect(hg);hg.connect(bgmGain);h.start();h.stop(c.currentTime+d);}bgmTimeout=setTimeout(play,800+Math.random()*1800);}play();}
+function stopBGM(){bgmPlaying=false;if(bgmTimeout){clearTimeout(bgmTimeout);bgmTimeout=null;}}
+function toggleSound(){state.soundOn=!state.soundOn;document.getElementById('sound-toggle').textContent=state.soundOn?'🔊':'🔇';if(state.soundOn)startBGM();else stopBGM();}
+function saveGame(){localStorage.setItem('mohen_v2',JSON.stringify(state));const t=document.getElementById('save-toast');t.classList.add('show');setTimeout(()=>t.classList.remove('show'),1500);}
+function loadGame(){const d=localStorage.getItem('mohen_v2');if(d)try{return JSON.parse(d);}catch(e){}return null;}
+function hasSave(){return!!localStorage.getItem('mohen_v2');}
+function clearSave(){localStorage.removeItem('mohen_v2');}
+async function genImg(key,prompt){const ck='mohen2_'+key,cached=localStorage.getItem(ck);if(cached)return cached;try{let r=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+API_KEY},body:JSON.stringify({model:'cogview-4',prompt:prompt})});if(!r.ok)r=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+API_KEY},body:JSON.stringify({model:'cogview-3-plus',prompt:prompt})});if(!r.ok)throw new Error('fail');const d=await r.json(),url=d.data[0].url;localStorage.setItem(ck,url);return url;}catch(e){return null;}}
+function makeFallback(name){const d=document.createElement('div');d.className='avatar-fallback';d.textContent=name[0];return d;}
+async function getAvatarEl(sp){const ch=CHARS[sp.k];const wrap=document.createElement('div');wrap.className='avatar-wrap';const url=await genImg('avatar_'+sp.k,ch?ch.prompt:'水墨画风格人物肖像，留白背景');if(url){const img=document.createElement('img');img.className='avatar-img';img.src=url;img.alt=sp.name;img.onerror=()=>img.replaceWith(makeFallback(sp.name));wrap.appendChild(img);}else{wrap.appendChild(makeFallback(sp.name));}const nm=document.createElement('div');nm.className='avatar-name';nm.textContent=sp.name;wrap.appendChild(nm);return wrap;}
+async function renderScene(sc){if(!sc)return;if(sc.k===lastSceneKey)return;lastSceneKey=sc.k;const ct=document.getElementById('scene-container');ct.innerHTML='<div class="img-loading"><div class="ink-spinner"></div><span>水墨渲染中…</span></div>';const url=await genImg(sc.k,sc.prompt);if(url){const img=new Image();img.className='scene-img';img.alt='';img.onload=()=>{ct.innerHTML='';ct.appendChild(img);};img.onerror=()=>{ct.innerHTML='<div class="scene-placeholder"><div class="ink-blob"></div></div>';};img.src=url;}else{ct.innerHTML='<div class="scene-placeholder"><div class="ink-blob"></div></div>';}}
+function typeText(el,text,speed=40){return new Promise(resolve=>{state.typing=true;el.textContent='';let idx=0;function next(){if(!state.typing){el.textContent=text;resolve();return;}if(idx<text.length){el.textContent+=text[idx];idx++;setTimeout(next,speed);}else{state.typing=false;resolve();}}const skip=()=>{if(state.typing){state.typing=false;el.textContent=text;resolve();}};el.addEventListener('click',skip,{once:true});document.getElementById('story-area').addEventListener('click',skip,{once:true});next();});}
+function inkTransition(){return new Promise(r=>{const el=document.getElementById('ink-transition');el.classList.add('active');sfxTrans();setTimeout(()=>{el.classList.remove('active');r();},800);});}
+function renderInv(){const el=document.getElementById('inv-items');el.innerHTML='';state.items.forEach(i=>{const d=document.createElement('div');d.className='inv-item';d.innerHTML=i.emoji+'<span class="inv-tip">'+i.name+'</span>';el.appendChild(d);});}
+function addItem(item){if(!item||state.items.find(i=>i.id===item.id))return;state.items.push(item);renderInv();sfxItem();}
+async function renderNode(nodeId){const node=STORY.nodes[nodeId];if(!node)return;state.node=nodeId;document.getElementById('chapter-label').textContent=node.ch||'';if(node.sc)renderScene(node.sc);const area=document.getElementById('content-area');const choicesEl=document.getElementById('choices');choicesEl.classList.remove('show');choicesEl.innerHTML='';area.innerHTML='';if(node.sp){const row=document.createElement('div');row.className='dialogue-row';const av=await getAvatarEl(node.sp);row.appendChild(av);const bubble=document.createElement('div');bubble.className='dialogue-bubble';row.appendChild(bubble);area.appendChild(row);await typeText(bubble,node.text);}else{const p=document.createElement('div');p.className='narration';area.appendChild(p);await typeText(p,node.text);}if(node.item)addItem(node.item);if(node.ending){setTimeout(()=>showEnding(node.ending),1200);saveGame();return;}if(node.choices){choicesEl.innerHTML='';node.choices.forEach((c,i)=>{const btn=document.createElement('button');btn.className='choice-btn';btn.setAttribute('data-idx',String.fromCharCode(65+i));btn.textContent=c.text;btn.onclick=()=>handleChoice(c);choicesEl.appendChild(btn);});setTimeout(()=>choicesEl.classList.add('show'),300);}else if(node.next){const hint=document.createElement('div');hint.className='tap-hint';hint.textContent='点击继续';area.appendChild(hint);const cont=async()=>{area.removeEventListener('click',cont);sfxPage();const nx=STORY.nodes[node.next];if(nx&&nx.sc&&nx.sc.k!==lastSceneKey)await inkTransition();await renderNode(node.next);};area.addEventListener('click',cont);}document.getElementById('story-area').scrollTop=0;saveGame();}
+async function handleChoice(choice){if(state.typing)return;sfxChoice();if(choice.flag)state.flags.push(choice.flag);const nx=STORY.nodes[choice.next];if(nx&&nx.sc&&nx.sc.k!==lastSceneKey)await inkTransition();await renderNode(choice.next);}
+async function showEnding(ending){await inkTransition();document.getElementById('game').classList.remove('active');const es=document.getElementById('ending-screen');document.getElementById('ending-title').textContent=ending.title;es.classList.add('active');await typeText(document.getElementById('ending-text'),ending.text,45);clearSave();}
+function startGame(isContinue){sfxPage();startBGM();const ts=document.getElementById('title-screen');ts.classList.add('hide');setTimeout(()=>{ts.style.display='none';document.getElementById('game').classList.add('active');if(isContinue){const s=loadGame();if(s){state=s;renderInv();renderNode(state.node);return;}}state={node:'p1',items:[],flags:[],soundOn:state.soundOn,typing:false};renderInv();renderNode('p1');},800);}
+function restartGame(){clearSave();lastSceneKey=null;state={node:'p1',items:[],flags:[],soundOn:state.soundOn,typing:false};document.getElementById('ending-screen').classList.remove('active');document.getElementById('game').classList.add('active');renderInv();renderNode('p1');}
+window.addEventListener('DOMContentLoaded',()=>{if(hasSave())document.querySelector('.continue-btn').style.display='inline-block';renderInv();});
+</script>
+</body>
+</html>

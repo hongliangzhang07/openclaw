@@ -1,0 +1,136 @@
+[gd_scene load_steps=5 format=3 uid="uid://dialogueui00001"]
+
+[ext_resource type="Script" path="res://scripts/dialogue_ui.gd" id="1_dui"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBox_dialogue"]
+bg_color = Color(0.05, 0.05, 0.12, 0.88)
+border_color = Color(0.25, 0.4, 0.7, 0.6)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_right = 12
+corner_radius_bottom_left = 12
+content_margin_left = 10.0
+content_margin_top = 10.0
+content_margin_right = 10.0
+content_margin_bottom = 10.0
+
+[sub_resource type="StyleBoxFlat" id="StyleBox_aria"]
+bg_color = Color(0.02, 0.05, 0.15, 0.92)
+border_color = Color(0.3, 0.6, 1.0, 0.9)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+content_margin_left = 12.0
+content_margin_top = 8.0
+content_margin_right = 12.0
+content_margin_bottom = 8.0
+
+[sub_resource type="LabelSettings" id="LabelSettings_speaker"]
+font_size = 18
+
+[node name="DialogueUI" type="CanvasLayer"]
+layer = 90
+script = ExtResource("1_dui")
+
+[node name="DialogueBox" type="Panel" parent="."]
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 40.0
+offset_top = -200.0
+offset_right = -40.0
+offset_bottom = -20.0
+grow_horizontal = 2
+grow_vertical = 0
+theme_override_styles/panel = SubResource("StyleBox_dialogue")
+
+[node name="PortraitRect" type="TextureRect" parent="DialogueBox"]
+layout_mode = 0
+offset_left = 10.0
+offset_top = 10.0
+offset_right = 130.0
+offset_bottom = 170.0
+stretch_mode = 5
+visible = false
+
+[node name="SpeakerLabel" type="Label" parent="DialogueBox"]
+layout_mode = 0
+offset_left = 145.0
+offset_top = 12.0
+offset_right = 500.0
+offset_bottom = 38.0
+label_settings = SubResource("LabelSettings_speaker")
+text = "Speaker"
+
+[node name="TextLabel" type="RichTextLabel" parent="DialogueBox"]
+layout_mode = 0
+offset_left = 145.0
+offset_top = 42.0
+offset_right = 1170.0
+offset_bottom = 150.0
+text = ""
+fit_content = true
+
+[node name="ContinueIndicator" type="Label" parent="DialogueBox"]
+layout_mode = 1
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -50.0
+offset_top = -30.0
+offset_right = -10.0
+offset_bottom = -5.0
+grow_horizontal = 0
+grow_vertical = 0
+text = "▼"
+horizontal_alignment = 2
+
+[node name="ChoicesContainer" type="VBoxContainer" parent="."]
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -160.0
+offset_top = -100.0
+offset_right = 160.0
+offset_bottom = 100.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 10
+visible = false
+
+[node name="ARIAPanel" type="Panel" parent="."]
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -220.0
+offset_top = 20.0
+offset_right = 220.0
+offset_bottom = 75.0
+grow_horizontal = 2
+theme_override_styles/panel = SubResource("StyleBox_aria")
+visible = false
+
+[node name="Text" type="Label" parent="ARIAPanel"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+text = "ARIA"
+horizontal_alignment = 1
+vertical_alignment = 1

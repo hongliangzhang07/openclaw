@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI 游戏开发 MCP 工具链</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="ink-bg"></div>
+
+<!-- Hero -->
+<header class="hero">
+  <div class="hero-content">
+    <div class="hero-badge">MCP Tool Chain</div>
+    <h1>AI 游戏开发<br><span class="gradient-text">MCP 工具链</span></h1>
+    <p class="hero-desc">面向 Unity WebGL + 水墨风文旅项目的 AI 辅助开发工具集</p>
+    <div class="hero-stats">
+      <div class="stat"><span class="stat-num">10</span><span class="stat-label">精选工具</span></div>
+      <div class="stat"><span class="stat-num">5</span><span class="stat-label">覆盖领域</span></div>
+      <div class="stat"><span class="stat-num">80%</span><span class="stat-label">AI 可承担</span></div>
+    </div>
+    <a href="#tools" class="cta-btn">探索工具 ↓</a>
+  </div>
+</header>
+
+<!-- Workflow -->
+<section class="workflow-section">
+  <div class="container">
+    <h2 class="section-title">工作流</h2>
+    <p class="section-desc">从文字描述到完整游戏场景，AI 全链路辅助</p>
+    <div class="workflow">
+      <div class="flow-step">
+        <div class="flow-icon">💬</div>
+        <div class="flow-label">描述需求</div>
+      </div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-step">
+        <div class="flow-icon">🎨</div>
+        <div class="flow-label">生成素材</div>
+      </div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-step">
+        <div class="flow-icon">🧊</div>
+        <div class="flow-label">3D 建模</div>
+      </div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-step">
+        <div class="flow-icon">🎮</div>
+        <div class="flow-label">场景搭建</div>
+      </div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-step">
+        <div class="flow-icon">🌐</div>
+        <div class="flow-label">WebGL 发布</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Tools -->
+<section id="tools" class="tools-section">
+  <div class="container">
+
+    <!-- Unity -->
+    <div class="category">
+      <div class="category-header">
+        <span class="category-icon">🎮</span>
+        <h2>Unity 编辑器自动化</h2>
+      </div>
+      <div class="cards">
+        <div class="card">
+          <div class="card-top">
+            <h3>UnityNaturalMCP</h3>
+            <span class="stars">⭐ 162</span>
+          </div>
+          <span class="license">MIT</span>
+          <p>AI 直接操控 Unity 编辑器，创建 GameObject、调整参数、搭建场景。追求"自然"的交互体验，像跟人说话一样操作 Unity。</p>
+          <div class="card-tags">
+            <span class="tag">场景搭建</span>
+            <span class="tag">组件配置</span>
+            <span class="tag">参数调整</span>
+          </div>
+          <a href="https://github.com/notargs/UnityNaturalMCP" target="_blank" class="card-link">GitHub →</a>
+        </div>
+        <div class="card">
+          <div class="card-top">
+            <h3>UnityMCP</h3>
+            <span class="stars">⭐ 124</span>
+          </div>
+          <span class="license">MIT</span>
+          <p>Unity Editor 与 MCP 协议深度集成。TypeScript MCP 服务端 + C# Unity 插件，TCP/IP 通信，支持插件扩展架构。</p>
+          <div class="card-tags">
+            <span class="tag">项目交互</span>
+            <span class="tag">编辑器命令</span>
+            <span class="tag">可扩展</span>
+          </div>
+          <a href="https://github.com/isuzu-shiranui/UnityMCP" target="_blank" class="card-link">GitHub →</a>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3D Modeling -->
+    <div class="category">
+      <div class="category-header">
+        <span class="category-icon">🧊</span>
+        <h2>3D 建模自动化</h2>
+      </div>
+      <div class="cards">
+        <div class="card">
+          <div class="card-top">
+            <h3>TRELLIS Blender 插件</h3>
+            <span class="stars">⭐ 55</span>
+          </div>
+          <p>集成 TRELLIS / TRELLIS.2 模型，支持文字→3D、图片→3D。直接在 Blender 内使用，生成后可立即编辑。</p>
+          <div class="card-tags">
+            <span class="tag">文字转3D</span>
+            <span class="tag">图片转3D</span>
+            <span class="tag">Blender</span>
+          </div>
+          <a href="https://github.com/FishWoWater/trellis_blender" target="_blank" class="card-link">GitHub →</a>
+        </div>
+        <div class="card">
+          <div class="card-top">
+            <h3>Blender MCP Server</h3>
+            <span class="stars">⭐ 19</span>
+          </div>
+          <span class="license">MIT</span>
+          <p>通过 MCP 协议用 AI 控制 Blender，提供 51 个工具。覆盖建模、材质、灯光、渲染、动画全流程。</p>
+          <div class="card-tags">
+            <span class="tag">51个工具</span>
+            <span class="tag">全流程</span>
+            <span class="tag">线程安全</span>
+          </div>
+          <a href="https://github.com/poly-mcp/Blender-MCP-Server" target="_blank" class="card-link">GitHub →</a>
+        </div>
+        <div class="card">
+          <div class="card-top">
+            <h3>blender-mcp-n8n</h3>
+            <span class="stars">⭐ 19</span>
+          </div>
+          <span class="license">MIT</span>
+          <p>通过 n8n 工作流自动化 Blender 3D 建模，45+ 工具。可集成自动化平台，实现批量建模流水线。</p>
+          <div class="card-tags">
+            <span class="tag">批量建模</span>
+            <span class="tag">n8n集成</span>
+            <span class="tag">自动化</span>
+          </div>
+          <a href="https://github.com/seehiong/blender-mcp-n8n" target="_blank" class="card-link">GitHub →</a>
+        </div>
+        <div class="card">
+          <div class="card-top">
+            <h3>blender_mcp_new</h3>
+            <span class="stars">⭐ 10</span>
+          </div>
+          <p>中文开发者项目，通过 MCP 协议操作 Blender 建模，让 LLM 直接创建 3D 模型。文档友好，上手快。</p>
+          <div class="card-tags">
+            <span class="tag">中文友好</span>
+            <span class="tag">自然语言建模</span>
+          </div>
+          <a href="https://github.com/2132660698/blender_mcp_new" target="_blank" class="card-link">GitHub →</a>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3D Scene -->
+    <div class="category">
+      <div class="category-header">
+        <span class="category-icon">🏔️</span>
+        <h2>3D 场景生成</h2>
+      </div>
+      <div class="cards">
+        <div class="card featured">
+          <div class="card-top">
+            <h3>Vibe3DScene</h3>
+            <span class="stars">⭐ 23</span>
+          </div>
+          <span class="license">Apache 2.0</span>
+          <p>用文字描述直接生成完整 3D 场景。端到端场景生成，不只是单个模型。描述"江南水乡小桥流水"即可自动生成。</p>
+          <div class="card-tags">
+            <span class="tag">端到端</span>
+            <span class="tag">完整场景</span>
+            <span class="tag">文字驱动</span>
+          </div>
+          <a href="https://github.com/3DSceneAgent/Vibe3DScene" target="_blank" class="card-link">GitHub →</a>
+        </div>
+      </div>
+    </div>
+
+    <!-- Image -->
+    <div class="category">
+      <div class="category-header">
+        <span class="category-icon">🎨</span>
+        <h2>图片 / 纹理生成</h2>
+      </div>
+      <div class="cards">
+        <div class="card">
+          <div class="card-top">
+            <h3>image-gen-mcp</h3>
+            <span class="stars">⭐ 30</span>
+          </div>
+          <span class="license">MIT</span>
+          <p>基于 Stable Diffusion WebUI API 的 MCP 图片生成服务，支持 ForgeUI / AUTOMATIC-1111。</p>
+          <div class="card-tags">
+            <span class="tag">Stable Diffusion</span>
+            <span class="tag">纹理生成</span>
+            <span class="tag">概念图</span>
+          </div>
+          <a href="https://github.com/Ichigo3766/image-gen-mcp" target="_blank" class="card-link">GitHub →</a>
+        </div>
+        <div class="card">
+          <div class="card-top">
+            <h3>DiffuGen</h3>
+            <span class="stars">⭐ 17</span>
+          </div>
+          <span class="license">MIT</span>
+          <p>本地图片生成 MCP 接口，支持 Flux、SDXL、SD3、SD1.5 多种模型。同时提供 OpenAPI Server。</p>
+          <div class="card-tags">
+            <span class="tag">多模型</span>
+            <span class="tag">本地部署</span>
+            <span class="tag">OpenAPI</span>
+          </div>
+          <a href="https://github.com/CLOUDWERX-DEV/DiffuGen" target="_blank" class="card-link">GitHub →</a>
+        </div>
+        <div class="card featured">
+          <div class="card-top">
+            <h3>fal.ai MCP</h3>
+            <span class="stars">🔥 全能</span>
+          </div>
+          <span class="license">MIT</span>
+          <p>22 个工具的全家桶：图片生成 (Flux Pro)、视频生成 (Kling v3)、超分辨率、背景移除、音乐生成、TTS、3D 模型生成。</p>
+          <div class="card-tags">
+            <span class="tag">图片</span>
+            <span class="tag">视频</span>
+            <span class="tag">音频</span>
+            <span class="tag">3D</span>
+            <span class="tag">一站式</span>
+          </div>
+          <a href="https://github.com/wynandw87/claude-code-fal_ai-mcp" target="_blank" class="card-link">GitHub →</a>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<!-- Recommend -->
+<section class="recommend-section">
+  <div class="container">
+    <h2 class="section-title">推荐方案</h2>
+    <div class="plans">
+      <div class="plan">
+        <div class="plan-badge green">🟢 最小起步</div>
+        <h3>先跑通流程</h3>
+        <ul>
+          <li><strong>UnityNaturalMCP</strong> — AI 操控 Unity 编辑器</li>
+          <li><strong>Blender MCP + TRELLIS</strong> — AI 生成和编辑 3D 模型</li>
+          <li><strong>image-gen-mcp</strong> — AI 生成纹理和 2D 素材</li>
+        </ul>
+      </div>
+      <div class="plan highlight">
+        <div class="plan-badge blue">🔵 进阶方案</div>
+        <h3>效率最大化</h3>
+        <ul>
+          <li>最小方案全部包含</li>
+          <li><strong>fal.ai MCP</strong> — 一站式多媒体生成</li>
+          <li><strong>Vibe3DScene</strong> — 快速场景原型</li>
+          <li><strong>blender-mcp-n8n</strong> — 批量建模流水线</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Requirements -->
+<section class="req-section">
+  <div class="container">
+    <h2 class="section-title">环境要求</h2>
+    <div class="req-grid">
+      <div class="req-item">
+        <div class="req-icon">🎮</div>
+        <div class="req-name">Unity</div>
+        <div class="req-ver">2022.3 LTS / 6000.x</div>
+      </div>
+      <div class="req-item">
+        <div class="req-icon">🧊</div>
+        <div class="req-name">Blender</div>
+        <div class="req-ver">4.0+</div>
+      </div>
+      <div class="req-item">
+        <div class="req-icon">🟩</div>
+        <div class="req-name">Node.js</div>
+        <div class="req-ver">18+</div>
+      </div>
+      <div class="req-item">
+        <div class="req-icon">🐍</div>
+        <div class="req-name">Python</div>
+        <div class="req-ver">3.10+</div>
+      </div>
+      <div class="req-item">
+        <div class="req-icon">🖼️</div>
+        <div class="req-name">SD WebUI</div>
+        <div class="req-ver">ForgeUI 推荐</div>
+      </div>
+      <div class="req-item">
+        <div class="req-icon">⚡</div>
+        <div class="req-name">GPU</div>
+        <div class="req-ver">8GB+ 显存</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Footer -->
+<footer>
+  <div class="container">
+    <p>AI GameDev MCP Toolkit · 2025</p>
+    <p class="footer-sub">工具均为开源项目，使用前请查阅各自的 License</p>
+  </div>
+</footer>
+
+</body>
+</html>

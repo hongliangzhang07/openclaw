@@ -1,0 +1,764 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>水墨江南 · 寻迹之旅</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@300;400;600;700&family=ZCOOL+XiaoWei&display=swap" rel="stylesheet">
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+:root {
+  --paper:#f5f0e8; --ink:#2c2420; --ink2:#5a4e44; --ink3:#8a7e74;
+  --red:#c0392b; --gold:#b8860b; --jade:#2e8b57;
+}
+body { overflow:hidden; background:var(--paper); font-family:'Noto Serif SC',serif; color:var(--ink); }
+
+/* === LOADING === */
+#loading {
+  position:fixed; inset:0; background:var(--paper); z-index:1000;
+  display:flex; align-items:center; justify-content:center; flex-direction:column;
+  transition:opacity 1s;
+}
+#loading.hide { opacity:0; pointer-events:none; }
+#loading h1 { font-family:'ZCOOL XiaoWei',serif; font-size:3rem; letter-spacing:16px; margin-bottom:8px; }
+#loading p { color:var(--ink3); letter-spacing:8px; font-size:0.9rem; margin-bottom:30px; }
+.loader { width:40px; height:40px; border-radius:50%; background:radial-gradient(circle,var(--ink) 0%,transparent 70%); animation:pulse 1.5s ease-in-out infinite; }
+@keyframes pulse { 0%,100%{transform:scale(0.8);opacity:0.3;} 50%{transform:scale(1.3);opacity:0.8;} }
+
+/* === BACKGROUND === */
+#bg-canvas { position:fixed; inset:0; z-index:0; }
+
+/* === SCENE IMAGE === */
+.scene-layer {
+  position:fixed; inset:0; z-index:1;
+  display:flex; align-items:center; justify-content:center;
+  opacity:0; transition:opacity 1.2s ease;
+  pointer-events:none;
+}
+.scene-layer.active { opacity:1; }
+.scene-layer img {
+  width:100%; height:100%; object-fit:cover;
+  filter:sepia(0.3) saturate(0.6) contrast(0.9) brightness(1.05);
+}
+
+/* === PARTICLES === */
+#particles { position:fixed; inset:0; z-index:2; pointer-events:none; }
+
+/* === VIGNETTE === */
+.vignette {
+  position:fixed; inset:0; z-index:3; pointer-events:none;
+  background:radial-gradient(ellipse at center, transparent 50%, rgba(44,36,32,0.4) 100%);
+}
+
+/* === PAPER TEXTURE OVERLAY === */
+.paper-overlay {
+  position:fixed; inset:0; z-index:4; pointer-events:none;
+  opacity:0.08; mix-blend-mode:multiply;
+}
+.paper-overlay img { width:100%; height:100%; object-fit:cover; }
+
+/* === UI === */
+#ui { position:fixed; inset:0; z-index:10; pointer-events:none; }
+#ui > * { pointer-events:auto; }
+
+/* Top bar */
+.top-bar {
+  position:absolute; top:20px; left:20px; right:20px;
+  display:flex; justify-content:space-between; align-items:center;
+}
+.loc-badge {
+  background:rgba(245,240,232,0.92); backdrop-filter:blur(8px);
+  border:1px solid rgba(0,0,0,0.08); border-radius:6px;
+  padding:8px 16px; font-size:0.85rem; display:flex; align-items:center; gap:6px;
+}
+.quest-bar {
+  background:rgba(245,240,232,0.92); backdrop-filter:blur(8px);
+  border:1px solid rgba(184,134,11,0.2); border-radius:6px;
+  padding:8px 16px; font-size:0.82rem; color:var(--ink2);
+  max-width:320px; display:flex; align-items:center; gap:6px;
+}
+.quest-bar .q-icon { color:var(--gold); }
+
+/* Ink stamp */
+.stamp {
+  position:absolute; top:20px; right:20px;
+  width:48px; height:48px; border:2px solid var(--red); border-radius:4px;
+  display:flex; align-items:center; justify-content:center;
+  color:var(--red); font-size:0.65rem; writing-mode:vertical-rl;
+  letter-spacing:4px; opacity:0.4; pointer-events:none;
+  font-family:'ZCOOL XiaoWei',serif;
+}
+
+/* === NPC === */
+.npc-container {
+  position:absolute; inset:0; z-index:5; pointer-events:none;
+}
+.npc {
+  position:absolute; pointer-events:auto; cursor:pointer;
+  transform:translate(-50%,-50%); text-align:center;
+  animation:npcFloat 3s ease-in-out infinite, npcEnter 0.8s cubic-bezier(0.16,1,0.3,1);
+}
+@keyframes npcFloat { 0%,100%{transform:translate(-50%,-50%) translateY(0);} 50%{transform:translate(-50%,-50%) translateY(-6px);} }
+@keyframes npcEnter { from{opacity:0;transform:translate(-50%,-30%) scale(0.8);} }
+
+.npc-ring {
+  position:relative; width:90px; height:90px; border-radius:50%;
+  display:flex; align-items:center; justify-content:center;
+}
+.npc-ring::before {
+  content:''; position:absolute; inset:-4px; border-radius:50%;
+  border:2px solid rgba(184,134,11,0.4);
+  animation:ringPulse 2s ease-in-out infinite;
+}
+@keyframes ringPulse { 0%,100%{transform:scale(1);opacity:0.4;} 50%{transform:scale(1.08);opacity:0.8;} }
+
+.npc-ring img {
+  width:80px; height:80px; border-radius:50%; object-fit:cover;
+  border:3px solid rgba(245,240,232,0.9);
+  box-shadow:0 4px 20px rgba(0,0,0,0.2);
+  transition:transform 0.3s, box-shadow 0.3s;
+}
+.npc:hover .npc-ring img {
+  transform:scale(1.08);
+  box-shadow:0 6px 28px rgba(184,134,11,0.3);
+}
+
+.npc-quest {
+  position:absolute; top:-2px; right:-2px;
+  width:24px; height:24px; background:var(--gold); color:#fff;
+  border-radius:50%; font-size:14px; font-weight:700;
+  display:flex; align-items:center; justify-content:center;
+  box-shadow:0 2px 8px rgba(184,134,11,0.4);
+  animation:questBob 1.2s ease-in-out infinite;
+}
+@keyframes questBob { 0%,100%{transform:translateY(0);} 50%{transform:translateY(-3px);} }
+
+.npc-name {
+  margin-top:6px; font-size:0.78rem; color:var(--ink2);
+  background:rgba(245,240,232,0.8); padding:2px 10px; border-radius:10px;
+  backdrop-filter:blur(4px); white-space:nowrap;
+  opacity:0; transition:opacity 0.3s;
+}
+.npc:hover .npc-name { opacity:1; }
+
+.npc-hint {
+  font-size:0.7rem; color:var(--ink3); margin-top:2px;
+  opacity:0; transition:opacity 0.3s;
+}
+.npc:hover .npc-hint { opacity:0.7; }
+
+/* === NAVIGATION === */
+.scene-nav {
+  position:absolute; bottom:28px; left:50%; transform:translateX(-50%);
+  display:flex; align-items:center; gap:20px;
+  background:rgba(245,240,232,0.9); backdrop-filter:blur(8px);
+  border:1px solid rgba(0,0,0,0.08); border-radius:30px;
+  padding:8px 20px;
+}
+.nav-btn {
+  width:36px; height:36px; border-radius:50%; border:1px solid rgba(0,0,0,0.12);
+  background:transparent; font-size:1.3rem; color:var(--ink2);
+  cursor:pointer; transition:all 0.2s;
+  display:flex; align-items:center; justify-content:center;
+}
+.nav-btn:hover { background:rgba(0,0,0,0.05); color:var(--ink); }
+.nav-btn:disabled { opacity:0.3; cursor:default; }
+.nav-dots { display:flex; gap:8px; align-items:center; }
+.nav-dot {
+  width:8px; height:8px; border-radius:50%; border:none;
+  background:rgba(0,0,0,0.15); cursor:pointer; transition:all 0.3s;
+}
+.nav-dot.active { background:var(--ink); width:24px; border-radius:4px; }
+.scene-label {
+  font-size:0.8rem; color:var(--ink2); min-width:70px; text-align:center;
+  letter-spacing:2px;
+}
+
+/* === INVENTORY === */
+.inventory {
+  position:absolute; bottom:80px; left:50%; transform:translateX(-50%);
+  display:flex; gap:6px; padding:6px 12px;
+  background:rgba(245,240,232,0.9); backdrop-filter:blur(8px);
+  border:1px solid rgba(0,0,0,0.06); border-radius:8px;
+  min-height:44px; align-items:center;
+}
+.inventory:empty { display:none; }
+.inv-slot {
+  width:32px; height:32px; border-radius:4px;
+  background:rgba(0,0,0,0.04); border:1px solid rgba(0,0,0,0.06);
+  display:flex; align-items:center; justify-content:center;
+  font-size:1.1rem; position:relative;
+  animation:slotPop 0.4s cubic-bezier(0.16,1,0.3,1);
+}
+@keyframes slotPop { from{transform:scale(0);} }
+.inv-slot .tip {
+  position:absolute; bottom:110%; left:50%; transform:translateX(-50%);
+  background:var(--ink); color:var(--paper); padding:3px 8px;
+  border-radius:3px; font-size:0.65rem; white-space:nowrap;
+  opacity:0; transition:opacity 0.2s; pointer-events:none;
+}
+.inv-slot:hover .tip { opacity:1; }
+
+/* === DIALOGUE === */
+.dlg-overlay {
+  position:fixed; inset:0; z-index:20;
+  display:none; align-items:flex-end; justify-content:center;
+  padding:0 16px 36px;
+}
+.dlg-overlay.open { display:flex; }
+.dlg-bg { position:absolute; inset:0; background:rgba(0,0,0,0.25); backdrop-filter:blur(2px); }
+.dlg-box {
+  position:relative; width:100%; max-width:760px;
+  background:rgba(245,240,232,0.97); border:1px solid rgba(0,0,0,0.1);
+  border-radius:10px; display:flex; gap:20px; padding:24px 28px;
+  box-shadow:0 -4px 40px rgba(0,0,0,0.1);
+  animation:dlgUp 0.5s cubic-bezier(0.16,1,0.3,1);
+}
+@keyframes dlgUp { from{opacity:0;transform:translateY(40px);} }
+
+.dlg-portrait { flex-shrink:0; text-align:center; width:110px; }
+.dlg-portrait img {
+  width:90px; height:90px; border-radius:50%; object-fit:cover;
+  border:3px solid rgba(0,0,0,0.08);
+  box-shadow:0 4px 16px rgba(0,0,0,0.1);
+}
+.dlg-portrait .name {
+  margin-top:8px; font-size:0.82rem; font-weight:600;
+  letter-spacing:3px;
+}
+.dlg-content { flex:1; display:flex; flex-direction:column; justify-content:center; min-height:90px; }
+.dlg-text {
+  font-size:0.95rem; line-height:2; letter-spacing:1px;
+  margin-bottom:14px; min-height:50px;
+}
+.dlg-text .ch { opacity:0; animation:chIn 0.03s forwards; }
+@keyframes chIn { to{opacity:1;} }
+
+.dlg-choices { display:flex; flex-direction:column; gap:6px; }
+.dlg-choice {
+  background:none; border:1px solid rgba(0,0,0,0.1); border-radius:6px;
+  padding:10px 14px; text-align:left; font-family:inherit;
+  font-size:0.88rem; color:var(--ink2); cursor:pointer;
+  transition:all 0.2s; letter-spacing:1px; display:flex; align-items:center; gap:8px;
+}
+.dlg-choice:hover { background:rgba(184,134,11,0.06); border-color:var(--gold); color:var(--ink); }
+.dlg-choice .num {
+  width:20px; height:20px; border-radius:50%; background:rgba(0,0,0,0.06);
+  display:flex; align-items:center; justify-content:center;
+  font-size:0.72rem; flex-shrink:0; color:var(--gold); font-weight:600;
+}
+.dlg-close {
+  position:absolute; top:10px; right:14px;
+  background:none; border:none; font-size:1.1rem; color:var(--ink3);
+  cursor:pointer; padding:4px;
+}
+
+/* === TASK COMPLETE === */
+.task-overlay {
+  position:fixed; inset:0; z-index:30;
+  display:none; align-items:center; justify-content:center;
+}
+.task-overlay.open { display:flex; }
+.task-bg { position:absolute; inset:0; background:rgba(0,0,0,0.3); backdrop-filter:blur(4px); }
+.task-card {
+  position:relative; background:var(--paper);
+  border:1px solid rgba(0,0,0,0.1); border-radius:8px;
+  padding:40px 36px; text-align:center; max-width:380px; width:90%;
+  box-shadow:0 16px 60px rgba(0,0,0,0.15);
+  animation:taskPop 0.5s cubic-bezier(0.16,1,0.3,1);
+}
+@keyframes taskPop { from{opacity:0;transform:scale(0.9) translateY(20px);} }
+.task-card .line { height:1px; background:linear-gradient(90deg,transparent,var(--ink3),transparent); margin:16px auto; width:60%; }
+.task-card h2 { font-family:'ZCOOL XiaoWei',serif; font-size:1.5rem; letter-spacing:6px; margin-bottom:4px; }
+.task-card .sub { font-size:0.85rem; color:var(--ink2); margin-bottom:16px; line-height:1.8; }
+.task-card .reward {
+  display:inline-flex; align-items:center; gap:6px;
+  background:rgba(184,134,11,0.1); border:1px solid rgba(184,134,11,0.2);
+  padding:6px 18px; border-radius:20px; font-size:0.85rem; color:var(--gold);
+  margin-bottom:20px;
+}
+.task-card .btn {
+  background:var(--ink); color:var(--paper); border:none;
+  padding:10px 28px; border-radius:6px; font-family:inherit;
+  font-size:0.88rem; letter-spacing:3px; cursor:pointer;
+  transition:background 0.2s;
+}
+.task-card .btn:hover { background:var(--ink2); }
+
+/* === NOTIFICATION === */
+.notif {
+  position:fixed; top:70px; left:50%; transform:translateX(-50%);
+  background:rgba(245,240,232,0.95); border:1px solid rgba(184,134,11,0.25);
+  padding:10px 24px; border-radius:6px; font-size:0.85rem;
+  letter-spacing:2px; z-index:50;
+  box-shadow:0 4px 20px rgba(0,0,0,0.08);
+  animation:notifIn 0.3s ease, notifOut 0.3s ease 2.5s forwards;
+}
+@keyframes notifIn { from{opacity:0;transform:translateX(-50%) translateY(-10px);} }
+@keyframes notifOut { to{opacity:0;transform:translateX(-50%) translateY(-10px);} }
+
+/* === MOBILE === */
+@media(max-width:768px) {
+  .dlg-box { flex-direction:column; align-items:center; padding:20px; gap:10px; }
+  .dlg-portrait { width:auto; }
+  .dlg-portrait img { width:64px; height:64px; }
+  .quest-bar { display:none; }
+  .stamp { display:none; }
+  .npc-ring { width:70px; height:70px; }
+  .npc-ring img { width:62px; height:62px; }
+}
+</style>
+</head>
+<body>
+
+<div id="loading">
+  <h1>水墨江南</h1>
+  <p>寻 迹 之 旅</p>
+  <div class="loader"></div>
+</div>
+
+<!-- Background -->
+<canvas id="bg-canvas"></canvas>
+<div id="scene-layers"></div>
+<canvas id="particles"></canvas>
+<div class="vignette"></div>
+<div class="paper-overlay"><img src="img/paper.png" alt=""></div>
+
+<!-- NPC Layer -->
+<div class="npc-container" id="npc-container"></div>
+
+<!-- UI -->
+<div id="ui">
+  <div class="top-bar">
+    <div class="loc-badge"><span>📍</span><span id="loc-name">古村入口</span></div>
+    <div class="quest-bar"><span class="q-icon">📜</span><span id="quest-text">与村民交谈，了解古村的故事</span></div>
+  </div>
+  <div class="stamp">寻迹</div>
+
+  <div class="inventory" id="inventory"></div>
+
+  <div class="scene-nav">
+    <button class="nav-btn" id="btn-prev" onclick="goPrev()">‹</button>
+    <div class="nav-dots" id="nav-dots"></div>
+    <div class="scene-label" id="scene-label">1 / 4</div>
+    <button class="nav-btn" id="btn-next" onclick="goNext()">›</button>
+  </div>
+</div>
+
+<!-- Dialogue -->
+<div class="dlg-overlay" id="dlg">
+  <div class="dlg-bg" onclick="closeDlg()"></div>
+  <div class="dlg-box">
+    <button class="dlg-close" onclick="closeDlg()">✕</button>
+    <div class="dlg-portrait">
+      <img id="dlg-img" src="" alt="">
+      <div class="name" id="dlg-name"></div>
+    </div>
+    <div class="dlg-content">
+      <div class="dlg-text" id="dlg-text"></div>
+      <div class="dlg-choices" id="dlg-choices"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Task Complete -->
+<div class="task-overlay" id="task-ov">
+  <div class="task-bg"></div>
+  <div class="task-card">
+    <h2>✦ 任务完成 ✦</h2>
+    <div class="line"></div>
+    <div class="sub" id="task-sub"></div>
+    <div class="reward" id="task-reward"></div><br>
+    <button class="btn" onclick="closeTask()">继续探索</button>
+  </div>
+</div>
+
+<script>
+// ============================================================
+// DATA
+// ============================================================
+const SCENES = [
+  { id:'village', name:'古村入口', img:'img/village.png',
+    npcs:[{id:'scholar',name:'白衣书生',img:'img/npc/scholar.png',x:28,y:48}] },
+  { id:'teahouse', name:'清风茶馆', img:'img/scene/teahouse.png',
+    npcs:[{id:'teamaster',name:'陈掌柜',img:'img/npc/teamaster.png',x:58,y:50}] },
+  { id:'bamboo', name:'竹林小径', img:'img/scene/bamboo.png',
+    npcs:[{id:'lady',name:'林姑娘',img:'img/npc/lady.png',x:68,y:46}] },
+  { id:'dock', name:'江边渡口', img:'img/scene/dock.png',
+    npcs:[{id:'fisherman',name:'老渔翁',img:'img/npc/fisherman.png',x:38,y:52}] }
+];
+
+const DLG = {
+  scholar:[
+    {id:'intro',text:'客官有礼了。在下姓苏，游学至此，被这古村的山水所吸引，便留了下来。你也是来游历的吧？',
+     choices:[
+       {text:'这里有什么好玩的地方吗？',next:'recommend'},
+       {text:'你手里拿的是什么书？',next:'book'}
+     ]},
+    {id:'recommend',text:'此地妙处颇多。村口往东，有一间清风茶馆，陈掌柜的手艺堪称一绝。你若去了，只需说是苏某介绍的，他定会拿出好茶招待。',
+     choices:[
+       {text:'好，我去茶馆看看！',next:null,action:'startQuest_tea'},
+       {text:'还有别的推荐吗？',next:'more'}
+     ]},
+    {id:'more',text:'竹林深处常有仙鹤出没，意境非凡。江边渡口的老渔翁也是个妙人，不过……还是先去茶馆吧，一步一步来。',
+     choices:[{text:'明白了，先去茶馆。',next:null,action:'startQuest_tea'}]},
+    {id:'book',text:'这是一本《江南水乡志》，记载了此地千年的风物人情。你若感兴趣，我送你一本拓印。',
+     choices:[
+       {text:'太好了，谢谢！',next:null,action:'getItem_book'},
+       {text:'改天再说。',next:null}
+     ]}
+  ],
+  teamaster:[
+    {id:'intro',text:'哟，来客了！快请坐请坐。本店的龙井是今年明前新茶，要不要来一壶？',
+     choices:[
+       {text:'苏书生介绍我来的。',next:'from_scholar',cond:'quest_tea'},
+       {text:'来一壶好茶。',next:'serve'},
+       {text:'这茶馆有什么故事？',next:'story'}
+     ]},
+    {id:'from_scholar',text:'哈哈，苏公子介绍来的贵客！那可得拿出压箱底的好货。这壶"碧螺春"是我珍藏多年的，今日便宜你了！',
+     choices:[{text:'多谢掌柜！',next:null,action:'getItem_tea,completeQuest_tea'}]},
+    {id:'serve',text:'好嘞！这壶龙井，水是山泉水，火候刚刚好。你品，你细品……',
+     choices:[
+       {text:'果然好茶！',next:'good'},
+       {text:'能教我泡茶吗？',next:'teach'}
+     ]},
+    {id:'good',text:'识货！对了，你若往北走，竹林里有位林姑娘，她画的水墨画堪称一绝，值得一看。',
+     choices:[{text:'好，我去看看。',next:null,action:'startQuest_painting'}]},
+    {id:'teach',text:'泡茶讲究"凤凰三点头"——提壶高冲，让茶叶在水中翻滚舒展。水温八十度为宜，太烫则苦，太凉则寡。',
+     choices:[{text:'受教了！',next:null,action:'getItem_teaskill'}]},
+    {id:'story',text:'这茶馆传了三代了。当年乾隆下江南，据说还在这喝过一碗呢——当然，真假难辨，哈哈！',
+     choices:[{text:'好故事！',next:null}]}
+  ],
+  lady:[
+    {id:'intro',text:'……你是来看画的吗？这片竹林的光影变幻莫测，我正在试着捕捉晨雾中竹影的神韵。',
+     choices:[
+       {text:'陈掌柜说你画得很好。',next:'from_tea',cond:'quest_painting'},
+       {text:'可以看看你的画吗？',next:'show'},
+       {text:'这里真安静。',next:'quiet'}
+     ]},
+    {id:'from_tea',text:'陈叔总是夸我……不过这幅《竹林晨雾》确实是我最满意的作品。你若喜欢，送你一幅小品。',
+     choices:[{text:'真的吗？太感谢了！',next:null,action:'getItem_painting,completeQuest_painting'}]},
+    {id:'show',text:'水墨画讲究"意在笔先"，落笔之前，心中要有整片竹林的气韵。留白之处，便是风过竹梢的声音。',
+     choices:[
+       {text:'说得真好，像诗一样。',next:'poetry'},
+       {text:'你学画多久了？',next:'learn'}
+     ]},
+    {id:'poetry',text:'你倒是懂得欣赏。江边渡口有位老渔翁，他虽是打鱼的，却写得一手好诗。你若有空，不妨去拜访。',
+     choices:[{text:'好，我去看看。',next:null,action:'startQuest_poem'}]},
+    {id:'learn',text:'从小跟着外祖父学的，十五年了。外祖父说，画山水不是画山水，是画心中的山水。',
+     choices:[{text:'令外祖父一定是位大家。',next:null}]},
+    {id:'quiet',text:'嗯，清晨的竹林，只有鸟鸣和风声。在这里作画，心特别静。',
+     choices:[{text:'确实是个好地方。',next:null}]}
+  ],
+  fisherman:[
+    {id:'intro',text:'哈哈，又有年轻人来了。坐吧坐吧，看看这江面，多开阔。老夫在这钓了四十年鱼，看了四十年日落。',
+     choices:[
+       {text:'林姑娘说您会写诗？',next:'from_lady',cond:'quest_poem'},
+       {text:'今天钓到鱼了吗？',next:'fishing'},
+       {text:'这江叫什么名字？',next:'river'}
+     ]},
+    {id:'from_lady',text:'那丫头又说我闲话了。不过既然你来了，送你一首：\n\n「一竿斜照里，万事不关心。\n　水墨江南色，悠然见古今。」',
+     choices:[{text:'好诗！请受晚辈一拜。',next:null,action:'getItem_poem,completeQuest_poem'}]},
+    {id:'fishing',text:'钓鱼讲究一个"等"字。鱼来不来不重要，重要的是这份闲适。就像人生，急不得。',
+     choices:[
+       {text:'老人家说得有道理。',next:'wisdom'},
+       {text:'那您不着急吃饭吗？',next:'funny'}
+     ]},
+    {id:'wisdom',text:'年轻人能坐下来听老头子唠叨，不错。这古村虽小，却藏着不少故事。你慢慢走，慢慢看。',
+     choices:[{text:'谢谢老人家。',next:null}]},
+    {id:'funny',text:'哈哈哈！不急，老伴在家煮着粥呢。再说了，就算钓不到鱼，这江风也值了。',
+     choices:[{text:'哈哈，您真豁达。',next:null}]},
+    {id:'river',text:'这条江叫"墨溪"。传说古时候有位大画家在此洗笔，墨汁染了整条溪水。你仔细看，是不是有点发青？',
+     choices:[{text:'还真是！',next:null},{text:'好有意思的传说。',next:null}]}
+  ]
+};
+
+const QUESTS = {
+  tea:{name:'清风问茶',desc:'前往清风茶馆，品尝陈掌柜的好茶',reward:'🍵 碧螺春',scene:'teahouse'},
+  painting:{name:'竹林寻画',desc:'前往竹林拜访林姑娘，欣赏水墨画',reward:'🎨 竹林晨雾图',scene:'bamboo'},
+  poem:{name:'渡口听诗',desc:'前往江边渡口，聆听老渔翁的诗句',reward:'📜 渔翁诗',scene:'dock'}
+};
+
+const ITEMS = {
+  book:{name:'江南水乡志',icon:'📖'},
+  tea:{name:'碧螺春',icon:'🍵'},
+  teaskill:{name:'泡茶心得',icon:'🫖'},
+  painting:{name:'竹林晨雾图',icon:'🎨'},
+  poem:{name:'渔翁诗',icon:'📜'}
+};
+
+// ============================================================
+// STATE
+// ============================================================
+let cur = 0, inDlg = false, dlgNPC = null, dlgNode = null;
+let quests = {}, done = {}, bag = [];
+let typeTimer = null;
+
+// ============================================================
+// SCENE MANAGEMENT
+// ============================================================
+const layersEl = document.getElementById('scene-layers');
+SCENES.forEach((s, i) => {
+  const div = document.createElement('div');
+  div.className = 'scene-layer' + (i === 0 ? ' active' : '');
+  div.id = 'scene-' + i;
+  div.innerHTML = `<img src="${s.img}" alt="${s.name}">`;
+  layersEl.appendChild(div);
+});
+
+function switchScene(idx) {
+  if (idx === cur || idx < 0 || idx >= SCENES.length || inDlg) return;
+  document.getElementById('scene-' + cur).classList.remove('active');
+  document.getElementById('scene-' + idx).classList.add('active');
+  cur = idx;
+  updateUI();
+  renderNPCs();
+}
+
+window.goNext = () => switchScene(cur + 1);
+window.goPrev = () => switchScene(cur - 1);
+
+// ============================================================
+// UI
+// ============================================================
+function updateUI() {
+  document.getElementById('loc-name').textContent = SCENES[cur].name;
+  document.getElementById('scene-label').textContent = `${cur + 1} / ${SCENES.length}`;
+  document.getElementById('btn-prev').disabled = cur === 0;
+  document.getElementById('btn-next').disabled = cur === SCENES.length - 1;
+
+  // Dots
+  const dots = document.getElementById('nav-dots');
+  dots.innerHTML = '';
+  SCENES.forEach((_, i) => {
+    const d = document.createElement('button');
+    d.className = 'nav-dot' + (i === cur ? ' active' : '');
+    d.onclick = () => switchScene(i);
+    dots.appendChild(d);
+  });
+
+  // Quest
+  const qk = Object.keys(quests);
+  const qEl = document.getElementById('quest-text');
+  if (qk.length) {
+    const q = QUESTS[qk[0]];
+    qEl.textContent = `【${q.name}】${q.desc}`;
+  } else if (Object.keys(done).length >= 3) {
+    qEl.textContent = '🎉 所有任务已完成，旅途圆满！';
+  } else {
+    qEl.textContent = '与村民交谈，了解古村的故事';
+  }
+}
+
+function renderNPCs() {
+  const c = document.getElementById('npc-container');
+  c.innerHTML = '';
+  const s = SCENES[cur];
+  s.npcs.forEach(npc => {
+    const hasQ = Object.entries(QUESTS).some(([k, v]) =>
+      v.scene === s.id && !done[k] && !quests[k]
+    );
+    const el = document.createElement('div');
+    el.className = 'npc';
+    el.style.left = npc.x + '%';
+    el.style.top = npc.y + '%';
+    el.innerHTML = `
+      <div class="npc-ring">
+        <img src="${npc.img}" alt="${npc.name}">
+        ${hasQ ? '<div class="npc-quest">!</div>' : ''}
+      </div>
+      <div class="npc-name">${npc.name}</div>
+      <div class="npc-hint">点击对话</div>
+    `;
+    el.onclick = () => openDlg(npc);
+    c.appendChild(el);
+  });
+}
+
+function renderBag() {
+  const el = document.getElementById('inventory');
+  el.innerHTML = bag.map(id => `
+    <div class="inv-slot">${ITEMS[id].icon}<span class="tip">${ITEMS[id].name}</span></div>
+  `).join('');
+}
+
+function notify(text) {
+  const n = document.createElement('div');
+  n.className = 'notif';
+  n.textContent = text;
+  document.body.appendChild(n);
+  setTimeout(() => n.remove(), 3000);
+}
+
+// ============================================================
+// DIALOGUE
+// ============================================================
+function openDlg(npc) {
+  if (inDlg) return;
+  inDlg = true;
+  dlgNPC = npc;
+  dlgNode = 'intro';
+  document.getElementById('dlg').classList.add('open');
+  showNode();
+}
+
+function showNode() {
+  const nodes = DLG[dlgNPC.id];
+  const node = nodes.find(n => n.id === dlgNode);
+  if (!node) { closeDlg(); return; }
+
+  document.getElementById('dlg-img').src = dlgNPC.img;
+  document.getElementById('dlg-name').textContent = dlgNPC.name;
+
+  // Typewriter
+  const textEl = document.getElementById('dlg-text');
+  textEl.innerHTML = '';
+  if (typeTimer) clearTimeout(typeTimer);
+  const chars = node.text.split('');
+  let i = 0;
+  const choicesEl = document.getElementById('dlg-choices');
+  choicesEl.innerHTML = '';
+
+  function type() {
+    if (i < chars.length) {
+      if (chars[i] === '\n') {
+        textEl.appendChild(document.createElement('br'));
+      } else {
+        const sp = document.createElement('span');
+        sp.className = 'ch';
+        sp.textContent = chars[i];
+        sp.style.animationDelay = '0s';
+        textEl.appendChild(sp);
+      }
+      i++;
+      typeTimer = setTimeout(type, 30);
+    } else {
+      showChoices(node.choices);
+    }
+  }
+
+  // Click to skip typewriter
+  textEl.onclick = () => {
+    if (i < chars.length) {
+      clearTimeout(typeTimer);
+      textEl.innerHTML = node.text.replace(/\n/g, '<br>');
+      i = chars.length;
+      showChoices(node.choices);
+    }
+  };
+
+  type();
+}
+
+function showChoices(choices) {
+  const el = document.getElementById('dlg-choices');
+  el.innerHTML = '';
+  if (!choices) return;
+  let num = 0;
+  choices.forEach(ch => {
+    if (ch.cond && !quests[ch.cond]) return;
+    num++;
+    const btn = document.createElement('button');
+    btn.className = 'dlg-choice';
+    btn.innerHTML = `<span class="num">${num}</span>${ch.text}`;
+    btn.onclick = () => pickChoice(ch);
+    el.appendChild(btn);
+  });
+}
+
+function pickChoice(ch) {
+  if (ch.action) ch.action.split(',').forEach(doAction);
+  if (ch.next) { dlgNode = ch.next; showNode(); }
+  else closeDlg();
+}
+
+window.closeDlg = function() {
+  inDlg = false; dlgNPC = null; dlgNode = null;
+  if (typeTimer) clearTimeout(typeTimer);
+  document.getElementById('dlg').classList.remove('open');
+};
+
+function doAction(a) {
+  if (a.startsWith('startQuest_')) {
+    const q = a.replace('startQuest_', '');
+    quests[q] = true;
+    updateUI();
+    notify(`📜 接受任务：${QUESTS[q].name}`);
+  } else if (a.startsWith('completeQuest_')) {
+    const q = a.replace('completeQuest_', '');
+    delete quests[q]; done[q] = true;
+    updateUI(); renderNPCs();
+    const qd = QUESTS[q];
+    document.getElementById('task-sub').textContent = `【${qd.name}】${qd.desc}`;
+    document.getElementById('task-reward').textContent = `奖励：${qd.reward}`;
+    document.getElementById('task-ov').classList.add('open');
+  } else if (a.startsWith('getItem_')) {
+    const it = a.replace('getItem_', '');
+    if (!bag.includes(it)) { bag.push(it); renderBag(); notify(`获得 ${ITEMS[it].icon} ${ITEMS[it].name}`); }
+  }
+}
+
+window.closeTask = function() {
+  document.getElementById('task-ov').classList.remove('open');
+};
+
+// ============================================================
+// PARTICLES
+// ============================================================
+const pCvs = document.getElementById('particles');
+const pCtx = pCvs.getContext('2d');
+let pW, pH;
+function resizeP() { pW = pCvs.width = innerWidth; pH = pCvs.height = innerHeight; }
+resizeP();
+addEventListener('resize', resizeP);
+
+const pts = [];
+for (let i = 0; i < 50; i++) pts.push({
+  x: Math.random() * innerWidth, y: Math.random() * innerHeight,
+  s: Math.random() * 1.5 + 0.5, vy: Math.random() * 0.4 + 0.15,
+  vx: (Math.random() - 0.5) * 0.2, o: Math.random() * 0.3 + 0.05
+});
+
+let t = 0;
+function drawParticles() {
+  requestAnimationFrame(drawParticles);
+  t += 0.016;
+  pCtx.clearRect(0, 0, pW, pH);
+  pts.forEach(p => {
+    p.y += p.vy;
+    p.x += p.vx + Math.sin(t * 0.4 + p.y * 0.008) * 0.15;
+    if (p.y > pH) { p.y = -5; p.x = Math.random() * pW; }
+    pCtx.beginPath();
+    pCtx.arc(p.x, p.y, p.s, 0, Math.PI * 2);
+    pCtx.fillStyle = `rgba(44,36,32,${p.o})`;
+    pCtx.fill();
+  });
+}
+drawParticles();
+
+// ============================================================
+// KEYBOARD
+// ============================================================
+addEventListener('keydown', e => {
+  if (e.key === 'ArrowRight') goNext();
+  else if (e.key === 'ArrowLeft') goPrev();
+  else if (e.key === 'Escape' && inDlg) closeDlg();
+});
+
+// Touch swipe
+let tx = 0;
+addEventListener('touchstart', e => { tx = e.touches[0].clientX; });
+addEventListener('touchend', e => {
+  if (inDlg) return;
+  const dx = e.changedTouches[0].clientX - tx;
+  if (dx < -60) goNext();
+  else if (dx > 60) goPrev();
+});
+
+// ============================================================
+// INIT
+// ============================================================
+updateUI();
+renderNPCs();
+setTimeout(() => document.getElementById('loading').classList.add('hide'), 800);
+</script></body></html>

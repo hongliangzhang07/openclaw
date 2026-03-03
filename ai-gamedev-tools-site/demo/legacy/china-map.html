@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>水墨中国 · 文旅漫游</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@300;400;600;700&family=ZCOOL+XiaoWei&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+:root{--paper:#f5f0e8;--ink:#2c2420;--ink2:#5a4e44;--ink3:#8a7e74;--red:#c0392b;--gold:#b8860b;--jade:#2e8b57;--gray:#b5b0a8;}
+body{overflow:hidden;background:var(--paper);font-family:'Noto Serif SC',serif;color:var(--ink);}
+#loading{position:fixed;inset:0;background:var(--paper);z-index:1000;display:flex;align-items:center;justify-content:center;flex-direction:column;transition:opacity 1s;}
+#loading.hide{opacity:0;pointer-events:none;}
+#loading h1{font-family:'ZCOOL XiaoWei',serif;font-size:2.8rem;letter-spacing:16px;margin-bottom:6px;}
+#loading p{color:var(--ink3);letter-spacing:8px;font-size:0.85rem;margin-bottom:24px;}
+.loader{width:36px;height:36px;border-radius:50%;background:radial-gradient(circle,var(--ink) 0%,transparent 70%);animation:pulse 1.5s ease-in-out infinite;}
+@keyframes pulse{0%,100%{transform:scale(0.8);opacity:0.3;}50%{transform:scale(1.3);opacity:0.8;}}
+#map-wrap{position:fixed;inset:0;overflow:hidden;cursor:grab;}
+#map-wrap:active{cursor:grabbing;}
+#map-inner{position:absolute;width:160%;height:160%;top:-30%;left:-30%;}
+#particles{position:fixed;inset:0;z-index:2;pointer-events:none;}
+.vignette{position:fixed;inset:0;z-index:3;pointer-events:none;background:radial-gradient(ellipse at center,transparent 40%,rgba(44,36,32,0.3) 100%);}
+.city{position:absolute;z-index:10;cursor:pointer;transform:translate(-50%,-50%);text-align:center;transition:transform 0.3s;}
+.city:hover{transform:translate(-50%,-50%) scale(1.15);z-index:12;}
+.city-dot{width:16px;height:16px;border-radius:50%;margin:0 auto;position:relative;transition:all 0.3s;}
+.city.open .city-dot{background:var(--red);border:3px solid rgba(245,240,232,0.9);box-shadow:0 2px 14px rgba(192,57,43,0.5);}
+.city.open .city-dot::after{content:'';position:absolute;inset:-7px;border-radius:50%;border:2px solid rgba(192,57,43,0.3);animation:dotPulse 2s ease-in-out infinite;}
+@keyframes dotPulse{0%,100%{transform:scale(1);opacity:0.6;}50%{transform:scale(1.5);opacity:0;}}
+.city.coming .city-dot{width:10px;height:10px;background:var(--gray);border:2px solid rgba(200,195,188,0.6);box-shadow:0 1px 6px rgba(0,0,0,0.08);}
+.city-info{position:absolute;bottom:calc(100% + 8px);left:50%;transform:translateX(-50%);white-space:nowrap;opacity:0;transition:opacity 0.3s;pointer-events:none;}
+.city:hover .city-info{opacity:1;}
+.ci-card{background:rgba(245,240,232,0.95);backdrop-filter:blur(8px);border:1px solid rgba(0,0,0,0.08);border-radius:6px;padding:8px 14px;box-shadow:0 4px 16px rgba(0,0,0,0.08);}
+.ci-name{font-size:0.85rem;font-weight:600;letter-spacing:2px;}
+.ci-desc{font-size:0.7rem;color:var(--ink3);letter-spacing:1px;margin-top:2px;}
+.ci-status{font-size:0.65rem;margin-top:3px;letter-spacing:1px;}
+.city.open .ci-status{color:var(--jade);}
+.city.coming .ci-status{color:var(--gray);}
+.ci-arrow{width:8px;height:8px;background:rgba(245,240,232,0.95);border-right:1px solid rgba(0,0,0,0.08);border-bottom:1px solid rgba(0,0,0,0.08);transform:rotate(45deg);margin:-5px auto 0;}
+.city-label{margin-top:4px;font-size:0.7rem;letter-spacing:2px;white-space:nowrap;}
+.city.open .city-label{color:var(--ink);font-weight:600;}
+.city.coming .city-label{color:var(--gray);font-size:0.6rem;}
+#ui{position:fixed;inset:0;z-index:20;pointer-events:none;}
+#ui>*{pointer-events:auto;}
+.top-bar{position:absolute;top:16px;left:16px;right:16px;display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;}
+.title-badge{background:rgba(245,240,232,0.92);backdrop-filter:blur(8px);border:1px solid rgba(0,0,0,0.08);border-radius:6px;padding:12px 20px;}
+.title-badge h1{font-family:'ZCOOL XiaoWei',serif;font-size:1.5rem;letter-spacing:8px;}
+.title-badge .sub{font-size:0.72rem;color:var(--ink3);letter-spacing:4px;margin-top:2px;}
+.stat-badge{background:rgba(245,240,232,0.92);backdrop-filter:blur(8px);border:1px solid rgba(0,0,0,0.08);border-radius:6px;padding:10px 16px;display:flex;align-items:center;gap:8px;font-size:0.8rem;color:var(--ink2);}
+.prog-bar{width:80px;height:4px;background:rgba(0,0,0,0.08);border-radius:2px;overflow:hidden;}
+.prog-fill{height:100%;background:var(--gold);border-radius:2px;}
+.zoom-ctrl{position:absolute;bottom:20px;left:16px;display:flex;flex-direction:column;gap:4px;}
+.zoom-btn{width:34px;height:34px;border-radius:6px;border:1px solid rgba(0,0,0,0.1);background:rgba(245,240,232,0.92);backdrop-filter:blur(8px);font-size:1.1rem;color:var(--ink2);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all 0.2s;}
+.zoom-btn:hover{background:var(--paper);color:var(--ink);}
+.map-hint{position:absolute;bottom:20px;left:50%;transform:translateX(-50%);font-size:0.75rem;color:var(--ink3);letter-spacing:2px;background:rgba(245,240,232,0.8);padding:5px 14px;border-radius:10px;}
+.stamp{position:absolute;bottom:20px;right:16px;width:56px;height:56px;border:2px solid var(--red);border-radius:4px;display:flex;align-items:center;justify-content:center;color:var(--red);font-size:0.55rem;writing-mode:vertical-rl;letter-spacing:4px;opacity:0.35;pointer-events:none;font-family:'ZCOOL XiaoWei',serif;}
+.legend{position:absolute;bottom:60px;right:16px;background:rgba(245,240,232,0.9);backdrop-filter:blur(8px);border:1px solid rgba(0,0,0,0.06);border-radius:6px;padding:10px 14px;font-size:0.72rem;color:var(--ink3);}
+.legend-item{display:flex;align-items:center;gap:6px;margin-bottom:4px;}
+.legend-item:last-child{margin-bottom:0;}
+.legend-dot{width:10px;height:10px;border-radius:50%;}
+.legend-dot.ld-open{background:var(--red);}
+.legend-dot.ld-coming{background:var(--gray);}
+.toast{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(44,36,32,0.9);color:var(--paper);padding:14px 28px;border-radius:8px;font-size:0.9rem;letter-spacing:3px;z-index:60;animation:toastIn 0.3s ease,toastOut 0.3s ease 1.5s forwards;}
+@keyframes toastIn{from{opacity:0;transform:translate(-50%,-50%) scale(0.9);}}
+@keyframes toastOut{to{opacity:0;transform:translate(-50%,-50%) scale(0.9);}}
+@media(max-width:768px){
+.title-badge h1{font-size:1.1rem;letter-spacing:5px;}
+.stat-badge{display:none;}
+.stamp{display:none;}
+.legend{bottom:50px;right:10px;padding:6px 10px;font-size:0.65rem;}
+.city-label{font-size:0.55rem !important;}
+}
+</style>
+</head>
+<body>
+<div id="loading"><h1>水墨中国</h1><p>文 旅 漫 游</p><div class="loader"></div></div>
+<div id="map-wrap"><div id="map-inner"></div></div>
+<canvas id="particles"></canvas>
+<div class="vignette"></div>
+<div id="ui">
+<div class="top-bar">
+<div class="title-badge"><h1>水墨中国 · 文旅漫游</h1><div class="sub">寻迹华夏 · 点击亮色城市开始探索</div></div>
+<div class="stat-badge"><span>🏮</span><span id="stat-text">已开放 2/20 城市</span><div class="prog-bar"><div class="prog-fill" style="width:10%"></div></div></div>
+</div>
+<div class="zoom-ctrl">
+<button class="zoom-btn" onclick="zoomIn()">+</button>
+<button class="zoom-btn" onclick="zoomOut()">−</button>
+<button class="zoom-btn" onclick="resetView()" style="font-size:0.65rem">⟲</button>
+</div>
+<div class="legend">
+<div class="legend-item"><div class="legend-dot ld-open"></div>已开放</div>
+<div class="legend-item"><div class="legend-dot ld-coming"></div>即将开放</div>
+</div>
+<div class="map-hint">拖拽移动 · 点击亮色城市开始探索</div>
+<div class="stamp">水墨华夏</div>
+</div>
+<script>
+// === CITY DATA ===
+const CITIES=[
+{id:'shanghai',name:'上海',status:'open',url:'shanghai-3d.html',x:78,y:52,desc:'魔都·海派文化'},
+{id:'beijing',name:'北京',status:'coming',x:72,y:30,desc:'帝都·千年古韵'},
+{id:'guangzhou',name:'广州',status:'coming',x:68,y:78,desc:'羊城·岭南风情'},
+{id:'shenzhen',name:'深圳',status:'coming',x:70,y:80,desc:'鹏城·创新之都'},
+{id:'chengdu',name:'成都',status:'coming',x:48,y:60,desc:'蓉城·天府之国'},
+{id:'hangzhou',name:'杭州',status:'coming',x:76,y:56,desc:'杭城·人间天堂'},
+{id:'nanjing',name:'南京',status:'coming',x:74,y:50,desc:'金陵·六朝古都'},
+{id:'xian',name:'西安',status:'coming',x:56,y:48,desc:'长安·丝路起点'},
+{id:'chongqing',name:'重庆',status:'coming',x:50,y:58,desc:'山城·雾都江城'},
+{id:'wuhan',name:'武汉',status:'coming',x:66,y:56,desc:'江城·九省通衢'},
+{id:'suzhou',name:'苏州',status:'coming',x:77,y:51,desc:'姑苏·园林之城'},
+{id:'changsha',name:'长沙',status:'coming',x:64,y:62,desc:'星城·楚汉名城'},
+{id:'kunming',name:'云南',status:'open',url:'yunnan-3d.html',x:42,y:64,desc:'七彩云南 · 民族风情'},
+{id:'xiamen',name:'厦门',status:'coming',x:74,y:74,desc:'鹭岛·海上花园'},
+{id:'qingdao',name:'青岛',status:'coming',x:78,y:40,desc:'岛城·红瓦绿树'},
+{id:'dali',name:'大理',status:'coming',x:40,y:70,desc:'风花雪月·苍洱之间'},
+{id:'lijiang',name:'丽江',status:'coming',x:38,y:68,desc:'古城·纳西秘境'},
+{id:'guilin',name:'桂林',status:'coming',x:58,y:74,desc:'山水甲天下'},
+{id:'lasa',name:'拉萨',status:'coming',x:28,y:58,desc:'日光之城·雪域圣地'},
+{id:'haerbin',name:'哈尔滨',status:'coming',x:80,y:18,desc:'冰城·东方莫斯科'}
+];
+
+// === MAP DRAG & ZOOM ===
+const mapWrap=document.getElementById('map-wrap');
+const mapInner=document.getElementById('map-inner');
+let scale=1,panX=0,panY=0,dragging=false,lastX,lastY;
+const MIN_S=0.5,MAX_S=3;
+
+function applyTf(){mapInner.style.transform='translate('+panX+'px,'+panY+'px) scale('+scale+')';}
+
+mapWrap.addEventListener('mousedown',e=>{
+  if(e.target.closest('.city'))return;
+  dragging=true;lastX=e.clientX;lastY=e.clientY;
+});
+window.addEventListener('mousemove',e=>{
+  if(!dragging)return;
+  panX+=e.clientX-lastX;panY+=e.clientY-lastY;
+  lastX=e.clientX;lastY=e.clientY;applyTf();
+});
+window.addEventListener('mouseup',()=>{dragging=false;});
+
+let tDist=0,tX,tY;
+mapWrap.addEventListener('touchstart',e=>{
+  if(e.touches.length===1){dragging=true;tX=e.touches[0].clientX;tY=e.touches[0].clientY;}
+  else if(e.touches.length===2){dragging=false;tDist=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);}
+},{passive:true});
+mapWrap.addEventListener('touchmove',e=>{
+  if(e.touches.length===1&&dragging){
+    panX+=e.touches[0].clientX-tX;panY+=e.touches[0].clientY-tY;
+    tX=e.touches[0].clientX;tY=e.touches[0].clientY;applyTf();
+  }else if(e.touches.length===2){
+    const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);
+    if(tDist>0){scale=Math.min(MAX_S,Math.max(MIN_S,scale*(d/tDist)));applyTf();}
+    tDist=d;
+  }
+},{passive:true});
+mapWrap.addEventListener('touchend',()=>{dragging=false;tDist=0;});
+mapWrap.addEventListener('wheel',e=>{
+  e.preventDefault();
+  scale=Math.min(MAX_S,Math.max(MIN_S,scale*(e.deltaY>0?0.9:1.1)));applyTf();
+},{passive:false});
+
+function zoomIn(){scale=Math.min(MAX_S,scale*1.2);applyTf();}
+function zoomOut(){scale=Math.max(MIN_S,scale/1.2);applyTf();}
+function resetView(){scale=1;panX=0;panY=0;applyTf();}
+
+// === RENDER CITIES ===
+function renderCities(){
+  const frag=document.createDocumentFragment();
+  CITIES.forEach(c=>{
+    const el=document.createElement('div');
+    el.className='city '+c.status;
+    el.style.left=c.x+'%';el.style.top=c.y+'%';
+    const statusTxt=c.status==='open'?'✦ 点击进入':'◇ 即将开放';
+    el.innerHTML='<div class="city-info"><div class="ci-card"><div class="ci-name">'+c.name+'</div><div class="ci-desc">'+c.desc+'</div><div class="ci-status">'+statusTxt+'</div></div><div class="ci-arrow"></div></div><div class="city-dot"></div><div class="city-label">'+c.name+'</div>';
+    el.addEventListener('click',()=>{
+      if(c.status==='open'){window.location.href=c.url;}
+      else{showToast('「'+c.name+'」'+c.desc+' — 即将开放');}
+    });
+    frag.appendChild(el);
+  });
+  mapInner.appendChild(frag);
+}
+
+function showToast(msg){
+  const old=document.querySelector('.toast');if(old)old.remove();
+  const t=document.createElement('div');t.className='toast';t.textContent=msg;
+  document.body.appendChild(t);setTimeout(()=>t.remove(),2000);
+}
+
+// === INK PARTICLES ===
+const cvs=document.getElementById('particles');
+const ctx=cvs.getContext('2d');
+let pts=[];
+function rCvs(){cvs.width=innerWidth;cvs.height=innerHeight;}
+addEventListener('resize',rCvs);rCvs();
+
+function mkP(){return{x:Math.random()*cvs.width,y:-10,r:Math.random()*3+1,sp:Math.random()*0.6+0.15,dr:(Math.random()-0.5)*0.3,op:Math.random()*0.25+0.04};}
+for(let i=0;i<25;i++){const p=mkP();p.y=Math.random()*cvs.height;pts.push(p);}
+
+function aniP(){
+  ctx.clearRect(0,0,cvs.width,cvs.height);
+  pts.forEach((p,i)=>{
+    p.y+=p.sp;p.x+=p.dr;
+    if(p.y>cvs.height+10){pts[i]=mkP();}
+    ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);
+    ctx.fillStyle='rgba(44,36,32,'+p.op+')';ctx.fill();
+  });
+  requestAnimationFrame(aniP);
+}
+aniP();
+
+// === CHINA MAP SVG (ink wash silhouette) ===
+function renderMapBg(){
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  svg.setAttribute('viewBox','0 0 1000 900');
+  svg.style.cssText='position:absolute;inset:0;width:100%;height:100%;opacity:0.13;pointer-events:none;';
+  svg.innerHTML='<defs><filter id="ib"><feGaussianBlur stdDeviation="6"/></filter></defs>'
+    +'<path d="M580,60 Q620,45 660,55 Q700,40 740,65 Q780,50 810,80 Q840,60 860,90 Q880,120 870,160 Q890,190 880,230 Q900,260 890,300 Q910,340 895,380 Q880,420 890,460 Q870,500 850,530 Q830,560 800,580 Q770,610 740,620 Q710,640 680,660 Q650,680 620,690 Q590,710 560,700 Q530,720 500,710 Q470,690 450,670 Q430,650 410,630 Q390,610 370,580 Q350,550 340,520 Q320,490 310,460 Q290,430 280,400 Q260,370 250,340 Q240,310 250,280 Q230,250 240,220 Q220,190 230,160 Q250,130 280,115 Q310,100 350,90 Q400,75 450,65 Q510,55 580,60Z" fill="var(--ink)" filter="url(#ib)"/>'
+    +'<path d="M740,65 Q770,30 800,20 Q840,15 860,35 Q880,55 870,85 Q890,65 910,75 Q925,55 935,75 Q940,95 920,120 L860,90 Q840,60 810,80 Q780,50 740,65Z" fill="var(--ink)" opacity="0.8" filter="url(#ib)"/>'
+    +'<path d="M150,200 Q190,170 230,180 Q270,160 310,180 Q340,170 360,195 Q340,225 310,260 Q290,290 270,320 Q250,350 230,370 Q210,390 190,380 Q170,360 155,330 Q140,300 130,270 Q120,240 150,200Z" fill="var(--ink)" opacity="0.6" filter="url(#ib)"/>'
+    +'<path d="M230,370 Q260,380 290,395 Q320,415 330,445 Q310,460 290,450 Q270,430 250,410 Q230,390 230,370Z" fill="var(--ink)" opacity="0.5" filter="url(#ib)"/>'
+    +'<ellipse cx="620" cy="760" rx="28" ry="22" fill="var(--ink)" opacity="0.7" filter="url(#ib)"/>'
+    +'<ellipse cx="900" cy="520" rx="16" ry="38" fill="var(--ink)" opacity="0.7" filter="url(#ib)" transform="rotate(-15,900,520)"/>';
+  mapInner.insertBefore(svg,mapInner.firstChild);
+}
+
+// === INIT ===
+window.addEventListener('load',()=>{
+  renderMapBg();
+  renderCities();
+  setTimeout(()=>{
+    document.getElementById('loading').classList.add('hide');
+    setTimeout(()=>document.getElementById('loading').style.display='none',1000);
+  },1500);
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,1238 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>黄山 · 沉浸式探索</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;600&family=ZCOOL+XiaoWei&display=swap" rel="stylesheet">
+<script src="../../assets/js/three.min.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+body{overflow:hidden;touch-action:none;background:#000;font-family:'Noto Serif SC',serif;color:#faf8f5;}
+canvas{display:block;touch-action:none;}
+#loading{position:fixed;inset:0;background:linear-gradient(135deg,#1a2a2a,#0a1a0a);z-index:1000;display:flex;align-items:center;justify-content:center;flex-direction:column;transition:opacity 1.2s;}
+#loading.hide{opacity:0;pointer-events:none;}
+#loading h1{font-family:'ZCOOL XiaoWei',serif;font-size:2.2rem;letter-spacing:10px;background:linear-gradient(90deg,#ffd700,#ff8c00);-webkit-background-clip:text;-webkit-text-fill-color:transparent;}
+#loading p{color:#7a9a6a;letter-spacing:6px;font-size:0.8rem;margin:6px 0 20px;}
+.loader{width:36px;height:36px;border-radius:50%;border:3px solid rgba(255,215,0,0.2);border-top-color:#ffd700;animation:spin 1s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg);}}
+#ui{position:fixed;inset:0;z-index:20;pointer-events:none;}
+#ui>*{pointer-events:auto;}
+.top-bar{position:absolute;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:flex-start;}
+.loc-badge{background:rgba(0,0,0,0.65);backdrop-filter:blur(12px);border:1px solid rgba(255,215,0,0.2);border-radius:8px;padding:8px 16px;display:flex;align-items:center;gap:10px;}
+.loc-badge .back{background:none;border:1px solid rgba(122,170,90,0.3);color:#7aaa5a;padding:4px 10px;border-radius:6px;font-family:inherit;font-size:0.72rem;cursor:pointer;}
+.loc-badge h2{font-family:'ZCOOL XiaoWei',serif;font-size:1rem;letter-spacing:4px;color:#ffd700;}
+.loc-badge .sn{font-size:0.68rem;color:#7a9a6a;letter-spacing:2px;}
+.stat-panel{background:rgba(0,0,0,0.6);backdrop-filter:blur(8px);border:1px solid rgba(255,215,0,0.15);border-radius:8px;padding:8px 14px;}
+.stat-row{display:flex;gap:12px;font-size:0.68rem;color:#aad47a;letter-spacing:1px;}
+.stat-row span{color:#ffd700;}
+.hint-bar{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);font-size:0.68rem;color:#7a9a6a;letter-spacing:2px;background:rgba(0,0,0,0.5);padding:5px 14px;border-radius:10px;}
+#alt-bar{position:fixed;right:12px;top:50%;transform:translateY(-50%);z-index:22;width:30px;height:200px;background:rgba(0,0,0,0.5);border:1px solid rgba(255,215,0,0.2);border-radius:6px;overflow:hidden;}
+#alt-fill{position:absolute;bottom:0;width:100%;background:linear-gradient(to top,#5a8a3a,#ffd700,#ff6b6b);border-radius:0 0 5px 5px;transition:height 0.3s;}
+#alt-text{position:absolute;bottom:-20px;width:100%;text-align:center;font-size:0.6rem;color:#ffd700;letter-spacing:1px;}
+.alt-mark{position:absolute;left:0;width:100%;border-top:1px dashed rgba(255,255,255,0.2);font-size:0.45rem;color:#aaa;text-align:right;padding-right:2px;}
+.npc-label{position:fixed;z-index:22;pointer-events:none;text-align:center;transform:translate(-50%,-100%);}
+.npc-label .nl-name{background:rgba(0,0,0,0.65);color:#ffd700;padding:2px 10px;border-radius:6px;font-size:0.72rem;letter-spacing:1px;white-space:nowrap;}
+.npc-label .nl-tag{font-size:0.55rem;color:#7a9a6a;}
+.poi-label{position:fixed;z-index:21;pointer-events:none;text-align:center;transform:translate(-50%,-100%);}
+.poi-label .pl-name{background:rgba(0,0,0,0.6);color:#aad47a;padding:2px 10px;border-radius:6px;font-size:0.72rem;letter-spacing:2px;backdrop-filter:blur(4px);white-space:nowrap;}
+.poi-label .pl-tag{font-size:0.55rem;color:#7a9a6a;}
+#interact-prompt{position:fixed;z-index:25;display:none;transform:translate(-50%,-100%);pointer-events:auto;cursor:pointer;}
+#interact-prompt .ip-box{background:linear-gradient(135deg,#ffd700,#ffaa00);color:#1a2a1a;padding:6px 14px;border-radius:8px;font-size:0.75rem;font-weight:700;letter-spacing:2px;animation:bob 1s ease-in-out infinite;}
+@keyframes bob{0%,100%{transform:translateY(0);}50%{transform:translateY(-5px);}}
+#dlg-box{position:fixed;bottom:60px;left:50%;transform:translateX(-50%);width:min(90vw,480px);z-index:40;display:none;background:rgba(0,0,0,0.82);backdrop-filter:blur(12px);border:1px solid rgba(255,215,0,0.2);border-radius:10px;padding:14px 18px;}
+#dlg-name{font-size:0.72rem;color:#ffd700;letter-spacing:2px;margin-bottom:6px;}
+#dlg-text{font-size:0.8rem;color:#eee;line-height:1.6;min-height:36px;}
+#dlg-opts{margin-top:10px;}
+.dlg-opt{display:block;width:100%;text-align:left;margin:4px 0;padding:8px 12px;background:rgba(255,215,0,0.06);border:1px solid rgba(255,215,0,0.15);border-radius:6px;color:#ffd700;font-family:inherit;font-size:0.72rem;cursor:pointer;letter-spacing:1px;}
+.dlg-opt:hover{background:rgba(255,215,0,0.15);}
+.notif{position:fixed;top:50px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,0.7);backdrop-filter:blur(8px);border:1px solid rgba(255,215,0,0.3);padding:8px 20px;border-radius:6px;font-size:0.8rem;letter-spacing:2px;z-index:60;color:#ffd700;animation:nIn 0.3s ease,nOut 0.3s ease 2.5s forwards;}
+@keyframes nIn{from{opacity:0;transform:translateX(-50%) translateY(-10px);}}
+@keyframes nOut{to{opacity:0;transform:translateX(-50%) translateY(-10px);}}
+#inv-bar{position:fixed;bottom:40px;right:12px;z-index:25;display:flex;gap:4px;}
+.inv-slot{width:36px;height:36px;background:rgba(0,0,0,0.5);border:1px solid rgba(255,215,0,0.2);border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:1.1rem;}
+#balance-game{position:fixed;inset:0;z-index:55;display:none;background:rgba(0,0,0,0.85);flex-direction:column;align-items:center;justify-content:center;}
+#bg-title{font-family:'ZCOOL XiaoWei',serif;font-size:1.2rem;color:#ffd700;letter-spacing:4px;margin-bottom:12px;}
+#bg-bar{width:300px;height:20px;background:rgba(255,255,255,0.1);border:1px solid rgba(255,215,0,0.3);border-radius:10px;position:relative;overflow:hidden;}
+#bg-player{width:20px;height:20px;background:#ffd700;border-radius:50%;position:absolute;top:0;left:140px;transition:left 0.1s;}
+#bg-zone{width:60px;height:20px;background:rgba(122,170,90,0.3);position:absolute;top:0;left:120px;border-radius:10px;}
+#bg-hint{font-size:0.7rem;color:#7a9a6a;margin-top:8px;letter-spacing:2px;}
+#bg-progress{width:300px;height:6px;background:rgba(255,255,255,0.1);border-radius:3px;margin-top:8px;overflow:hidden;}
+#bg-prog-fill{height:100%;background:#7aaa5a;width:0%;transition:width 0.3s;}
+#sunrise{position:fixed;inset:0;z-index:50;display:none;background:linear-gradient(to top,#ff6b35,#ff8c42,#ffd700,#87ceeb);opacity:0;transition:opacity 2s;pointer-events:none;}
+#sunrise h1{position:absolute;top:40%;left:50%;transform:translate(-50%,-50%);font-family:'ZCOOL XiaoWei',serif;font-size:2.5rem;color:#fff;letter-spacing:12px;text-shadow:0 4px 20px rgba(0,0,0,0.3);}
+#quiz{position:fixed;inset:0;z-index:55;display:none;background:rgba(0,0,0,0.85);align-items:center;justify-content:center;flex-direction:column;}
+#quiz-title{font-family:'ZCOOL XiaoWei',serif;font-size:1.1rem;color:#ffd700;letter-spacing:4px;margin-bottom:14px;}
+#quiz-content{background:rgba(255,255,255,0.05);border:1px solid rgba(255,215,0,0.2);border-radius:10px;padding:20px;min-width:280px;text-align:center;}
+#quiz-close{margin-top:12px;background:none;border:1px solid rgba(255,255,255,0.2);color:#aaa;padding:6px 16px;border-radius:6px;font-family:inherit;font-size:0.7rem;cursor:pointer;}
+#minimap{position:fixed;bottom:12px;left:12px;width:140px;height:140px;background:rgba(0,0,0,0.7);border:2px solid rgba(255,215,0,0.25);border-radius:8px;z-index:22;overflow:hidden;}
+#minimap canvas{width:100%;height:100%;}
+#nav-bar{position:fixed;top:50px;left:50%;transform:translateX(-50%);z-index:22;display:flex;gap:6px;align-items:center;}
+#nav-input{background:rgba(0,0,0,0.7);border:1px solid rgba(255,215,0,0.3);color:#ffd700;padding:6px 12px;border-radius:16px;font-size:12px;width:180px;font-family:inherit;outline:none;}
+#nav-input::placeholder{color:rgba(255,215,0,0.35);}
+#nav-go{background:rgba(255,215,0,0.15);border:1px solid rgba(255,215,0,0.3);color:#ffd700;padding:6px 10px;border-radius:16px;font-size:12px;cursor:pointer;font-family:inherit;}
+#nav-list{display:none;position:fixed;top:80px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,0.92);border:1px solid rgba(255,215,0,0.25);border-radius:8px;max-height:50vh;overflow-y:auto;z-index:23;min-width:220px;}
+#nav-list button{display:block;width:100%;padding:8px 14px;background:none;border:none;border-bottom:1px solid rgba(255,215,0,0.08);color:#fff;font-size:12px;text-align:left;cursor:pointer;font-family:inherit;}
+#nav-list button:hover{background:rgba(255,215,0,0.1);}
+#nav-list button .nl-dist{float:right;color:#888;font-size:11px;}
+#nav-indicator{position:fixed;top:85px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,0.7);color:#ffd700;padding:5px 14px;border-radius:16px;font-size:12px;z-index:22;display:none;cursor:pointer;}
+#story-box{position:fixed;inset:0;z-index:55;display:none;background:rgba(0,0,0,0.88);align-items:center;justify-content:center;flex-direction:column;}
+#story-content{background:rgba(255,255,255,0.05);border:1px solid rgba(255,215,0,0.2);border-radius:12px;padding:24px;max-width:400px;text-align:center;}
+#story-content h3{font-family:'ZCOOL XiaoWei',serif;color:#ffd700;letter-spacing:4px;margin-bottom:12px;font-size:1.1rem;}
+#story-content p{color:#ddd;font-size:0.82rem;line-height:1.8;margin-bottom:12px;}
+#story-close{background:none;border:1px solid rgba(255,215,0,0.3);color:#ffd700;padding:6px 20px;border-radius:6px;font-family:inherit;font-size:0.72rem;cursor:pointer;}
+#photo-flash{position:fixed;inset:0;z-index:56;background:#fff;opacity:0;pointer-events:none;transition:opacity 0.15s;}
+.m-pad{position:fixed;bottom:40px;left:24px;z-index:25;display:none;pointer-events:auto;}
+.joy-base{width:120px;height:120px;border-radius:50%;background:rgba(0,0,0,0.25);border:2px solid rgba(255,215,0,0.2);position:relative;touch-action:none;}
+.joy-stick{width:50px;height:50px;border-radius:50%;background:rgba(255,215,0,0.3);border:2px solid rgba(255,215,0,0.5);position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);pointer-events:none;}
+.m-act{position:fixed;bottom:70px;right:24px;z-index:25;display:none;pointer-events:auto;}
+.m-act button{width:48px;height:48px;border-radius:50%;background:rgba(255,215,0,0.2);border:2px solid #ffd700;color:#ffd700;font-size:0.55rem;font-weight:700;cursor:pointer;font-family:inherit;}
+#time-ctrl{position:fixed;top:12px;right:12px;z-index:22;display:flex;gap:4px;}
+#time-ctrl button{background:rgba(0,0,0,0.6);border:1px solid rgba(255,215,0,0.2);color:#ffd700;padding:4px 8px;border-radius:6px;font-size:0.65rem;cursor:pointer;font-family:inherit;}
+#time-ctrl button.active{background:rgba(255,215,0,0.2);border-color:#ffd700;}
+@media(max-width:768px){.m-pad,.m-act{display:block;}#minimap{width:100px;height:100px;bottom:160px;}#time-ctrl{top:auto;bottom:12px;right:80px;}}
+</style>
+</head>
+<body>
+<div id="loading"><h1>黄山</h1><p>沉 浸 式 探 索</p><div class="loader"></div></div>
+<div id="ui">
+  <div class="top-bar">
+    <div class="loc-badge">
+      <button class="back" onclick="history.back()">← 返回</button>
+      <div><h2>黄山</h2><div class="sn" id="cur-zone">温泉景区 · 山脚</div></div>
+    </div>
+    <div class="stat-panel">
+      <div class="stat-row">奇石 <span id="stone-count">0</span>/8 · 印章 <span id="stamp-count">0</span>/6</div>
+    </div>
+  </div>
+  <div class="hint-bar">WASD移动 · 空格交互 · 鼠标拖拽视角 · T切换时间</div>
+  <div id="minimap"><canvas id="mm-canvas" width="140" height="140"></canvas></div>
+  <div id="nav-bar"><input id="nav-input" placeholder="🔍 搜索景点..." autocomplete="off"><button id="nav-go">导航</button></div>
+  <div id="nav-list"></div>
+  <div id="nav-indicator"></div>
+</div>
+<div id="alt-bar"><div id="alt-fill" style="height:0%"></div><div id="alt-text">0m</div>
+  <div class="alt-mark" style="bottom:0%">山脚</div>
+  <div class="alt-mark" style="bottom:25%">半山</div>
+  <div class="alt-mark" style="bottom:50%">峰顶</div>
+  <div class="alt-mark" style="bottom:75%">莲花峰</div>
+  <div class="alt-mark" style="bottom:100%">1864m</div>
+</div>
+<div id="time-ctrl">
+  <button onclick="setTimeOfDay(0)" id="t-dawn">🌅晨</button>
+  <button onclick="setTimeOfDay(1)" id="t-day" class="active">☀️昼</button>
+  <button onclick="setTimeOfDay(2)" id="t-dusk">🌇暮</button>
+  <button onclick="setTimeOfDay(3)" id="t-night">🌙夜</button>
+</div>
+<div id="poi-labels"></div>
+<div id="npc-labels"></div>
+<div id="interact-prompt" onclick="doInteract()"><div class="ip-box">空格 交互</div></div>
+<div id="dlg-box"><div id="dlg-name"></div><div id="dlg-text"></div><div id="dlg-opts"></div></div>
+<div id="inv-bar"></div>
+<div id="balance-game"><div id="bg-title">⚡ 西海大峡谷栈道挑战</div><div id="bg-bar"><div id="bg-zone"></div><div id="bg-player"></div></div><div id="bg-hint">← → 保持平衡！</div><div id="bg-progress"><div id="bg-prog-fill"></div></div></div>
+<div id="sunrise"><h1>日出·光明顶</h1></div>
+<div id="quiz"><div id="quiz-title"></div><div id="quiz-content"></div><button id="quiz-close" onclick="closeQuiz()">关闭</button></div>
+<div id="story-box"><div id="story-content"><h3 id="story-title"></h3><p id="story-text"></p><button id="story-close" onclick="closeStory()">关闭</button></div></div>
+<div id="photo-flash"></div>
+<div class="m-pad"><div class="joy-base" id="joy-base"><div class="joy-stick" id="joy-stick"></div></div></div>
+<div class="m-act"><button onclick="doInteract()">交互</button></div>
+<script>
+(function(){try{var c=document.createElement('canvas');if(!(c.getContext('webgl')||c.getContext('experimental-webgl')))throw 0;}catch(e){document.getElementById('loading').innerHTML='<h1 style="color:#ffd700;font-size:1.2rem;">⚠️ 不支持WebGL</h1>';throw new Error('No WebGL');}})();
+</script>
+<script>
+// ============================================================
+// SCENE SETUP
+// ============================================================
+var scene = new THREE.Scene();
+scene.fog = new THREE.Fog(0xccddcc, 40, 150);
+var camera = new THREE.PerspectiveCamera(55, innerWidth/innerHeight, 0.1, 400);
+var renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
+document.body.insertBefore(renderer.domElement, document.getElementById('ui'));
+addEventListener('resize', function(){ camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight); });
+
+// Sky dome with dynamic shader
+var timeOfDay = 1; // 0=dawn,1=day,2=dusk,3=night
+var skyUniforms = {uTime:{value:1.0}};
+var skyMat = new THREE.ShaderMaterial({
+  side: THREE.BackSide, uniforms: skyUniforms,
+  vertexShader:'varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
+  fragmentShader:'uniform float uTime;varying vec3 vP;void main(){float h=normalize(vP).y;vec3 dawnT=vec3(0.6,0.4,0.5);vec3 dawnM=vec3(0.9,0.6,0.4);vec3 dawnB=vec3(1.0,0.7,0.4);vec3 dayT=vec3(0.45,0.55,0.7);vec3 dayM=vec3(0.7,0.75,0.8);vec3 dayB=vec3(0.82,0.85,0.82);vec3 duskT=vec3(0.3,0.2,0.4);vec3 duskM=vec3(0.8,0.4,0.3);vec3 duskB=vec3(1.0,0.5,0.2);vec3 nightT=vec3(0.05,0.05,0.15);vec3 nightM=vec3(0.08,0.08,0.2);vec3 nightB=vec3(0.1,0.1,0.15);vec3 top=mix(mix(dawnT,dayT,clamp(uTime,0.0,1.0)),mix(duskT,nightT,clamp(uTime-2.0,0.0,1.0)),step(2.0,uTime));if(uTime>=1.0&&uTime<2.0)top=mix(dayT,duskT,uTime-1.0);vec3 mid=mix(mix(dawnM,dayM,clamp(uTime,0.0,1.0)),mix(duskM,nightM,clamp(uTime-2.0,0.0,1.0)),step(2.0,uTime));if(uTime>=1.0&&uTime<2.0)mid=mix(dayM,duskM,uTime-1.0);vec3 bot=mix(mix(dawnB,dayB,clamp(uTime,0.0,1.0)),mix(duskB,nightB,clamp(uTime-2.0,0.0,1.0)),step(2.0,uTime));if(uTime>=1.0&&uTime<2.0)bot=mix(dayB,duskB,uTime-1.0);vec3 c=h>0.15?mix(mid,top,(h-0.15)/0.85):mix(bot,mid,max(0.0,h)/0.15);gl_FragColor=vec4(c,1.0);}'
+});
+scene.add(new THREE.Mesh(new THREE.SphereGeometry(180,32,32), skyMat));
+
+// Lighting
+var ambLight = new THREE.AmbientLight(0xddeedd, 0.5);
+scene.add(ambLight);
+var sun = new THREE.DirectionalLight(0xfff5e0, 0.95);
+sun.position.set(20, 35, 15); sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048);
+sun.shadow.camera.left=-60;sun.shadow.camera.right=60;sun.shadow.camera.top=60;sun.shadow.camera.bottom=-60;
+scene.add(sun);
+
+// Time of day control
+var lightPresets = [
+  {amb:0.35, sunInt:0.6, sunColor:0xff9944, sunPos:[30,12,20], fog:0xddaa88, exposure:0.9},
+  {amb:0.5, sunInt:0.95, sunColor:0xfff5e0, sunPos:[20,35,15], fog:0xccddcc, exposure:1.15},
+  {amb:0.3, sunInt:0.5, sunColor:0xff6633, sunPos:[-25,8,10], fog:0xcc8866, exposure:0.8},
+  {amb:0.15, sunInt:0.15, sunColor:0x4466aa, sunPos:[10,20,-15], fog:0x111122, exposure:0.4}
+];
+window.setTimeOfDay = function(t){
+  timeOfDay = t;
+  var p = lightPresets[t];
+  ambLight.intensity = p.amb;
+  sun.intensity = p.sunInt;
+  sun.color.setHex(p.sunColor);
+  sun.position.set(p.sunPos[0],p.sunPos[1],p.sunPos[2]);
+  scene.fog.color.setHex(p.fog);
+  renderer.toneMappingExposure = p.exposure;
+  skyUniforms.uTime.value = t;
+  document.querySelectorAll('#time-ctrl button').forEach(function(b){b.classList.remove('active');});
+  document.getElementById(['t-dawn','t-day','t-dusk','t-night'][t]).classList.add('active');
+};
+
+// ============================================================
+// TERRAIN — Huangshan mountain range
+// ============================================================
+var rockMat = new THREE.MeshLambertMaterial({color:0x7a6a5a});
+var darkRock = new THREE.MeshLambertMaterial({color:0x5a4a3a});
+var grassMat = new THREE.MeshLambertMaterial({color:0x5a7a3a});
+var warmRock = new THREE.MeshLambertMaterial({color:0x8a7a6a});
+
+// Main terrain
+var mtGeo = new THREE.PlaneGeometry(120, 120, 80, 80);
+mtGeo.rotateX(-Math.PI/2);
+var mv = mtGeo.attributes.position;
+for(var i=0; i<mv.count; i++){
+  var x=mv.getX(i), z=mv.getZ(i), h=0;
+  h += Math.max(0, (-z-5)*0.7);
+  // 光明顶 (0,-25) highest viewpoint
+  h += 10*Math.exp(-((x-0)**2+(z+25)**2)/50);
+  // 莲花峰 (-8,-30) true summit
+  h += 13*Math.exp(-((x+8)**2+(z+30)**2)/35);
+  // 始信峰 (15,-18)
+  h += 8*Math.exp(-((x-15)**2+(z+18)**2)/30);
+  // 飞来石 (-12,-20)
+  h += 7*Math.exp(-((x+12)**2+(z+20)**2)/25);
+  // 西海大峡谷 (-18,-28) deep valley
+  h += -4*Math.exp(-((x+18)**2+(z+28)**2)/40);
+  h += 9*Math.exp(-((x+25)**2+(z+25)**2)/30);
+  h += 9*Math.exp(-((x+12)**2+(z+32)**2)/30);
+  // 玉屏楼 area (5,-10)
+  h += 6*Math.exp(-((x-5)**2+(z+10)**2)/35);
+  // 温泉景区 (0,15) low
+  h += 1*Math.exp(-((x)**2+(z-15)**2)/60);
+  // 云谷寺 (20,-5)
+  h += 3*Math.exp(-((x-20)**2+(z+5)**2)/30);
+  // noise
+  h += Math.sin(x*0.25)*Math.cos(z*0.25)*2;
+  h += Math.sin(x*0.12+z*0.15)*1.5;
+  h += Math.sin(x*0.5)*Math.cos(z*0.4)*0.5;
+  mv.setY(i, Math.max(-1, h));
+}
+mtGeo.computeVertexNormals();
+var mountain = new THREE.Mesh(mtGeo, rockMat);
+mountain.receiveShadow = true;
+scene.add(mountain);
+
+// Grass on lower slopes
+var grassGeo = new THREE.PlaneGeometry(120, 50, 40, 40);
+grassGeo.rotateX(-Math.PI/2);
+var gv = grassGeo.attributes.position;
+for(var i=0; i<gv.count; i++){
+  var x=gv.getX(i), z=gv.getZ(i);
+  var h = Math.max(0, (-z+15)*0.2) + Math.sin(x*0.3)*Math.cos(z*0.3)*0.4;
+  gv.setY(i, h+0.05);
+}
+grassGeo.computeVertexNormals();
+var grass = new THREE.Mesh(grassGeo, grassMat);
+grass.position.set(0, 0, 25);
+scene.add(grass);
+
+// Extra rock formations for rugged look
+var rockPositions = [
+  {x:-6,z:-22,s:2.5,h:4},{x:3,z:-28,s:2,h:3},{x:-15,z:-18,s:3,h:5},
+  {x:10,z:-22,s:2,h:3.5},{x:-20,z:-25,s:2.5,h:4},{x:8,z:-15,s:1.8,h:3},
+  {x:-5,z:-35,s:3,h:5},{x:12,z:-28,s:2,h:3},{x:-25,z:-20,s:2,h:3.5},
+  {x:18,z:-12,s:1.5,h:2.5},{x:-8,z:-15,s:2,h:3},{x:5,z:-32,s:2.5,h:4}
+];
+rockPositions.forEach(function(r){
+  var geo = new THREE.DodecahedronGeometry(r.s, 1);
+  var verts = geo.attributes.position;
+  for(var i=0;i<verts.count;i++){
+    verts.setX(i, verts.getX(i)*(0.8+Math.random()*0.4));
+    verts.setY(i, verts.getY(i)*(0.6+Math.random()*0.5));
+    verts.setZ(i, verts.getZ(i)*(0.8+Math.random()*0.4));
+  }
+  geo.computeVertexNormals();
+  var rc = new THREE.Raycaster(new THREE.Vector3(r.x,60,r.z),new THREE.Vector3(0,-1,0));
+  var hits = rc.intersectObject(mountain);
+  var baseY = hits.length>0 ? hits[0].point.y : 0;
+  var mesh = new THREE.Mesh(geo, Math.random()>0.5 ? darkRock : warmRock);
+  mesh.position.set(r.x, baseY+r.h*0.5, r.z);
+  mesh.rotation.set(Math.random()*0.3, Math.random()*Math.PI, Math.random()*0.3);
+  mesh.castShadow = true;
+  scene.add(mesh);
+});
+
+// ============================================================
+// POI DATA — 8 scenic spots
+// ============================================================
+var POIS = [
+  {id:'yingkesong',name:'迎客松',tag:'标志性松树·可互动拍照',x:5,z:-10,icon:'🌲'},
+  {id:'guangmingding',name:'光明顶',tag:'360°观景台·云海日出',x:0,z:-25,icon:'⛰️'},
+  {id:'feilaishi',name:'飞来石',tag:'巨石悬崖·传说故事',x:-12,z:-20,icon:'🪨'},
+  {id:'xihai',name:'西海大峡谷',tag:'深谷栈道·惊险步道',x:-18,z:-28,icon:'🏞️'},
+  {id:'lianhuafeng',name:'莲花峰',tag:'第一高峰·海拔1864m',x:-8,z:-30,icon:'🏔️'},
+  {id:'shixinfeng',name:'始信峰',tag:'奇松怪石·绝佳观景',x:15,z:-18,icon:'🌄'},
+  {id:'wenquan',name:'温泉景区',tag:'山脚温泉·养生胜地',x:0,z:15,icon:'♨️'},
+  {id:'yungusi',name:'云谷寺',tag:'千年古寺·禅意幽深',x:20,z:-5,icon:'🏯'}
+];
+
+// ============================================================
+// STONE STEPS PATHS
+// ============================================================
+var stepMat = new THREE.MeshLambertMaterial({color:0x999988});
+function buildPath(pts){
+  for(var i=0;i<pts.length-1;i++){
+    var a=pts[i],b=pts[i+1];
+    var dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2];
+    var len=Math.sqrt(dx*dx+dy*dy+dz*dz);
+    var n=Math.floor(len/0.5);
+    for(var s=0;s<n;s++){
+      var t=s/n;
+      var step=new THREE.Mesh(new THREE.BoxGeometry(1.2,0.12,0.4),stepMat);
+      step.position.set(a[0]+dx*t,a[1]+dy*t,a[2]+dz*t);
+      step.rotation.y=Math.atan2(dx,dz);
+      step.receiveShadow=true;
+      scene.add(step);
+    }
+  }
+}
+// Main path: 温泉→迎客松→光明顶
+buildPath([[0,0,18],[0,0.5,15],[0,1,12],[1,2,9],[2,4,6],[3,5.5,3],[4,7,0],[5,8,-3],[5,9,-6],[4,10,-8],[3,11,-10],[2,13,-13],[1,15,-16],[0,18,-19],[0,20,-22],[0,22,-25]]);
+// Branch to 莲花峰
+buildPath([[0,22,-25],[-2,24,-27],[-4,26,-28],[-6,28,-29],[-8,30,-30]]);
+// Branch to 飞来石
+buildPath([[1,15,-16],[-2,16,-17],[-5,17,-18],[-8,18,-19],[-12,19,-20]]);
+// Branch to 西海大峡谷
+buildPath([[-12,19,-20],[-14,18,-22],[-16,16,-25],[-18,14,-28]]);
+// Branch to 始信峰
+buildPath([[5,8,-3],[7,8,-5],[9,9,-8],[11,10,-11],[13,11,-14],[15,12,-18]]);
+// Branch to 云谷寺
+buildPath([[5,8,-3],[8,7,-2],[11,6,-2],[14,5,-3],[17,4,-4],[20,3,-5]]);
+
+// ============================================================
+// PINE TREES — multiple styles
+// ============================================================
+var trunkMat = new THREE.MeshLambertMaterial({color:0x5a3a1a});
+var pineMat1 = new THREE.MeshLambertMaterial({color:0x1a4a1a});
+var pineMat2 = new THREE.MeshLambertMaterial({color:0x2a5a2a});
+var pineMat3 = new THREE.MeshLambertMaterial({color:0x1a5a1a});
+
+function buildPineA(x,z){
+  // Flat-crown Huangshan pine
+  var g=new THREE.Group();
+  var rc=new THREE.Raycaster(new THREE.Vector3(x,60,z),new THREE.Vector3(0,-1,0));
+  var hits=rc.intersectObject(mountain);
+  var by=hits.length>0?hits[0].point.y:0;
+  var trunk=new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.12,2,6),trunkMat);
+  trunk.position.set(0,1,0);g.add(trunk);
+  var c1=new THREE.Mesh(new THREE.CylinderGeometry(0.8,0.6,0.22,8),pineMat1);
+  c1.position.set(0,2.2,0);c1.castShadow=true;g.add(c1);
+  var c2=new THREE.Mesh(new THREE.CylinderGeometry(0.5,0.4,0.18,8),pineMat2);
+  c2.position.set(0,2.5,0);g.add(c2);
+  g.position.set(x,by,z);
+  scene.add(g);return g;
+}
+function buildPineB(x,z){
+  // Leaning pine
+  var g=new THREE.Group();
+  var rc=new THREE.Raycaster(new THREE.Vector3(x,60,z),new THREE.Vector3(0,-1,0));
+  var hits=rc.intersectObject(mountain);
+  var by=hits.length>0?hits[0].point.y:0;
+  var trunk=new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.1,2.5,6),trunkMat);
+  trunk.position.set(0,1.2,0);trunk.rotation.z=0.3;g.add(trunk);
+  var c1=new THREE.Mesh(new THREE.CylinderGeometry(0.7,0.5,0.2,8),pineMat3);
+  c1.position.set(0.5,2.6,0);c1.castShadow=true;g.add(c1);
+  g.position.set(x,by,z);
+  scene.add(g);return g;
+}
+function buildPineC(x,z){
+  // Bushy round pine
+  var g=new THREE.Group();
+  var rc=new THREE.Raycaster(new THREE.Vector3(x,60,z),new THREE.Vector3(0,-1,0));
+  var hits=rc.intersectObject(mountain);
+  var by=hits.length>0?hits[0].point.y:0;
+  var trunk=new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.12,1.8,6),trunkMat);
+  trunk.position.set(0,0.9,0);g.add(trunk);
+  var c1=new THREE.Mesh(new THREE.SphereGeometry(0.7,8,6),pineMat2);
+  c1.position.set(0,2.2,0);c1.castShadow=true;g.add(c1);
+  g.position.set(x,by,z);
+  scene.add(g);return g;
+}
+// Scatter pines
+var pineSpots=[[-3,-8],[3,-5],[-5,-12],[7,-14],[-4,-17],[6,-20],[-6,-24],[8,-22],[-3,-28],[3,-32],[-10,-16],[12,-10],[2,8],[-2,12],[5,5],[-7,-6],[9,-2],[-8,-25],[14,-15],[18,-8],[22,-3],[-15,-22],[-20,-26],[10,-30],[-25,-24],[16,-20],[-10,-32],[8,-35],[0,-18],[6,-28]];
+pineSpots.forEach(function(p,i){
+  var fn=[buildPineA,buildPineB,buildPineC][i%3];
+  fn(p[0],p[1]);
+});
+
+// ============================================================
+// WELCOME PINE 迎客松 — special landmark
+// ============================================================
+function buildWelcomePine(x,y,z){
+  var g=new THREE.Group();
+  var trunk=new THREE.Mesh(new THREE.CylinderGeometry(0.18,0.3,4,8),trunkMat);
+  trunk.position.set(0,2,0);trunk.rotation.z=0.12;trunk.castShadow=true;g.add(trunk);
+  // Welcoming branch
+  var branch=new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.12,3,6),trunkMat);
+  branch.position.set(1.5,3.5,0);branch.rotation.z=-1.1;g.add(branch);
+  var branch2=new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.08,2,6),trunkMat);
+  branch2.position.set(-1,3.8,0.3);branch2.rotation.z=0.8;g.add(branch2);
+  // Flat crowns
+  [{px:0,py:4.2,pz:0,r:1.5},{px:2.2,py:3.5,pz:0,r:1},{px:-1.2,py:4.5,pz:0.3,r:0.9},{px:1,py:4.4,pz:-0.3,r:0.8},{px:-0.3,py:4.8,pz:0,r:0.6}].forEach(function(c){
+    var crown=new THREE.Mesh(new THREE.CylinderGeometry(c.r,c.r*0.8,0.28,10),pineMat1);
+    crown.position.set(c.px,c.py,c.pz);crown.castShadow=true;g.add(crown);
+  });
+  // Stone base
+  var base=new THREE.Mesh(new THREE.DodecahedronGeometry(1,0),warmRock);
+  base.position.set(0,0.3,0);base.scale.set(1,0.4,1);g.add(base);
+  // Sign
+  var sign=new THREE.Mesh(new THREE.BoxGeometry(1.2,0.6,0.1),new THREE.MeshLambertMaterial({color:0xcc3333}));
+  sign.position.set(2,1,1);g.add(sign);
+  g.position.set(x,y,z);
+  return g;
+}
+var welcomePine=buildWelcomePine(5,8,(-10));
+scene.add(welcomePine);
+
+// ============================================================
+// 光明顶 Summit — 360° platform
+// ============================================================
+function buildGuangmingding(x,y,z){
+  var g=new THREE.Group();
+  var plat=new THREE.Mesh(new THREE.CylinderGeometry(5,5.5,0.6,16),new THREE.MeshLambertMaterial({color:0x8a8a7a}));
+  plat.position.set(0,0.3,0);plat.receiveShadow=true;g.add(plat);
+  // Stone marker
+  var marker=new THREE.Mesh(new THREE.BoxGeometry(0.8,2.5,0.3),new THREE.MeshLambertMaterial({color:0xaa9988}));
+  marker.position.set(0,1.8,0);marker.castShadow=true;g.add(marker);
+  // Weather station dome
+  var dome=new THREE.Mesh(new THREE.SphereGeometry(1.2,12,12,0,Math.PI*2,0,Math.PI*0.5),new THREE.MeshLambertMaterial({color:0xdddddd}));
+  dome.position.set(-3,0.6,-2);g.add(dome);
+  // Railing
+  for(var a=0;a<Math.PI*2;a+=0.3){
+    var rx=Math.cos(a)*4.8,rz=Math.sin(a)*4.8;
+    var post=new THREE.Mesh(new THREE.CylinderGeometry(0.04,0.04,1.2,4),new THREE.MeshLambertMaterial({color:0x888888}));
+    post.position.set(rx,1.2,rz);g.add(post);
+  }
+  // Telescope
+  var scope=new THREE.Mesh(new THREE.CylinderGeometry(0.08,0.06,0.8,6),new THREE.MeshLambertMaterial({color:0x444444}));
+  scope.position.set(3,1.5,2);scope.rotation.z=0.5;g.add(scope);
+  g.position.set(x,y,z);
+  return g;
+}
+scene.add(buildGuangmingding(0,22,-25));
+
+// ============================================================
+// 飞来石 Flying Rock
+// ============================================================
+function buildFlyingRock(x,y,z){
+  var g=new THREE.Group();
+  var base=new THREE.Mesh(new THREE.BoxGeometry(2.5,2,2.5),darkRock);
+  base.position.set(0,1,0);base.castShadow=true;g.add(base);
+  var rock=new THREE.Mesh(new THREE.DodecahedronGeometry(1.5,0),new THREE.MeshLambertMaterial({color:0x8a7a6a}));
+  rock.position.set(0.2,3.2,0);rock.rotation.set(0.2,0.5,0.1);rock.castShadow=true;g.add(rock);
+  // Viewing platform
+  var vp=new THREE.Mesh(new THREE.BoxGeometry(3,0.2,2),new THREE.MeshLambertMaterial({color:0x999988}));
+  vp.position.set(0,0.1,2.5);g.add(vp);
+  g.position.set(x,y,z);
+  g.userData.rock=rock;
+  return g;
+}
+var flyingRock=buildFlyingRock(-12,19,-20);
+scene.add(flyingRock);
+
+// ============================================================
+// 西海大峡谷 — canyon with boardwalk
+// ============================================================
+function buildXihai(x,y,z){
+  var g=new THREE.Group();
+  // Canyon walls
+  var wallL=new THREE.Mesh(new THREE.BoxGeometry(2,12,20),darkRock);
+  wallL.position.set(-4,2,0);wallL.castShadow=true;g.add(wallL);
+  var wallR=new THREE.Mesh(new THREE.BoxGeometry(2,12,20),darkRock);
+  wallR.position.set(4,2,0);wallR.castShadow=true;g.add(wallR);
+  // Boardwalk/plank road
+  var plankMat=new THREE.MeshLambertMaterial({color:0x8a6a3a});
+  for(var pz=-8;pz<=8;pz+=0.8){
+    var plank=new THREE.Mesh(new THREE.BoxGeometry(1.5,0.1,0.6),plankMat);
+    plank.position.set(-2.5,0.5+Math.sin(pz*0.3)*0.5,pz);g.add(plank);
+    // Support brackets
+    var bracket=new THREE.Mesh(new THREE.BoxGeometry(0.1,0.8,0.1),new THREE.MeshLambertMaterial({color:0x666666}));
+    bracket.position.set(-3,0.2+Math.sin(pz*0.3)*0.5,pz);g.add(bracket);
+  }
+  // Chain railing
+  var chain=new THREE.Mesh(new THREE.BoxGeometry(0.04,0.04,16),new THREE.MeshLambertMaterial({color:0xaaaaaa}));
+  chain.position.set(-1.8,1.2,0);g.add(chain);
+  g.position.set(x,y,z);
+  return g;
+}
+scene.add(buildXihai(-18,14,-28));
+
+// ============================================================
+// 莲花峰 — highest peak
+// ============================================================
+function buildLianhua(x,y,z){
+  var g=new THREE.Group();
+  // Peak shape like lotus petals
+  for(var i=0;i<5;i++){
+    var a=i*Math.PI*2/5;
+    var px=Math.cos(a)*2,pz=Math.sin(a)*2;
+    var petal=new THREE.Mesh(new THREE.ConeGeometry(1.5,5+Math.random()*2,5),warmRock);
+    petal.position.set(px,2.5,pz);petal.castShadow=true;g.add(petal);
+  }
+  // Central peak
+  var peak=new THREE.Mesh(new THREE.ConeGeometry(1.8,7,6),darkRock);
+  peak.position.set(0,3.5,0);peak.castShadow=true;g.add(peak);
+  // Summit marker
+  var marker=new THREE.Mesh(new THREE.BoxGeometry(0.5,1.5,0.2),new THREE.MeshLambertMaterial({color:0xcc3333}));
+  marker.position.set(0,7.5,0);g.add(marker);
+  g.position.set(x,y,z);
+  return g;
+}
+scene.add(buildLianhua(-8,30,-30));
+
+// ============================================================
+// 始信峰 — strange pines and rocks
+// ============================================================
+function buildShixin(x,y,z){
+  var g=new THREE.Group();
+  // Jagged rocks
+  [{dx:0,dz:0,h:5,r:2},{dx:-2,dz:1,h:4,r:1.5},{dx:2,dz:-1,h:3.5,r:1.3},{dx:1,dz:2,h:3,r:1.2}].forEach(function(p){
+    var rock=new THREE.Mesh(new THREE.ConeGeometry(p.r,p.h,5),warmRock);
+    rock.position.set(p.dx,p.h/2,p.dz);rock.castShadow=true;g.add(rock);
+  });
+  // Unique pines growing from rocks
+  [{px:-1,py:4,pz:0.5},{px:2,py:3,pz:-0.5},{px:0,py:5.5,pz:0}].forEach(function(p){
+    var t=new THREE.Mesh(new THREE.CylinderGeometry(0.04,0.08,1.5,5),trunkMat);
+    t.position.set(p.px,p.py+0.75,p.pz);t.rotation.z=(Math.random()-0.5)*0.5;g.add(t);
+    var c=new THREE.Mesh(new THREE.CylinderGeometry(0.6,0.4,0.2,8),pineMat3);
+    c.position.set(p.px,p.py+1.7,p.pz);c.castShadow=true;g.add(c);
+  });
+  // Viewing platform
+  var vp=new THREE.Mesh(new THREE.CylinderGeometry(2,2.2,0.3,8),new THREE.MeshLambertMaterial({color:0x8a8a7a}));
+  vp.position.set(0,0.15,3);g.add(vp);
+  g.position.set(x,y,z);
+  return g;
+}
+scene.add(buildShixin(15,12,-18));
+
+// ============================================================
+// 温泉景区 — hot springs at base
+// ============================================================
+function buildWenquan(x,y,z){
+  var g=new THREE.Group();
+  // Hot spring pools
+  [{px:0,pz:0,r:2.5},{px:3,pz:2,r:1.5},{px:-2,pz:3,r:1.8}].forEach(function(p){
+    var pool=new THREE.Mesh(new THREE.CircleGeometry(p.r,16),new THREE.MeshLambertMaterial({color:0x4a9aba,transparent:true,opacity:0.6}));
+    pool.rotation.x=-Math.PI/2;pool.position.set(p.px,0.05,p.pz);g.add(pool);
+    // Stone rim
+    var rim=new THREE.Mesh(new THREE.RingGeometry(p.r-0.1,p.r+0.2,16),new THREE.MeshLambertMaterial({color:0x8a8a7a,side:THREE.DoubleSide}));
+    rim.rotation.x=-Math.PI/2;rim.position.set(p.px,0.08,p.pz);g.add(rim);
+  });
+  // Steam particles will be added in animation
+  // Pavilion
+  var pMat=new THREE.MeshLambertMaterial({color:0x8a4a2a});
+  [{px:-3,pz:-2},{px:3,pz:-2},{px:-3,pz:2},{px:3,pz:2}].forEach(function(p){
+    var pil=new THREE.Mesh(new THREE.CylinderGeometry(0.08,0.08,2.5,6),pMat);
+    pil.position.set(p.px,1.25,p.pz);g.add(pil);
+  });
+  var roof=new THREE.Mesh(new THREE.ConeGeometry(4.5,1.5,4),new THREE.MeshLambertMaterial({color:0x4a3a2a}));
+  roof.position.set(0,3,0);roof.rotation.y=Math.PI/4;g.add(roof);
+  g.position.set(x,y,z);
+  return g;
+}
+scene.add(buildWenquan(0,0,15));
+
+// ============================================================
+// 云谷寺 — ancient temple
+// ============================================================
+function buildYungusi(x,y,z){
+  var g=new THREE.Group();
+  var wallMat=new THREE.MeshLambertMaterial({color:0xdaa520});
+  // Main hall
+  var hall=new THREE.Mesh(new THREE.BoxGeometry(5,3,4),wallMat);
+  hall.position.set(0,1.5,0);hall.castShadow=true;g.add(hall);
+  var roof=new THREE.Mesh(new THREE.ConeGeometry(4.5,1.5,4),new THREE.MeshLambertMaterial({color:0x4a3a2a}));
+  roof.position.set(0,3.6,0);roof.rotation.y=Math.PI/4;g.add(roof);
+  // Door
+  var door=new THREE.Mesh(new THREE.BoxGeometry(1.2,2,0.1),new THREE.MeshLambertMaterial({color:0x3a2a1a}));
+  door.position.set(0,1,2.05);g.add(door);
+  // Side buildings
+  [-4,4].forEach(function(bx){
+    var sb=new THREE.Mesh(new THREE.BoxGeometry(2.5,2,3),new THREE.MeshLambertMaterial({color:0xc89a20}));
+    sb.position.set(bx,1,0);sb.castShadow=true;g.add(sb);
+    var sr=new THREE.Mesh(new THREE.ConeGeometry(2.2,1,4),new THREE.MeshLambertMaterial({color:0x4a3a2a}));
+    sr.position.set(bx,2.5,0);sr.rotation.y=Math.PI/4;g.add(sr);
+  });
+  // Incense burner
+  var burner=new THREE.Mesh(new THREE.CylinderGeometry(0.3,0.4,0.8,8),new THREE.MeshLambertMaterial({color:0x8a6a3a}));
+  burner.position.set(0,0.4,3);g.add(burner);
+  // Bell
+  var bell=new THREE.Mesh(new THREE.CylinderGeometry(0.3,0.5,0.8,8),new THREE.MeshLambertMaterial({color:0xdaa520,emissive:0x886600,emissiveIntensity:0.15}));
+  bell.position.set(3,2.5,3);g.add(bell);
+  // Stone steps to entrance
+  for(var sz=3;sz<6;sz+=0.5){
+    var st=new THREE.Mesh(new THREE.BoxGeometry(2,0.12,0.4),stepMat);
+    st.position.set(0,0.06,sz);g.add(st);
+  }
+  g.position.set(x,y,z);
+  return g;
+}
+scene.add(buildYungusi(20,3,-5));
+
+// ============================================================
+// CLOUD SEA 云海 — particle-like flowing clouds
+// ============================================================
+var clouds = [];
+for(var ci=0; ci<20; ci++){
+  var cx=(Math.random()-0.5)*60;
+  var cz=-10+(Math.random()-0.5)*40;
+  var cw=6+Math.random()*8;
+  var ch=4+Math.random()*6;
+  var cloud=new THREE.Mesh(
+    new THREE.PlaneGeometry(cw,ch),
+    new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0.12+Math.random()*0.1,side:THREE.DoubleSide})
+  );
+  cloud.rotation.x=-Math.PI/2;
+  cloud.position.set(cx,10+Math.random()*5,cz);
+  scene.add(cloud);
+  clouds.push({mesh:cloud,baseX:cx,baseZ:cz,speed:0.3+Math.random()*0.5,phase:Math.random()*Math.PI*2});
+}
+// Extra volumetric cloud layers in valleys
+for(var vi=0;vi<8;vi++){
+  var vx=-18+(Math.random()-0.5)*10;
+  var vz=-28+(Math.random()-0.5)*10;
+  var vc=new THREE.Mesh(
+    new THREE.PlaneGeometry(5+Math.random()*4,3+Math.random()*3),
+    new THREE.MeshBasicMaterial({color:0xeeeeff,transparent:true,opacity:0.15+Math.random()*0.08,side:THREE.DoubleSide})
+  );
+  vc.rotation.x=-Math.PI/2;
+  vc.position.set(vx,8+Math.random()*3,vz);
+  scene.add(vc);
+  clouds.push({mesh:vc,baseX:vx,baseZ:vz,speed:0.2+Math.random()*0.3,phase:Math.random()*Math.PI*2});
+}
+
+// Steam particles for hot springs
+var steamParticles = [];
+for(var si=0;si<12;si++){
+  var sp=new THREE.Mesh(
+    new THREE.SphereGeometry(0.15+Math.random()*0.2,6,6),
+    new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0.2})
+  );
+  sp.position.set((Math.random()-0.5)*4,0.5+Math.random()*2,15+(Math.random()-0.5)*4);
+  scene.add(sp);
+  steamParticles.push({mesh:sp,baseY:0.5,speed:0.5+Math.random()*0.5,phase:Math.random()*Math.PI*2});
+}
+
+// ============================================================
+// COLLECTIBLE STONES 奇石碎片
+// ============================================================
+var stoneFragments = [
+  {x:6,z:-9,name:'迎客松碎片',collected:false},
+  {x:-11,z:-19,name:'飞来石碎片',collected:false},
+  {x:1,z:-24,name:'光明顶碎片',collected:false},
+  {x:-17,z:-27,name:'峡谷碎片',collected:false},
+  {x:-7,z:-29,name:'莲花碎片',collected:false},
+  {x:14,z:-17,name:'始信碎片',collected:false},
+  {x:1,z:14,name:'温泉碎片',collected:false},
+  {x:19,z:-4,name:'云谷碎片',collected:false}
+];
+var stoneMeshes = [];
+stoneFragments.forEach(function(sf){
+  var rc=new THREE.Raycaster(new THREE.Vector3(sf.x,60,sf.z),new THREE.Vector3(0,-1,0));
+  var hits=rc.intersectObject(mountain);
+  sf.y=hits.length>0?hits[0].point.y:0;
+  var gem=new THREE.Mesh(
+    new THREE.OctahedronGeometry(0.3,0),
+    new THREE.MeshLambertMaterial({color:0xffd700,emissive:0xffaa00,emissiveIntensity:0.4})
+  );
+  gem.position.set(sf.x,sf.y+1,sf.z);
+  scene.add(gem);
+  stoneMeshes.push(gem);
+});
+
+// ============================================================
+// NPCs — 挑山工、道士、摄影师、导游
+// ============================================================
+var NPC_DATA = [
+  {id:'tiaoshan',name:'老张',tag:'挑山工',x:2,z:8,shirt:0x5a5a5a,staff:true,
+   dialog:[
+     {text:'小伙子，来爬黄山啊？我是挑山工老张，在这条路上走了三十年了。黄山有四绝：奇松、怪石、云海、温泉，你可得好好体验！',opts:[
+       {text:'能帮我背行李吗？',next:1},
+       {text:'有什么建议？',next:2},
+       {text:'再见',next:-1}
+     ]},
+     {text:'哈哈，我这老骨头还行！送你一根登山杖，上山用得着！',action:'staff',opts:[{text:'谢谢老张！',next:-1}]},
+     {text:'记住，上山走"之"字形省力气。到玉屏楼一定要看迎客松。光明顶看日出最美，但要早起！',opts:[{text:'记住了！',next:-1}]}
+   ]},
+  {id:'daozhang',name:'清风道长',tag:'道士',x:0,z:-24,shirt:0x4444aa,
+   dialog:[
+     {text:'施主终于登顶了！贫道在此守山多年。你可知，黄山原名"黟山"，因黄帝在此炼丹，改称黄山。',opts:[
+       {text:'想看日出！',next:1,action:'sunrise'},
+       {text:'有什么传说？',next:2},
+       {text:'告辞',next:-1}
+     ]},
+     {text:'日出东方，霞光万道。施主有缘，今日天气晴朗！',opts:[{text:'太美了！',next:-1}]},
+     {text:'传说黄帝在此炼丹成仙。李白曾游黄山，留下"黄山四千仞，三十二莲峰"的诗句。',opts:[{text:'原来如此',next:-1}]}
+   ]},
+  {id:'sheyingshi',name:'小林',tag:'摄影师',x:6,z:-10,shirt:0x2a6a2a,
+   dialog:[
+     {text:'嘿！我是摄影师小林，专门来拍迎客松的。这棵松树有800多年历史了，是黄山的标志！要不要一起合影？',opts:[
+       {text:'拍照打卡！',next:-1,action:'photo'},
+       {text:'有什么拍照技巧？',next:1},
+       {text:'不了谢谢',next:-1}
+     ]},
+     {text:'拍迎客松最好的角度是从左侧45度，能拍到它伸展的枝干像在欢迎你。日出时分光线最美！',opts:[{text:'学到了！',next:-1}]}
+   ]},
+  {id:'daoyou',name:'小美',tag:'导游',x:15,z:-17,shirt:0xcc3333,
+   dialog:[
+     {text:'欢迎来到始信峰！俗话说"不到始信峰，不见黄山松"。这里的松树形态各异，有连理松、黑虎松、龙爪松……',opts:[
+       {text:'考考我黄山知识！',next:-1,action:'quiz'},
+       {text:'始信峰名字由来？',next:1},
+       {text:'谢谢',next:-1}
+     ]},
+     {text:'相传明代旅行家徐霞客登此峰后，才相信黄山之美名不虚传，故名"始信峰"。',opts:[{text:'涨知识了！',next:-1}]}
+   ]}
+];
+
+function mkNPC(opts){
+  var g=new THREE.Group();
+  var skinM=new THREE.MeshLambertMaterial({color:0xf4c89a});
+  var shirtM=new THREE.MeshLambertMaterial({color:opts.shirt||0x5a5a5a});
+  var pantsM=new THREE.MeshLambertMaterial({color:0x3a3a3a});
+  var head=new THREE.Mesh(new THREE.SphereGeometry(0.35,12,12),skinM);head.position.set(0,2.1,0);g.add(head);
+  var hair=new THREE.Mesh(new THREE.SphereGeometry(0.37,12,12,0,Math.PI*2,0,Math.PI*0.55),new THREE.MeshLambertMaterial({color:0x4a4a4a}));hair.position.set(0,2.15,0);g.add(hair);
+  var body=new THREE.Mesh(new THREE.BoxGeometry(0.6,0.8,0.35),shirtM);body.position.set(0,1.4,0);g.add(body);
+  var lA=new THREE.Mesh(new THREE.CylinderGeometry(0.08,0.07,0.7,8),skinM);lA.position.set(-0.4,1.2,0);g.add(lA);
+  var rA=new THREE.Mesh(new THREE.CylinderGeometry(0.08,0.07,0.7,8),skinM);rA.position.set(0.4,1.2,0);g.add(rA);
+  var lL=new THREE.Mesh(new THREE.CylinderGeometry(0.1,0.08,0.7,8),pantsM);lL.position.set(-0.15,0.55,0);g.add(lL);
+  var rL=new THREE.Mesh(new THREE.CylinderGeometry(0.1,0.08,0.7,8),pantsM);rL.position.set(0.15,0.55,0);g.add(rL);
+  if(opts.staff){var staff=new THREE.Mesh(new THREE.CylinderGeometry(0.03,0.03,2.5,6),new THREE.MeshLambertMaterial({color:0x5a3a1a}));staff.position.set(0.5,1.25,0.3);g.add(staff);}
+  // Place on terrain
+  var rc=new THREE.Raycaster(new THREE.Vector3(opts.x,60,opts.z),new THREE.Vector3(0,-1,0));
+  var hits=rc.intersectObject(mountain);
+  var by=hits.length>0?hits[0].point.y:0;
+  g.position.set(opts.x,by,opts.z);
+  return g;
+}
+
+var npcs=[];
+NPC_DATA.forEach(function(nd){
+  var g=mkNPC({x:nd.x,z:nd.z,shirt:nd.shirt,staff:nd.staff});
+  scene.add(g);
+  npcs.push({group:g,data:nd});
+});
+
+// ============================================================
+// PLAYER
+// ============================================================
+function mkChar(opts){
+  var g=new THREE.Group(),s=opts.scale||1;
+  var skinM=new THREE.MeshLambertMaterial({color:0xf4c89a});
+  var hairM=new THREE.MeshLambertMaterial({color:0x3a2a1a});
+  var shirtM=new THREE.MeshLambertMaterial({color:opts.shirt||0xe67e22});
+  var pantsM=new THREE.MeshLambertMaterial({color:opts.pants||0x34495e});
+  var shoeM=new THREE.MeshLambertMaterial({color:0x2c3e50});
+  var head=new THREE.Mesh(new THREE.SphereGeometry(0.35*s,12,12),skinM);head.position.set(0,2.1*s,0);head.castShadow=true;g.add(head);
+  var hair=new THREE.Mesh(new THREE.SphereGeometry(0.37*s,12,12,0,Math.PI*2,0,Math.PI*0.55),hairM);hair.position.set(0,2.15*s,0);g.add(hair);
+  [-0.12,0.12].forEach(function(ex){var e=new THREE.Mesh(new THREE.SphereGeometry(0.05*s,6,6),new THREE.MeshLambertMaterial({color:0x222222}));e.position.set(ex*s,2.08*s,0.3*s);g.add(e);});
+  var body=new THREE.Mesh(new THREE.BoxGeometry(0.6*s,0.8*s,0.35*s),shirtM);body.position.set(0,1.4*s,0);body.castShadow=true;g.add(body);
+  var lA=new THREE.Mesh(new THREE.CylinderGeometry(0.08*s,0.07*s,0.7*s,8),skinM);lA.position.set(-0.4*s,1.2*s,0);g.add(lA);
+  var rA=new THREE.Mesh(new THREE.CylinderGeometry(0.08*s,0.07*s,0.7*s,8),skinM);rA.position.set(0.4*s,1.2*s,0);g.add(rA);
+  var lL=new THREE.Mesh(new THREE.CylinderGeometry(0.1*s,0.08*s,0.7*s,8),pantsM);lL.position.set(-0.15*s,0.55*s,0);g.add(lL);
+  var rL=new THREE.Mesh(new THREE.CylinderGeometry(0.1*s,0.08*s,0.7*s,8),pantsM);rL.position.set(0.15*s,0.55*s,0);g.add(rL);
+  [-0.15,0.15].forEach(function(sx){var sh=new THREE.Mesh(new THREE.BoxGeometry(0.14*s,0.1*s,0.22*s),shoeM);sh.position.set(sx*s,0.15*s,0.03*s);g.add(sh);});
+  if(opts.backpack){var bp=new THREE.Mesh(new THREE.BoxGeometry(0.4*s,0.5*s,0.2*s),new THREE.MeshLambertMaterial({color:0x8a6a3a}));bp.position.set(0,1.45*s,-0.25*s);g.add(bp);}
+  var shd=new THREE.Mesh(new THREE.CircleGeometry(0.4*s,16),new THREE.MeshBasicMaterial({color:0,transparent:true,opacity:0.15}));shd.rotation.x=-Math.PI/2;shd.position.set(0,0.01,0);g.add(shd);
+  g.userData={head:head,body:body,lA:lA,rA:rA,lL:lL,rL:rL,s:s};
+  return g;
+}
+function walkA(c,t,spd){var d=c.userData,s=d.s,sw=Math.sin(t*spd);d.lA.rotation.x=sw*0.4;d.rA.rotation.x=-sw*0.4;d.lL.rotation.x=-sw*0.5;d.rL.rotation.x=sw*0.5;var b=Math.abs(Math.sin(t*spd*2))*0.06*s;d.body.position.y=1.4*s+b;d.head.position.y=2.1*s+b;}
+function idleA(c,t){var d=c.userData,s=d.s,b=Math.sin(t*2)*0.02*s;d.body.position.y=1.4*s+b;d.head.position.y=2.1*s+b;d.lL.rotation.x=0;d.rL.rotation.x=0;}
+
+var player=mkChar({scale:1,backpack:true,shirt:0xe67e22,pants:0x34495e});
+player.position.set(0,0,20);
+scene.add(player);
+
+// ============================================================
+// STATE
+// ============================================================
+var keys={},camAngleY=Math.PI,nearNPC=null,nearPOI=null,dlgActive=false,dlgNpc=null,dlgIdx=0;
+var inventory=[],stamps=[],stonesCollected=0;
+var isDrag=false,lastMX=0,balanceGame=false,balanceProgress=0,balancePos=0;
+var navTarget=null,autoWalk=false;
+
+// ============================================================
+// INPUT
+// ============================================================
+addEventListener('keydown',function(e){
+  keys[e.key]=true;
+  if(e.key===' '||e.key==='Enter'){e.preventDefault();if(!balanceGame)doInteract();}
+  if(e.key==='t'||e.key==='T'){setTimeOfDay((timeOfDay+1)%4);}
+  if(balanceGame){
+    if(e.key==='ArrowLeft'||e.key==='a')balancePos-=0.05;
+    if(e.key==='ArrowRight'||e.key==='d')balancePos+=0.05;
+  }
+});
+addEventListener('keyup',function(e){keys[e.key]=false;});
+renderer.domElement.addEventListener('mousedown',function(e){isDrag=true;lastMX=e.clientX;});
+addEventListener('mousemove',function(e){if(isDrag){camAngleY+=(e.clientX-lastMX)*0.005;lastMX=e.clientX;}});
+addEventListener('mouseup',function(){isDrag=false;});
+var touchSX=0;
+renderer.domElement.addEventListener('touchstart',function(e){if(e.touches.length===1)touchSX=e.touches[0].clientX;});
+renderer.domElement.addEventListener('touchmove',function(e){if(e.touches.length===1){camAngleY+=(e.touches[0].clientX-touchSX)*0.005;touchSX=e.touches[0].clientX;}});
+
+// Joystick
+var joyBase=document.getElementById('joy-base'),joyStick=document.getElementById('joy-stick');
+var joyX=0,joyY=0,joyActive=false,joyTouchId=null;
+if(joyBase){
+  joyBase.addEventListener('touchstart',function(e){e.preventDefault();var t=e.changedTouches[0];joyTouchId=t.identifier;joyActive=true;updateJoy(t);});
+  joyBase.addEventListener('touchmove',function(e){e.preventDefault();for(var i=0;i<e.changedTouches.length;i++){if(e.changedTouches[i].identifier===joyTouchId)updateJoy(e.changedTouches[i]);}});
+  joyBase.addEventListener('touchend',function(e){for(var i=0;i<e.changedTouches.length;i++){if(e.changedTouches[i].identifier===joyTouchId){joyActive=false;joyX=0;joyY=0;joyTouchId=null;joyStick.style.transform='translate(-50%,-50%)';break;}}});
+  joyBase.addEventListener('touchcancel',function(){joyActive=false;joyX=0;joyY=0;joyTouchId=null;joyStick.style.transform='translate(-50%,-50%)';});
+}
+function updateJoy(touch){var rect=joyBase.getBoundingClientRect();var cx=rect.left+rect.width/2,cy=rect.top+rect.height/2;var dx=touch.clientX-cx,dy=touch.clientY-cy;var dist=Math.sqrt(dx*dx+dy*dy);var maxR=rect.width/2-25;if(dist>maxR){dx=dx/dist*maxR;dy=dy/dist*maxR;}joyX=dx/maxR;joyY=dy/maxR;joyStick.style.transform='translate(calc(-50% + '+dx+'px), calc(-50% + '+dy+'px))';}
+
+// ============================================================
+// DIALOGUE SYSTEM
+// ============================================================
+function openDlg(npc){dlgActive=true;dlgNpc=npc;dlgIdx=0;showDlgNode(0);}
+function showDlgNode(idx){
+  var d=dlgNpc.data.dialog[idx];if(!d){closeDlg();return;}
+  dlgIdx=idx;
+  var box=document.getElementById('dlg-box');box.style.display='block';
+  document.getElementById('dlg-name').textContent=dlgNpc.data.name+' · '+dlgNpc.data.tag;
+  document.getElementById('dlg-text').textContent=d.text;
+  var optsEl=document.getElementById('dlg-opts');optsEl.innerHTML='';
+  d.opts.forEach(function(o){
+    var btn=document.createElement('button');btn.className='dlg-opt';btn.textContent=o.text;
+    btn.onclick=function(){
+      if(o.action==='staff'){addItem('🦯','登山杖');notify('获得登山杖！');}
+      if(o.action==='quiz'){closeDlg();startQuiz();return;}
+      if(o.action==='photo'){closeDlg();doPhoto();return;}
+      if(o.action==='sunrise'){closeDlg();showSunrise();return;}
+      if(o.next===-1)closeDlg();else showDlgNode(o.next);
+    };
+    optsEl.appendChild(btn);
+  });
+}
+function closeDlg(){dlgActive=false;document.getElementById('dlg-box').style.display='none';}
+
+// ============================================================
+// INVENTORY & STAMPS
+// ============================================================
+function addItem(icon,name){inventory.push({icon:icon,name:name});renderInv();}
+function addStamp(icon,name){if(!stamps.find(function(s){return s.name===name;})){stamps.push({icon:icon,name:name});document.getElementById('stamp-count').textContent=stamps.length;renderInv();notify('获得印章: '+icon+' '+name);}}
+function renderInv(){var el=document.getElementById('inv-bar');el.innerHTML='';inventory.concat(stamps).forEach(function(it){var s=document.createElement('div');s.className='inv-slot';s.textContent=it.icon;s.title=it.name;el.appendChild(s);});}
+function notify(t){var n=document.createElement('div');n.className='notif';n.textContent=t;document.body.appendChild(n);setTimeout(function(){n.remove();},3000);}
+
+// ============================================================
+// PHOTO FEATURE
+// ============================================================
+function doPhoto(){
+  var flash=document.getElementById('photo-flash');
+  flash.style.opacity='0.8';
+  setTimeout(function(){flash.style.opacity='0';},150);
+  notify('📸 在迎客松前拍照打卡！');
+  addStamp('🌲','奇松');
+}
+
+// ============================================================
+// STORY FEATURE — for 飞来石
+// ============================================================
+var stories={
+  feilaishi:{title:'飞来石传说',text:'相传，这块巨石是女娲补天时剩下的一块灵石，从天而降落在此处。石高12米，宽8米，重约360吨，底部与山峰接触面积极小，看似摇摇欲坠，实则稳如泰山。清代文人曾题诗："飞来石上千年立，不与人间俗事同。"'},
+  xihai:{title:'西海大峡谷',text:'西海大峡谷又称白云溪，全长约15公里，谷底深达千米。2001年开辟栈道，悬挂于绝壁之上，被誉为"黄山最美的地方"。行走其间，云雾缭绕，如入仙境。'},
+  yungusi:{title:'云谷寺',text:'云谷寺始建于唐代，原名掷钵禅院。寺庙坐落在群山环抱之中，古木参天，清泉潺潺。明代旅行家徐霞客曾在此住宿，留下了珍贵的游记。'}
+};
+function showStory(id){
+  var s=stories[id];if(!s)return;
+  document.getElementById('story-title').textContent=s.title;
+  document.getElementById('story-text').textContent=s.text;
+  document.getElementById('story-box').style.display='flex';
+}
+window.closeStory=function(){document.getElementById('story-box').style.display='none';};
+
+// ============================================================
+// MINIGAMES
+// ============================================================
+function startBalanceGame(){
+  balanceGame=true;balanceProgress=0;balancePos=0;
+  document.getElementById('balance-game').style.display='flex';
+  document.getElementById('bg-prog-fill').style.width='0%';
+}
+function updateBalance(){
+  if(!balanceGame)return;
+  var zonePos=120+Math.sin(Date.now()*0.002)*80;
+  document.getElementById('bg-zone').style.left=zonePos+'px';
+  var playerX=140+balancePos*300;
+  playerX=Math.max(0,Math.min(280,playerX));
+  document.getElementById('bg-player').style.left=playerX+'px';
+  if(Math.abs(playerX-zonePos)<30){
+    balanceProgress+=0.5;
+    document.getElementById('bg-prog-fill').style.width=balanceProgress+'%';
+    if(balanceProgress>=100){
+      balanceGame=false;
+      document.getElementById('balance-game').style.display='none';
+      notify('🎉 成功穿越西海大峡谷栈道！');
+      addStamp('🏞️','峡谷');
+    }
+  }
+}
+
+function startQuiz(){
+  var quiz=document.getElementById('quiz');quiz.style.display='flex';
+  document.getElementById('quiz-title').textContent='📝 黄山知识问答';
+  var qs=[
+    {q:'黄山最高峰是？',opts:['莲花峰','光明顶','天都峰'],ans:0},
+    {q:'黄山四绝不包括？',opts:['奇松','飞瀑','云海'],ans:1},
+    {q:'迎客松树龄约多少年？',opts:['500年','800年','1200年'],ans:1}
+  ];
+  var qi=Math.floor(Math.random()*qs.length);
+  var q=qs[qi];
+  var html='<p style="color:#ffd700;margin-bottom:12px;">'+q.q+'</p>';
+  q.opts.forEach(function(opt,i){
+    html+='<button onclick="answerQuiz('+i+','+q.ans+')" style="display:block;width:100%;margin:6px 0;padding:10px;background:rgba(255,215,0,0.1);border:1px solid rgba(255,215,0,0.3);border-radius:6px;color:#fff;font-family:inherit;cursor:pointer;">'+opt+'</button>';
+  });
+  document.getElementById('quiz-content').innerHTML=html;
+}
+window.answerQuiz=function(i,ans){
+  if(i===ans){notify('🎉 答对了！');addStamp('📚','博学');}
+  else notify('❌ 答错了，再接再厉！');
+  closeQuiz();
+};
+window.closeQuiz=function(){document.getElementById('quiz').style.display='none';};
+
+function showSunrise(){
+  setTimeOfDay(0);
+  var sr=document.getElementById('sunrise');sr.style.display='block';
+  setTimeout(function(){sr.style.opacity='1';},50);
+  setTimeout(function(){
+    notify('🌅 日出东方，霞光万道！');
+    addStamp('🌅','日出');
+    setTimeout(function(){sr.style.opacity='0';setTimeout(function(){sr.style.display='none';},2000);},3000);
+  },2500);
+}
+
+// ============================================================
+// INTERACTION
+// ============================================================
+window.doInteract=function(){
+  if(dlgActive){closeDlg();return;}
+  if(nearNPC){openDlg(nearNPC);return;}
+  if(nearPOI){
+    if(nearPOI.id==='feilaishi'){showStory('feilaishi');addStamp('🪨','飞来石');return;}
+    if(nearPOI.id==='xihai'){startBalanceGame();return;}
+    if(nearPOI.id==='yungusi'){showStory('yungusi');addStamp('🏯','云谷');return;}
+    if(nearPOI.id==='wenquan'){notify('♨️ 温泉水温42°C，泡一泡解除疲劳！');addStamp('♨️','温泉');return;}
+    if(nearPOI.id==='lianhuafeng'){notify('🏔️ 登顶莲花峰！海拔1864米，黄山之巅！');addStamp('🏔️','登顶');return;}
+    if(nearPOI.id==='guangmingding'){notify('⛰️ 光明顶！360度全景，云海翻涌！');return;}
+    if(nearPOI.id==='shixinfeng'){notify('🌄 始信峰！不到始信峰，不见黄山松！');return;}
+    if(nearPOI.id==='yingkesong'){doPhoto();return;}
+  }
+};
+
+// ============================================================
+// MINIMAP
+// ============================================================
+var mmCanvas=document.getElementById('mm-canvas');
+var mmCtx=mmCanvas.getContext('2d');
+var mmSize=140,mmScale=1.8;
+
+function drawMinimap(){
+  mmCtx.fillStyle='#0a150a';mmCtx.fillRect(0,0,mmSize,mmSize);
+  var cx=mmSize/2,cy=mmSize/2,px=player.position.x,pz=player.position.z;
+  // Draw terrain hint
+  mmCtx.fillStyle='#1a2a1a';
+  mmCtx.beginPath();mmCtx.arc(cx,cy-10*mmScale,30,0,Math.PI*2);mmCtx.fill();
+  // POIs
+  POIS.forEach(function(p){
+    var sx=(p.x-px)*mmScale+cx,sy=(p.z-pz)*mmScale+cy;
+    if(sx<-5||sx>mmSize+5||sy<-5||sy>mmSize+5)return;
+    mmCtx.fillStyle='#7aaa5a';
+    mmCtx.beginPath();mmCtx.arc(sx,sy,3,0,Math.PI*2);mmCtx.fill();
+    mmCtx.fillStyle='#aad47a';mmCtx.font='7px sans-serif';
+    mmCtx.fillText(p.icon,sx-5,sy-5);
+  });
+  // NPCs
+  npcs.forEach(function(n){
+    var sx=(n.group.position.x-px)*mmScale+cx,sy=(n.group.position.z-pz)*mmScale+cy;
+    if(sx<0||sx>mmSize||sy<0||sy>mmSize)return;
+    mmCtx.fillStyle='#ffd700';
+    mmCtx.beginPath();mmCtx.arc(sx,sy,2,0,Math.PI*2);mmCtx.fill();
+  });
+  // Nav target
+  if(navTarget){
+    var tx=(navTarget.x-px)*mmScale+cx,ty=(navTarget.z-pz)*mmScale+cy;
+    mmCtx.strokeStyle='#ff4444';mmCtx.lineWidth=2;
+    mmCtx.beginPath();mmCtx.arc(tx,ty,6,0,Math.PI*2);mmCtx.stroke();
+    mmCtx.strokeStyle='rgba(255,68,68,0.4)';mmCtx.lineWidth=1;
+    mmCtx.beginPath();mmCtx.moveTo(cx,cy);mmCtx.lineTo(tx,ty);mmCtx.stroke();
+  }
+  // Player
+  mmCtx.fillStyle='#00aaff';
+  mmCtx.beginPath();mmCtx.arc(cx,cy,3,0,Math.PI*2);mmCtx.fill();
+  // Direction indicator
+  var dirX=cx-Math.sin(camAngleY)*8,dirY=cy-Math.cos(camAngleY)*8;
+  mmCtx.strokeStyle='#00aaff';mmCtx.lineWidth=1.5;
+  mmCtx.beginPath();mmCtx.moveTo(cx,cy);mmCtx.lineTo(dirX,dirY);mmCtx.stroke();
+}
+
+// ============================================================
+// NAVIGATION / SEARCH
+// ============================================================
+var navInput=document.getElementById('nav-input');
+var navListEl=document.getElementById('nav-list');
+var navIndicator=document.getElementById('nav-indicator');
+
+navInput.addEventListener('focus',function(){showNavList('');});
+navInput.addEventListener('input',function(){showNavList(this.value);});
+navInput.addEventListener('blur',function(){setTimeout(function(){navListEl.style.display='none';},200);});
+
+function showNavList(q){
+  q=q.toLowerCase();
+  var f=POIS.filter(function(p){return !q||p.name.toLowerCase().indexOf(q)>=0||p.tag.indexOf(q)>=0;});
+  f.sort(function(a,b){
+    var da=Math.sqrt((a.x-player.position.x)**2+(a.z-player.position.z)**2);
+    var db=Math.sqrt((b.x-player.position.x)**2+(b.z-player.position.z)**2);
+    return da-db;
+  });
+  if(!f.length){navListEl.style.display='none';return;}
+  var html='';
+  f.forEach(function(p){
+    var d=Math.sqrt((p.x-player.position.x)**2+(p.z-player.position.z)**2);
+    html+='<button onclick="navigateTo(\''+p.id+'\')">'+p.icon+' '+p.name+' · '+p.tag+' <span class="nl-dist">'+Math.round(d*10)+'m</span></button>';
+  });
+  navListEl.innerHTML=html;navListEl.style.display='block';
+}
+
+window.navigateTo=function(id){
+  var p=POIS.find(function(p){return p.id===id;});
+  if(!p)return;
+  navTarget=p;autoWalk=true;
+  navInput.value='';navInput.blur();navListEl.style.display='none';
+  navIndicator.textContent='🧭 导航中: '+p.name;navIndicator.style.display='block';
+  notify('🧭 开始导航到 '+p.icon+' '+p.name);
+};
+window.cancelNav=function(){navTarget=null;autoWalk=false;navIndicator.style.display='none';};
+
+// ============================================================
+// BACKGROUND MOUNTAINS
+// ============================================================
+for(var bi=0;bi<16;bi++){
+  var bx=(Math.random()-0.5)*140;
+  var bz=-50-Math.random()*25;
+  var bh=6+Math.random()*10;
+  var bm=new THREE.Mesh(new THREE.ConeGeometry(4+Math.random()*4,bh,5),
+    new THREE.MeshLambertMaterial({color:new THREE.Color(0.3+Math.random()*0.1,0.4+Math.random()*0.1,0.25+Math.random()*0.1)}));
+  bm.position.set(bx,bh/2,bz);bm.castShadow=true;scene.add(bm);
+}
+
+// ============================================================
+// GAME LOOP
+// ============================================================
+var clock=new THREE.Clock();
+
+function animate(){
+  requestAnimationFrame(animate);
+  var dt=clock.getDelta(),time=clock.getElapsedTime();
+
+  if(balanceGame){updateBalance();renderer.render(scene,camera);return;}
+  if(dlgActive){renderer.render(scene,camera);return;}
+
+  // Movement
+  var dx=0,dz=0;
+  if(keys.ArrowUp||keys.w)dz=-1;
+  if(keys.ArrowDown||keys.s)dz=1;
+  if(keys.ArrowLeft||keys.a)dx=-1;
+  if(keys.ArrowRight||keys.d)dx=1;
+  if(joyActive){dx=joyX;dz=joyY;}
+
+  var camDir=new THREE.Vector3(-Math.sin(camAngleY),0,-Math.cos(camAngleY));
+  var camRight=new THREE.Vector3(Math.cos(camAngleY),0,-Math.sin(camAngleY));
+  var moveDir=new THREE.Vector3();
+  moveDir.addScaledVector(camDir,dz);moveDir.addScaledVector(camRight,dx);
+  var moving=moveDir.length()>0;
+
+  // Cancel auto-walk on manual input
+  if(moving&&autoWalk){
+    autoWalk=false;
+    if(navTarget)navIndicator.textContent='🧭 '+navTarget.name+' (手动·点击恢复)';
+    navIndicator.onclick=function(){autoWalk=true;};
+  }
+
+  if(moving){
+    moveDir.normalize();
+    player.position.x+=moveDir.x*0.14;player.position.z+=moveDir.z*0.14;
+    player.rotation.y=Math.atan2(moveDir.x,moveDir.z);
+    walkA(player,time,10);
+  } else idleA(player,time);
+
+  // Auto-walk navigation
+  if(autoWalk&&navTarget){
+    var ndx=navTarget.x-player.position.x,ndz=navTarget.z-player.position.z;
+    var ndist=Math.sqrt(ndx*ndx+ndz*ndz);
+    if(ndist<3){notify('✅ 已到达 '+navTarget.name+'！');cancelNav();}
+    else{
+      var ndir=new THREE.Vector3(ndx,0,ndz).normalize();
+      player.position.x+=ndir.x*0.1;player.position.z+=ndir.z*0.1;
+      player.rotation.y=Math.atan2(ndir.x,ndir.z);
+      walkA(player,time,10);
+      navIndicator.textContent='🧭 '+navTarget.name+' · '+Math.round(ndist*10)+'m';
+      navIndicator.onclick=cancelNav;
+    }
+  }
+
+  // Clamp position
+  player.position.x=Math.max(-55,Math.min(55,player.position.x));
+  player.position.z=Math.max(-55,Math.min(55,player.position.z));
+
+  // Terrain height
+  var rc=new THREE.Raycaster(new THREE.Vector3(player.position.x,60,player.position.z),new THREE.Vector3(0,-1,0));
+  var hits=rc.intersectObject(mountain);
+  if(hits.length>0){
+    player.position.y=hits[0].point.y;
+    var alt=Math.floor(player.position.y*60);
+    document.getElementById('alt-text').textContent=alt+'m';
+    document.getElementById('alt-fill').style.height=Math.min(100,player.position.y/35*100)+'%';
+    var zoneEl=document.getElementById('cur-zone');
+    if(player.position.y<3)zoneEl.textContent='温泉景区 · 山脚';
+    else if(player.position.y<8)zoneEl.textContent='云谷寺 · 登山口';
+    else if(player.position.y<14)zoneEl.textContent='玉屏楼 · 迎客松';
+    else if(player.position.y<20)zoneEl.textContent='飞来石 · 半山';
+    else if(player.position.y<28)zoneEl.textContent='光明顶 · 峰顶';
+    else zoneEl.textContent='莲花峰 · 绝顶';
+  }
+
+  // Camera follow
+  var camX=player.position.x+Math.sin(camAngleY)*10;
+  var camZ=player.position.z+Math.cos(camAngleY)*10;
+  camera.position.lerp(new THREE.Vector3(camX,player.position.y+5,camZ),0.06);
+  camera.lookAt(player.position.x,player.position.y+1.5,player.position.z);
+
+  // Cloud sea animation
+  clouds.forEach(function(c){
+    c.mesh.position.x=c.baseX+Math.sin(time*c.speed*0.3+c.phase)*3;
+    c.mesh.position.z=c.baseZ+Math.cos(time*c.speed*0.2+c.phase)*2;
+    c.mesh.material.opacity=0.1+Math.sin(time*0.3+c.phase)*0.06;
+  });
+
+  // Steam animation
+  steamParticles.forEach(function(sp){
+    sp.mesh.position.y=sp.baseY+((time*sp.speed+sp.phase)%3);
+    sp.mesh.material.opacity=0.2-((time*sp.speed+sp.phase)%3)*0.06;
+    if(sp.mesh.position.y>3.5){sp.mesh.position.y=sp.baseY;sp.mesh.position.x=(Math.random()-0.5)*4;sp.mesh.position.z=15+(Math.random()-0.5)*4;}
+  });
+
+  // Flying rock animation
+  if(flyingRock&&flyingRock.userData.rock){
+    flyingRock.userData.rock.rotation.y=time*0.08;
+    flyingRock.userData.rock.position.y=3.2+Math.sin(time*0.8)*0.08;
+  }
+
+  // Stone fragments
+  stoneFragments.forEach(function(sf,i){
+    if(sf.collected)return;
+    var gem=stoneMeshes[i];
+    gem.rotation.y=time*2;
+    gem.position.y=sf.y+1+Math.sin(time*3+i)*0.15;
+    var dist=Math.sqrt((player.position.x-sf.x)**2+(player.position.z-sf.z)**2);
+    if(dist<2){
+      sf.collected=true;gem.visible=false;
+      stonesCollected++;
+      document.getElementById('stone-count').textContent=stonesCollected;
+      notify('💎 收集: '+sf.name+'!');
+      if(stonesCollected>=8){notify('🎉 集齐八景碎片！获得"黄山通"称号！');addStamp('🏆','黄山通');}
+    }
+  });
+
+  // POI proximity
+  nearPOI=null;
+  POIS.forEach(function(p){
+    var dist=Math.sqrt((player.position.x-p.x)**2+(player.position.z-p.z)**2);
+    if(dist<4)nearPOI=p;
+  });
+
+  // NPC proximity
+  nearNPC=null;
+  var ipEl=document.getElementById('interact-prompt');ipEl.style.display='none';
+  npcs.forEach(function(n){
+    var dist=player.position.distanceTo(n.group.position);
+    if(dist<3){
+      nearNPC=n;
+      var pos=new THREE.Vector3(n.group.position.x,n.group.position.y+3,n.group.position.z).project(camera);
+      if(pos.z<1){
+        var sx=(pos.x*0.5+0.5)*innerWidth,sy=(-pos.y*0.5+0.5)*innerHeight;
+        ipEl.style.display='block';ipEl.style.left=sx+'px';ipEl.style.top=(sy-10)+'px';
+        ipEl.querySelector('.ip-box').textContent='空格 与'+n.data.name+'对话';
+      }
+    }
+  });
+  // POI interact prompt
+  if(!nearNPC&&nearPOI){
+    var rc2=new THREE.Raycaster(new THREE.Vector3(nearPOI.x,60,nearPOI.z),new THREE.Vector3(0,-1,0));
+    var h2=rc2.intersectObject(mountain);
+    var poiY=h2.length>0?h2[0].point.y+3:5;
+    var pos2=new THREE.Vector3(nearPOI.x,poiY,nearPOI.z).project(camera);
+    if(pos2.z<1){
+      var sx2=(pos2.x*0.5+0.5)*innerWidth,sy2=(-pos2.y*0.5+0.5)*innerHeight;
+      ipEl.style.display='block';ipEl.style.left=sx2+'px';ipEl.style.top=(sy2-10)+'px';
+      ipEl.querySelector('.ip-box').textContent='空格 探索'+nearPOI.name;
+    }
+  }
+
+  // POI labels
+  var plEl=document.getElementById('poi-labels');plEl.innerHTML='';
+  POIS.forEach(function(p){
+    var dist=Math.sqrt((player.position.x-p.x)**2+(player.position.z-p.z)**2);
+    if(dist>30)return;
+    var rc3=new THREE.Raycaster(new THREE.Vector3(p.x,60,p.z),new THREE.Vector3(0,-1,0));
+    var h3=rc3.intersectObject(mountain);
+    var py=h3.length>0?h3[0].point.y+2:3;
+    var pos3=new THREE.Vector3(p.x,py,p.z).project(camera);
+    if(pos3.z>1)return;
+    var sx3=(pos3.x*0.5+0.5)*innerWidth,sy3=(-pos3.y*0.5+0.5)*innerHeight;
+    var div=document.createElement('div');div.className='poi-label';
+    div.style.left=sx3+'px';div.style.top=sy3+'px';
+    div.innerHTML='<div class="pl-name">'+p.icon+' '+p.name+'</div><div class="pl-tag">'+p.tag+'</div>';
+    plEl.appendChild(div);
+  });
+
+  // NPC labels
+  var nlEl=document.getElementById('npc-labels');nlEl.innerHTML='';
+  npcs.forEach(function(n){
+    var dist=player.position.distanceTo(n.group.position);
+    if(dist>20)return;
+    var pos4=new THREE.Vector3(n.group.position.x,n.group.position.y+2.8,n.group.position.z).project(camera);
+    if(pos4.z>1)return;
+    var sx4=(pos4.x*0.5+0.5)*innerWidth,sy4=(-pos4.y*0.5+0.5)*innerHeight;
+    var div2=document.createElement('div');div2.className='npc-label';
+    div2.style.left=sx4+'px';div2.style.top=sy4+'px';
+    div2.innerHTML='<div class="nl-name">'+n.data.name+'</div><div class="nl-tag">'+n.data.tag+'</div>';
+    nlEl.appendChild(div2);
+  });
+
+  drawMinimap();
+  renderer.render(scene,camera);
+}
+animate();
+setTimeout(function(){document.getElementById('loading').classList.add('hide');},1000);
+</script>
+</body>
+</html>

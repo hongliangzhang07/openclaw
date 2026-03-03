@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>2.5D 视差画廊 · 时间裂隙·上海</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { background: #0a0a12; overflow: hidden; height: 100vh; cursor: crosshair; font-family: 'Noto Serif SC', serif; }
+.scene-container {
+  position: relative; width: 100vw; height: 100vh;
+  display: flex; align-items: center; justify-content: center;
+  perspective: 1000px;
+}
+.parallax-layer {
+  position: absolute; width: 110%; height: 110%;
+  background-size: cover; background-position: center;
+  transition: transform 0.1s ease-out;
+  will-change: transform;
+}
+.layer-far { z-index: 1; filter: blur(1.5px) brightness(0.7); }
+.layer-mid { z-index: 2; filter: brightness(0.85); }
+.layer-near { z-index: 3; }
+.layer-depth { z-index: 0; mix-blend-mode: multiply; opacity: 0; transition: opacity 0.5s; }
+.layer-depth.show { opacity: 0.6; }
+.vignette {
+  position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+  background: radial-gradient(ellipse at center, transparent 50%, rgba(0,0,10,0.7) 100%);
+  z-index: 10; pointer-events: none;
+}
+.fog {
+  position: fixed; top: 0; left: 0; width: 200%; height: 100%;
+  z-index: 5; pointer-events: none; opacity: 0.15;
+  background: linear-gradient(90deg, transparent 0%, rgba(180,200,220,0.3) 25%, transparent 50%, rgba(180,200,220,0.2) 75%, transparent 100%);
+  animation: fogDrift 20s linear infinite;
+}
+@keyframes fogDrift { from { transform: translateX(-50%); } to { transform: translateX(0%); } }
+</style>
+</head>
+<body>
+<div class="scene-container" id="scene">
+  <div class="parallax-layer layer-far" id="layerFar"></div>
+  <div class="parallax-layer layer-mid" id="layerMid"></div>
+  <div class="parallax-layer layer-near" id="layerNear"></div>
+  <div class="parallax-layer layer-depth" id="layerDepth"></div>
+</div>
+<div class="fog" id="fogEl"></div>
+<div class="vignette"></div>
+<canvas id="particles" style="position:fixed;top:0;left:0;width:100%;height:100%;z-index:6;pointer-events:none;"></canvas>
+
+<div id="titleOverlay" style="position:fixed;top:30px;left:50%;transform:translateX(-50%);z-index:20;text-align:center;color:#c8d8f0;text-shadow:0 0 20px rgba(100,150,255,0.5);">
+  <h1 id="sceneTitle" style="font-size:28px;font-weight:300;letter-spacing:8px;">外 滩 大 街</h1>
+  <p style="font-size:14px;opacity:0.6;margin-top:8px;letter-spacing:3px;">2.5D 视差画廊 · 鼠标移动体验深度</p>
+</div>
+
+<div style="position:fixed;top:30px;right:30px;z-index:20;color:#8ab4f8;font-size:13px;opacity:0.7;font-family:monospace;" id="depthInfo">
+  视差强度: 30px<br>图层: 3
+</div>
+
+<!-- Scene selector -->
+<div id="sceneSelector" style="position:fixed;top:50%;right:20px;transform:translateY(-50%);z-index:20;display:flex;flex-direction:column;gap:8px;"></div>
+
+<!-- Bottom controls -->
+<div style="position:fixed;bottom:20px;left:50%;transform:translateX(-50%);z-index:20;display:flex;gap:12px;" id="controls"></div>
+
+<script>
+const basePath = 'img/parallax/';
+const scenes = [
+  { id: 'bund_street', name: '外 滩 大 街', sub: '繁华的十里洋场', color: '#c8d8f0' },
+  { id: 'institute', name: '远 东 研 究 所', sub: '方伯教授的物理实验室', color: '#a8c8a0' },
+  { id: 'ballroom', name: '百 乐 门', sub: '上海最奢华的舞厅', color: '#f0d8a8' },
+  { id: 'alley', name: '法 租 界 小 巷', sub: '神秘的时间裂隙出现之地', color: '#a0b8f0' },
+  { id: 'wukang', name: '武 康 路', sub: '终章 · 最终抉择之地', color: '#d0a8f0' },
+  { id: 'secret_lab', name: '秘 密 实 验 室', sub: 'K先生的时间共振装置', color: '#80d0f0' }
+];
+
+let currentScene = 0;
+const layerFar = document.getElementById('layerFar');
+const layerMid = document.getElementById('layerMid');
+const layerNear = document.getElementById('layerNear');
+const layerDepth = document.getElementById('layerDepth');
+const sceneTitle = document.getElementById('sceneTitle');
+const fogEl = document.getElementById('fogEl');
+
+// State
+const strengths = [10, 30, 60];
+const strengthLabels = ['弱', '强', '超强'];
+let strengthIdx = 1;
+let autoMode = false;
+let autoAngle = 0;
+let fogOn = true;
+let depthOn = false;
+
+function loadScene(idx) {
+  currentScene = idx;
+  const s = scenes[idx];
+  // Fade out
+  const container = document.getElementById('scene');
+  container.style.transition = 'opacity 0.4s';
+  container.style.opacity = '0';
+  setTimeout(() => {
+    layerFar.style.backgroundImage = `url(${basePath}${s.id}_far.png)`;
+    layerMid.style.backgroundImage = `url(${basePath}${s.id}_mid.png)`;
+    layerNear.style.backgroundImage = `url(${basePath}${s.id}_near.png)`;
+    layerDepth.style.backgroundImage = `url(${basePath}${s.id}_depth.png)`;
+    sceneTitle.textContent = s.name;
+    sceneTitle.style.color = s.color;
+    document.querySelector('#titleOverlay p').textContent = s.sub;
+    container.style.opacity = '1';
+    // Update selector
+    document.querySelectorAll('.scene-dot').forEach((d, i) => {
+      d.style.background = i === idx ? 'rgba(100,150,255,0.9)' : 'rgba(40,60,100,0.6)';
+      d.style.transform = i === idx ? 'scale(1.2)' : 'scale(1)';
+    });
+  }, 400);
+}
+
+// Build scene selector dots
+const selectorEl = document.getElementById('sceneSelector');
+scenes.forEach((s, i) => {
+  const dot = document.createElement('div');
+  dot.className = 'scene-dot';
+  dot.title = s.name.replace(/ /g, '');
+  dot.style.cssText = `width:12px;height:12px;border-radius:50%;border:1px solid rgba(100,150,255,0.5);cursor:pointer;transition:all 0.3s;background:${i===0?'rgba(100,150,255,0.9)':'rgba(40,60,100,0.6)'};`;
+  dot.onclick = () => loadScene(i);
+  selectorEl.appendChild(dot);
+});
+
+// Build controls
+const controlsDef = [
+  { id: 'btnStrength', text: '视差: 强', fn: 'cycleStrength' },
+  { id: 'btnDepth', text: '显示深度图', fn: 'toggleDepth' },
+  { id: 'btnFog', text: '雾气: 开', fn: 'toggleFog', active: true },
+  { id: 'btnAuto', text: '自动漫游', fn: 'toggleAuto' },
+  { id: 'btnPrev', text: '◀ 上一景', fn: 'prevScene' },
+  { id: 'btnNext', text: '下一景 ▶', fn: 'nextScene' }
+];
+const ctrlEl = document.getElementById('controls');
+const btnStyle = `background:rgba(20,30,60,0.8);color:#8ab4f8;border:1px solid rgba(100,150,255,0.3);padding:8px 16px;border-radius:20px;cursor:pointer;font-size:13px;backdrop-filter:blur(10px);transition:all 0.3s;`;
+controlsDef.forEach(c => {
+  const btn = document.createElement('button');
+  btn.id = c.id; btn.textContent = c.text;
+  btn.style.cssText = btnStyle;
+  if (c.active) btn.style.borderColor = '#8ab4f8';
+  btn.onclick = () => window[c.fn]();
+  ctrlEl.appendChild(btn);
+});
+
+function cycleStrength() {
+  strengthIdx = (strengthIdx + 1) % strengths.length;
+  document.getElementById('btnStrength').textContent = `视差: ${strengthLabels[strengthIdx]}`;
+  document.getElementById('depthInfo').innerHTML = `视差强度: ${strengths[strengthIdx]}px<br>图层: 3`;
+}
+function toggleDepth() {
+  depthOn = !depthOn;
+  layerDepth.classList.toggle('show');
+  document.getElementById('btnDepth').textContent = depthOn ? '隐藏深度图' : '显示深度图';
+}
+function toggleFog() {
+  fogOn = !fogOn;
+  fogEl.style.opacity = fogOn ? 0.15 : 0;
+  document.getElementById('btnFog').textContent = `雾气: ${fogOn ? '开' : '关'}`;
+}
+function toggleAuto() {
+  autoMode = !autoMode;
+  document.getElementById('btnAuto').textContent = autoMode ? '停止漫游' : '自动漫游';
+}
+function prevScene() { loadScene((currentScene - 1 + scenes.length) % scenes.length); }
+function nextScene() { loadScene((currentScene + 1) % scenes.length); }
+
+// Keyboard nav
+document.addEventListener('keydown', e => {
+  if (e.key === 'ArrowLeft' || e.key === 'a') prevScene();
+  if (e.key === 'ArrowRight' || e.key === 'd') nextScene();
+});
+
+function applyParallax(nx, ny) {
+  const s = strengths[strengthIdx];
+  layerFar.style.transform = `translate(${nx*s*0.3}px, ${ny*s*0.3}px) scale(1.05)`;
+  layerMid.style.transform = `translate(${nx*s*0.6}px, ${ny*s*0.6}px) scale(1.08)`;
+  layerNear.style.transform = `translate(${nx*s}px, ${ny*s}px) scale(1.12)`;
+  layerDepth.style.transform = layerNear.style.transform;
+}
+
+document.addEventListener('mousemove', e => {
+  if (autoMode) return;
+  const nx = (e.clientX / window.innerWidth - 0.5) * 2;
+  const ny = (e.clientY / window.innerHeight - 0.5) * 2;
+  applyParallax(nx, ny);
+});
+document.addEventListener('touchmove', e => {
+  if (autoMode) return;
+  const t = e.touches[0];
+  applyParallax((t.clientX/window.innerWidth-0.5)*2, (t.clientY/window.innerHeight-0.5)*2);
+});
+
+function autoRoam() {
+  if (autoMode) {
+    autoAngle += 0.008;
+    applyParallax(Math.sin(autoAngle)*0.6, Math.cos(autoAngle*0.7)*0.3);
+  }
+  requestAnimationFrame(autoRoam);
+}
+autoRoam();
+
+// Particles
+const canvas = document.getElementById('particles');
+const ctx = canvas.getContext('2d');
+canvas.width = window.innerWidth; canvas.height = window.innerHeight;
+window.addEventListener('resize', () => { canvas.width = window.innerWidth; canvas.height = window.innerHeight; });
+const pts = Array.from({length:40}, () => ({
+  x: Math.random()*canvas.width, y: Math.random()*canvas.height,
+  r: Math.random()*2+1, vx: (Math.random()-0.5)*0.3, vy: -Math.random()*0.5-0.1,
+  a: Math.random()*0.4+0.1
+}));
+function drawParticles() {
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  for (const p of pts) {
+    p.x += p.vx; p.y += p.vy;
+    if (p.y < -10) { p.y = canvas.height+10; p.x = Math.random()*canvas.width; }
+    if (p.x < -10) p.x = canvas.width+10;
+    if (p.x > canvas.width+10) p.x = -10;
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI*2);
+    ctx.fillStyle = `rgba(140,180,255,${p.a})`; ctx.fill();
+  }
+  requestAnimationFrame(drawParticles);
+}
+drawParticles();
+
+// Load first scene
+loadScene(0);
+</script>
+</body>
+</html>

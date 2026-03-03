@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>豫园 · 明代古典园林</title>
+<script src="../../../assets/js/three.min.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+body{overflow:hidden;background:#000;font-family:'Noto Serif SC',serif;color:#faf8f5;touch-action:none;}
+canvas{display:block;touch-action:none;}
+#loading{position:fixed;inset:0;background:linear-gradient(135deg,#1a2a1a,#0d1a0d);z-index:1000;display:flex;align-items:center;justify-content:center;flex-direction:column;transition:opacity 1s;}
+#loading.hide{opacity:0;pointer-events:none;}
+#loading h1{font-size:1.8rem;letter-spacing:8px;color:#88cc66;}
+#loading p{color:#6a9a4a;letter-spacing:4px;font-size:0.8rem;margin:6px 0 20px;}
+.loader{width:30px;height:30px;border:2px solid rgba(100,200,80,0.2);border-top-color:#88cc66;border-radius:50%;animation:spin 1s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg);}}
+.top-bar{position:fixed;top:0;left:0;right:0;padding:8px 12px;z-index:20;display:flex;align-items:center;}
+.loc-badge{display:flex;align-items:center;gap:8px;background:rgba(0,0,0,0.6);padding:6px 12px;border-radius:8px;}
+.loc-badge h2{font-size:0.9rem;color:#88cc66;margin:0;}
+.loc-badge .sn{font-size:0.65rem;color:#6a9a4a;}
+.back{background:rgba(100,200,80,0.15);border:1px solid rgba(100,200,80,0.3);color:#88cc66;padding:4px 10px;border-radius:6px;cursor:pointer;font-size:0.7rem;}
+.hint-bar{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);font-size:0.7rem;color:#6a9a4a;letter-spacing:2px;background:rgba(0,0,0,0.5);padding:5px 14px;border-radius:10px;}
+.m-pad{position:fixed;bottom:40px;left:24px;z-index:25;display:none;pointer-events:auto;}
+.joy-base{width:120px;height:120px;border-radius:50%;background:rgba(0,0,0,0.25);border:2px solid rgba(100,200,80,0.2);position:relative;touch-action:none;}
+.joy-stick{width:50px;height:50px;border-radius:50%;background:rgba(100,200,80,0.35);border:2px solid rgba(100,200,80,0.5);position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);pointer-events:none;}
+.m-act{position:fixed;bottom:50px;right:20px;z-index:25;display:none;pointer-events:auto;}
+.m-act button{width:52px;height:52px;border-radius:50%;background:rgba(100,200,80,0.2);border:2px solid rgba(100,200,80,0.4);color:#88cc66;font-size:0.6rem;font-weight:700;cursor:pointer;font-family:inherit;}
+.m-act button:active{background:rgba(100,200,80,0.5);transform:scale(0.95);}
+@media(max-width:768px){.m-pad,.m-act{display:block !important;}.hint-bar{display:none;}}
+.notif{position:fixed;top:50px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,0.7);padding:8px 20px;border-radius:6px;font-size:0.8rem;z-index:60;color:#88cc66;animation:nIn 0.3s ease,nOut 0.3s ease 2.5s forwards;}
+@keyframes nIn{from{opacity:0;transform:translateX(-50%) translateY(-10px);}}
+@keyframes nOut{to{opacity:0;transform:translateX(-50%) translateY(-10px);}}
+#dlg-box{display:none;position:fixed;bottom:60px;left:50%;transform:translateX(-50%);width:90%;max-width:500px;background:rgba(10,20,10,0.92);border:1px solid rgba(100,200,80,0.3);border-radius:12px;padding:14px;z-index:30;}
+#dlg-name{color:#88cc66;font-size:13px;margin-bottom:6px;}
+#dlg-text{color:#eee;font-size:13px;line-height:1.6;}
+#dlg-opts{margin-top:8px;}
+#dlg-opts button{display:block;width:100%;margin:3px 0;padding:6px;background:rgba(100,200,80,0.1);border:1px solid rgba(100,200,80,0.2);color:#88cc66;border-radius:4px;cursor:pointer;font-size:12px;text-align:left;}
+#dlg-opts button:hover{background:rgba(100,200,80,0.2);}
+</style>
+</head>
+<body>
+<div id="loading"><h1>豫 园</h1><p>明代古典园林 · 四百年历史</p><div class="loader"></div></div>
+<div class="top-bar">
+  <div class="loc-badge">
+    <button class="back" onclick="location.href='../../../cities/shanghai/index.html'">← 上海</button>
+    <div><h2>豫园</h2><div class="sn" id="cur-area">入口</div></div>
+  </div>
+</div>
+<div class="hint-bar">WASD移动 · 空格交互 · 鼠标拖拽视角</div>
+<div class="m-pad"><div class="joy-base" id="joy-base"><div class="joy-stick" id="joy-stick"></div></div></div>
+<div class="m-act"><button onclick="interact()">💬<br>交互</button></div>
+<div id="dlg-box"><div id="dlg-name"></div><div id="dlg-text"></div><div id="dlg-opts"></div></div>
+<script>
+// ============================================================
+// SCENE SETUP
+// ============================================================
+var scene = new THREE.Scene();
+scene.background = new THREE.Color(0x88aacc);
+scene.fog = new THREE.FogExp2(0x88aacc, 0.008);
+var camera = new THREE.PerspectiveCamera(55, innerWidth/innerHeight, 0.1, 300);
+camera.position.set(0, 5, 15);
+var renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+document.body.insertBefore(renderer.domElement, document.querySelector('.top-bar'));
+addEventListener('resize',function(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+
+// Lights
+scene.add(new THREE.AmbientLight(0xddeeff, 0.6));
+var sun = new THREE.DirectionalLight(0xfff5e0, 0.8);
+sun.position.set(10, 20, 10); sun.castShadow=true;
+sun.shadow.mapSize.set(1024,1024);
+sun.shadow.camera.left=-30;sun.shadow.camera.right=30;sun.shadow.camera.top=30;sun.shadow.camera.bottom=-30;
+scene.add(sun);
+
+// Sky dome
+var skyGeo = new THREE.SphereGeometry(150,16,16);
+var skyMat = new THREE.ShaderMaterial({
+  side:THREE.BackSide,
+  vertexShader:'varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
+  fragmentShader:'varying vec3 vP;void main(){float h=normalize(vP).y;vec3 c=mix(vec3(0.7,0.8,0.9),vec3(0.4,0.6,0.85),max(0.0,h));gl_FragColor=vec4(c,1.0);}'
+});
+scene.add(new THREE.Mesh(skyGeo,skyMat));
+
+// ============================================================
+// GROUND — 园林地面
+// ============================================================
+// 草地
+var grass = new THREE.Mesh(new THREE.PlaneGeometry(60,60), new THREE.MeshLambertMaterial({color:0x4a7a3a}));
+grass.rotation.x=-Math.PI/2; grass.receiveShadow=true; scene.add(grass);
+// 石板路
+function mkPath(x1,z1,x2,z2,w){
+  var dx=x2-x1,dz=z2-z1,len=Math.sqrt(dx*dx+dz*dz);
+  var p=new THREE.Mesh(new THREE.PlaneGeometry(w,len),new THREE.MeshLambertMaterial({color:0x999988}));
+  p.rotation.x=-Math.PI/2;p.rotation.z=-Math.atan2(dx,dz);
+  p.position.set((x1+x2)/2,0.02,(z1+z2)/2);p.receiveShadow=true;scene.add(p);
+}
+mkPath(0,20,0,-5,1.5); // 主路
+mkPath(0,-5,-12,-5,1.2); // 左分支到亭子
+mkPath(0,-5,10,-8,1.2); // 右分支到假山
+mkPath(0,-5,0,-18,1.2); // 到九曲桥
+
+// ============================================================
+// POND — 荷花池
+// ============================================================
+var pond = new THREE.Mesh(new THREE.CircleGeometry(8,24), new THREE.MeshStandardMaterial({color:0x2a5a6a,transparent:true,opacity:0.8,roughness:0.1,metalness:0.2}));
+pond.rotation.x=-Math.PI/2; pond.position.set(0,0.01,-18); scene.add(pond);
+// 荷叶
+for(var i=0;i<12;i++){
+  var angle=Math.random()*Math.PI*2, dist=2+Math.random()*5;
+  var leaf=new THREE.Mesh(new THREE.CircleGeometry(0.4+Math.random()*0.3,8),new THREE.MeshLambertMaterial({color:0x3a8a3a,side:THREE.DoubleSide}));
+  leaf.rotation.x=-Math.PI/2+Math.random()*0.1;
+  leaf.position.set(Math.cos(angle)*dist,0.05,-18+Math.sin(angle)*dist);
+  scene.add(leaf);
+}
+// 荷花
+for(var i=0;i<6;i++){
+  var angle=Math.random()*Math.PI*2, dist=2+Math.random()*4;
+  var g=new THREE.Group();
+  var stem=new THREE.Mesh(new THREE.CylinderGeometry(0.02,0.02,0.5),new THREE.MeshLambertMaterial({color:0x4a8a3a}));
+  stem.position.y=0.25; g.add(stem);
+  // Petals
+  for(var p=0;p<6;p++){
+    var pa=p/6*Math.PI*2;
+    var petal=new THREE.Mesh(new THREE.SphereGeometry(0.12,6,6),new THREE.MeshLambertMaterial({color:0xff88aa}));
+    petal.scale.set(1,0.3,0.5);
+    petal.position.set(Math.cos(pa)*0.12,0.5,Math.sin(pa)*0.12);
+    petal.rotation.z=pa; g.add(petal);
+  }
+  var center=new THREE.Mesh(new THREE.SphereGeometry(0.06,6,6),new THREE.MeshLambertMaterial({color:0xffdd44}));
+  center.position.y=0.52; g.add(center);
+  g.position.set(Math.cos(angle)*dist,0.02,-18+Math.sin(angle)*dist);
+  scene.add(g);
+}
+
+// ============================================================
+// ZIGZAG BRIDGE — 九曲桥
+// ============================================================
+(function(){
+  var pts=[[0,-10],[1.5,-11],[-1,-13],[1.5,-15],[0,-17]];
+  var bridgeMat=new THREE.MeshLambertMaterial({color:0xccbbaa});
+  var railMat=new THREE.MeshLambertMaterial({color:0xaa3333});
+  for(var i=0;i<pts.length-1;i++){
+    var ax=pts[i][0],az=pts[i][1],bx=pts[i+1][0],bz=pts[i+1][1];
+    var dx=bx-ax,dz=bz-az,len=Math.sqrt(dx*dx+dz*dz);
+    var seg=new THREE.Mesh(new THREE.BoxGeometry(1.2,0.15,len),bridgeMat);
+    seg.position.set((ax+bx)/2,0.3,(az+bz)/2);
+    seg.rotation.y=-Math.atan2(dx,dz); seg.castShadow=true; scene.add(seg);
+    // Railings
+    [-0.55,0.55].forEach(function(s){
+      var rail=new THREE.Mesh(new THREE.BoxGeometry(0.06,0.5,len),railMat);
+      rail.position.set((ax+bx)/2+s*Math.cos(Math.atan2(dx,dz)),0.55,(az+bz)/2+s*Math.sin(Math.atan2(dx,dz)));
+      rail.rotation.y=-Math.atan2(dx,dz); scene.add(rail);
+    });
+  }
+})();
+
+// ============================================================
+// PAVILION — 湖心亭
+// ============================================================
+(function(){
+  var g=new THREE.Group();
+  // 基座
+  var base=new THREE.Mesh(new THREE.CylinderGeometry(2.5,2.8,0.5,6),new THREE.MeshLambertMaterial({color:0xccbbaa}));
+  base.position.y=0.25; g.add(base);
+  // 柱子
+  for(var i=0;i<6;i++){
+    var a=i/6*Math.PI*2;
+    var col=new THREE.Mesh(new THREE.CylinderGeometry(0.1,0.1,3,8),new THREE.MeshLambertMaterial({color:0xaa3333}));
+    col.position.set(Math.cos(a)*2,2,Math.sin(a)*2); g.add(col);
+  }
+  // 屋顶
+  var roof=new THREE.Mesh(new THREE.ConeGeometry(3.2,1.5,6),new THREE.MeshLambertMaterial({color:0x444444}));
+  roof.position.y=4.2; g.add(roof);
+  var roofTip=new THREE.Mesh(new THREE.SphereGeometry(0.15,8,8),new THREE.MeshLambertMaterial({color:0xffd700}));
+  roofTip.position.y=5; g.add(roofTip);
+  // 翘角
+  for(var i=0;i<6;i++){
+    var a=i/6*Math.PI*2+Math.PI/6;
+    var tip=new THREE.Mesh(new THREE.ConeGeometry(0.08,0.4,4),new THREE.MeshLambertMaterial({color:0x444444}));
+    tip.position.set(Math.cos(a)*3,3.8,Math.sin(a)*3);
+    tip.rotation.z=0.5*Math.cos(a); tip.rotation.x=0.5*Math.sin(a);
+    g.add(tip);
+  }
+  g.position.set(-12,-0.2,-5);
+  scene.add(g);
+})();
+
+// ============================================================
+// ROCKERY — 假山 (大假山)
+// ============================================================
+(function(){
+  var rockMat=new THREE.MeshLambertMaterial({color:0x6a6a5a});
+  var rocks=[
+    {x:10,z:-8,r:2.5,h:4},{x:11.5,z:-7,r:1.5,h:3},{x:9,z:-9.5,r:1.8,h:3.5},
+    {x:12,z:-9,r:1,h:2.5},{x:8.5,z:-7.5,r:1.2,h:2}
+  ];
+  rocks.forEach(function(r){
+    var rock=new THREE.Mesh(new THREE.DodecahedronGeometry(r.r,0),rockMat);
+    rock.position.set(r.x,r.h*0.4,r.z);
+    rock.scale.y=r.h/r.r*0.5;
+    rock.rotation.set(Math.random(),Math.random(),Math.random());
+    rock.castShadow=true; scene.add(rock);
+  });
+})();
+
+// ============================================================
+// GARDEN WALLS — 龙墙
+// ============================================================
+(function(){
+  var wallMat=new THREE.MeshLambertMaterial({color:0xeeeedd});
+  var topMat=new THREE.MeshLambertMaterial({color:0x555555});
+  // 围墙
+  [{x:-25,z:0,w:0.3,d:50},{x:25,z:0,w:0.3,d:50},{x:0,z:25,w:50,d:0.3},{x:0,z:-28,w:50,d:0.3}].forEach(function(w){
+    var wall=new THREE.Mesh(new THREE.BoxGeometry(w.w,3,w.d),wallMat);
+    wall.position.set(w.x,1.5,w.z); wall.castShadow=true; scene.add(wall);
+    var cap=new THREE.Mesh(new THREE.BoxGeometry(w.w+0.1,0.15,w.d+0.1),topMat);
+    cap.position.set(w.x,3.05,w.z); scene.add(cap);
+  });
+})();
+
+// ============================================================
+// TREES — 古树
+// ============================================================
+function mkTree(x,z,h,crownR){
+  var trunk=new THREE.Mesh(new THREE.CylinderGeometry(0.15,0.2,h,6),new THREE.MeshLambertMaterial({color:0x5a4a3a}));
+  trunk.position.set(x,h/2,z); trunk.castShadow=true; scene.add(trunk);
+  var crown=new THREE.Mesh(new THREE.SphereGeometry(crownR,8,8),new THREE.MeshLambertMaterial({color:0x2a6a2a}));
+  crown.position.set(x,h+crownR*0.5,z); crown.castShadow=true; scene.add(crown);
+}
+mkTree(5,5,3,1.5); mkTree(-8,8,4,2); mkTree(15,3,3.5,1.8);
+mkTree(-15,10,3,1.2); mkTree(8,15,4,2); mkTree(-5,-3,3.5,1.5);
+mkTree(18,-3,3,1.3); mkTree(-18,-8,4,1.8); mkTree(3,18,3,1.4);
+// ============================================================
+// NPC
+// ============================================================
+function mkSimpleChar(x,z,skinC,hairC,shirtC,pantsC,s){
+  var g=new THREE.Group();
+  var head=new THREE.Mesh(new THREE.SphereGeometry(0.22*s,8,8),new THREE.MeshLambertMaterial({color:skinC}));
+  head.position.y=1.7*s; g.add(head);
+  var hair=new THREE.Mesh(new THREE.SphereGeometry(0.23*s,8,8),new THREE.MeshLambertMaterial({color:hairC}));
+  hair.position.y=1.78*s; hair.scale.set(1,0.6,1); g.add(hair);
+  var body=new THREE.Mesh(new THREE.BoxGeometry(0.35*s,0.5*s,0.2*s),new THREE.MeshLambertMaterial({color:shirtC}));
+  body.position.y=1.3*s; g.add(body);
+  [-0.08,0.08].forEach(function(ox){
+    var leg=new THREE.Mesh(new THREE.BoxGeometry(0.12*s,0.5*s,0.12*s),new THREE.MeshLambertMaterial({color:pantsC}));
+    leg.position.set(ox*s,0.7*s,0); g.add(leg);
+  });
+  g.position.set(x,0,z); g.castShadow=true; scene.add(g);
+  return g;
+}
+
+var NPCS = [
+  {name:'陈老伯', role:'园林守护人', x:-1, z:5, skin:0xdeb887, hair:0x888888, shirt:0x556644, pants:0x333322, scale:1,
+   dialogue:[
+     {text:'欢迎来到豫园！这座园林始建于明嘉靖年间，已有四百多年历史。是江南古典园林的瑰宝。', opts:[
+       {text:'豫园有什么看点？', next:1},
+       {text:'为什么叫"豫园"？', next:2},
+       {text:'谢谢', next:-1}
+     ]},
+     {text:'必看三绝：大假山——江南园林中最古老最精美的黄石假山；九曲桥——走九曲桥能驱邪避灾；还有湖心亭——上海最古老的茶楼。', opts:[
+       {text:'大假山在哪？', next:3},
+       {text:'九曲桥有什么讲究？', next:4}
+     ]},
+     {text:'"豫"是安泰、平安的意思。当年潘允端建这座园林，是为了让父亲潘恩安享晚年，取名"豫悦老亲"。', opts:[{text:'真是孝心', next:-1}]},
+     {text:'大假山就在东边，由明代叠石名家张南阳设计。用了两千吨黄石堆叠而成，高约14米，是400年前的原物！', opts:[{text:'去看看', next:-1}]},
+     {text:'九曲桥有九个弯，据说鬼怪只能走直线，走九曲桥就能把邪气甩掉。每年元宵节这里还有灯会，特别热闹。', opts:[{text:'有意思', next:-1}]}
+   ]},
+  {name:'茶艺师小林', role:'湖心亭茶楼', x:-12, z:-5, skin:0xf5c5a3, hair:0x222222, shirt:0xeeddcc, pants:0x554433, scale:0.95,
+   dialogue:[
+     {text:'来湖心亭喝杯茶吧！这是上海最古老的茶楼，开业于清乾隆年间，快三百年了。', opts:[
+       {text:'有什么好茶？', next:1},
+       {text:'这里来过什么名人？', next:2},
+       {text:'不了谢谢', next:-1}
+     ]},
+     {text:'推荐我们的招牌——碧螺春配桂花糕。碧螺春产自太湖洞庭山，入口清甜回甘。配上现做的桂花糕，绝了。', opts:[{text:'来一份！', next:3}]},
+     {text:'1986年英国女王伊丽莎白二世来上海，专门到湖心亭喝茶。克林顿、基辛格也来过。这里是外国元首访沪的必到之处。', opts:[{text:'厉害', next:-1}]},
+     {text:'好嘞！碧螺春一壶，桂花糕一碟。请坐，慢慢品。*递上茶具*', opts:[{text:'谢谢，真香', next:-1}]}
+   ]},
+  {name:'画师老周', role:'写生画家', x:8, z:-6, skin:0xf5c5a3, hair:0x444444, shirt:0xffffff, pants:0x334455, scale:1,
+   dialogue:[
+     {text:'*正在写生* 你看这假山的纹理，每一块石头都是天然形成的。我画了三十年豫园，每次来都有新发现。', opts:[
+       {text:'假山有什么特别？', next:1},
+       {text:'能看看您的画吗？', next:2},
+       {text:'不打扰了', next:-1}
+     ]},
+     {text:'这座大假山是张南阳的杰作。他用"绝壁、洞壑、峭崖、悬崖"四种手法，把两千吨黄石堆成了一座微缩的山水世界。山上有小径可以攀登，山顶能俯瞰整个豫园。', opts:[{text:'太精妙了', next:-1}]},
+     {text:'*展示画作* 这是我画的四季豫园——春天的玉兰、夏天的荷花、秋天的桂花、冬天的腊梅。豫园四季都美，但我最爱雨天，烟雨朦胧中的亭台楼阁最有意境。', opts:[{text:'画得真好', next:-1}]}
+   ]}
+];
+NPCS.forEach(function(n){ n.mesh=mkSimpleChar(n.x,n.z,n.skin,n.hair,n.shirt,n.pants,n.scale); });
+
+// ============================================================
+// COLLECTIBLES & MINI-GAMES
+// ============================================================
+var score=0, inventory=[], collected={};
+var invEl=document.createElement('div');
+invEl.style.cssText='position:fixed;top:8px;right:10px;background:rgba(0,0,0,0.6);padding:6px 12px;border-radius:8px;font-size:12px;z-index:20;border:1px solid rgba(100,200,80,0.3);';
+invEl.innerHTML='🌸 <span id="score-val">0</span>分 | 🎒 <span id="inv-val">空</span>';
+document.body.appendChild(invEl);
+function updateInvUI(){
+  document.getElementById('score-val').textContent=score;
+  document.getElementById('inv-val').textContent=inventory.length?inventory.join(' '):'空';
+}
+
+// 荷花收集点
+var COLLECTIBLES=[
+  {id:'lotus1',emoji:'🪷',name:'粉荷',x:2,z:-16,collected:false},
+  {id:'lotus2',emoji:'🪷',name:'白荷',x:-3,z:-20,collected:false},
+  {id:'lotus3',emoji:'🪷',name:'红荷',x:1,z:-22,collected:false},
+  {id:'stone1',emoji:'🪨',name:'太湖石',x:12,z:-7,collected:false},
+  {id:'stone2',emoji:'🪨',name:'灵璧石',x:9,z:-10,collected:false},
+  {id:'leaf1',emoji:'🍃',name:'古银杏叶',x:5,z:5,collected:false},
+  {id:'leaf2',emoji:'🍃',name:'桂花枝',x:-8,z:8,collected:false},
+];
+// 收集物3D标记（发光球）
+COLLECTIBLES.forEach(function(c){
+  var glow=new THREE.Mesh(new THREE.SphereGeometry(0.25,8,8),new THREE.MeshBasicMaterial({color:0xffdd44,transparent:true,opacity:0.6}));
+  glow.position.set(c.x,1,c.z);
+  scene.add(glow);
+  c.marker=glow;
+});
+
+var gameUI=document.createElement('div');
+gameUI.id='game-ui';
+gameUI.style.cssText='display:none;position:fixed;inset:0;background:rgba(0,0,0,0.85);z-index:50;flex-direction:column;align-items:center;justify-content:center;';
+document.body.appendChild(gameUI);
+
+// --- 1. 茶道小游戏（泡茶步骤排序）---
+var teaSteps=['烫杯','投茶','注水','闷泡','出汤','品茗'];
+function startTeaGame(){
+  var shuffled=teaSteps.slice().sort(function(){return Math.random()-0.5;});
+  var selected=[];
+  function renderTea(){
+    var html='<div style="color:#88cc66;font-size:18px;margin-bottom:8px;">🍵 茶道排序</div>';
+    html+='<div style="color:#aaa;font-size:12px;margin-bottom:12px;">按正确顺序点击泡茶步骤</div>';
+    html+='<div style="color:#ffd700;font-size:13px;margin-bottom:10px;">已选: '+(selected.length?selected.join(' → '):'...')+'</div>';
+    html+='<div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-bottom:16px;">';
+    shuffled.forEach(function(s){
+      var done=selected.includes(s);
+      html+='<button onclick="teaPick(\''+s+'\')" style="padding:10px 16px;font-size:14px;background:'+(done?'#333':'rgba(100,200,80,0.15)')+';border:1px solid '+(done?'#555':'rgba(100,200,80,0.3)')+';color:'+(done?'#666':'#fff')+';border-radius:6px;cursor:'+(done?'not-allowed':'pointer')+';" '+(done?'disabled':'')+'>'+s+'</button>';
+    });
+    html+='</div>';
+    html+='<button onclick="closeGame()" style="padding:6px 16px;background:#5a3a3a;border:none;color:#fff;border-radius:4px;cursor:pointer;font-size:12px;">放弃</button>';
+    gameUI.innerHTML=html;
+    gameUI.style.display='flex';
+  }
+  window.teaPick=function(step){
+    selected.push(step);
+    if(selected.length===teaSteps.length){
+      var correct=true;
+      for(var i=0;i<teaSteps.length;i++){if(selected[i]!==teaSteps[i])correct=false;}
+      if(correct){
+        score+=80;
+        if(!inventory.includes('🍵'))inventory.push('🍵');
+        updateInvUI();
+        gameUI.innerHTML='<div style="color:#00ff88;font-size:18px;">🎉 完美泡茶！</div><div style="color:#ffd700;margin:8px;">+80分 · 获得 🍵 茶道徽章</div><button onclick="closeGame()" style="margin-top:12px;padding:8px 20px;background:#88cc66;color:#333;border:none;border-radius:6px;cursor:pointer;">返回</button>';
+      } else {
+        score+=20;updateInvUI();
+        gameUI.innerHTML='<div style="color:#ffaa33;font-size:18px;">顺序不太对...</div><div style="color:#aaa;margin:8px;">正确顺序: '+teaSteps.join(' → ')+'</div><div style="color:#ffd700;">+20分</div><button onclick="closeGame()" style="margin-top:12px;padding:8px 20px;background:#88cc66;color:#333;border:none;border-radius:6px;cursor:pointer;">返回</button>';
+      }
+      return;
+    }
+    renderTea();
+  };
+  renderTea();
+}
+
+// --- 2. 园林知识问答 ---
+var gardenQuiz=[
+  {q:'豫园建于哪个朝代？',a:['宋朝','明朝','清朝'],correct:1},
+  {q:'"豫"字是什么意思？',a:['愉快','安泰','富裕'],correct:1},
+  {q:'豫园的大假山用的是什么石头？',a:['太湖石','黄石','灵璧石'],correct:1},
+  {q:'九曲桥有几个弯？',a:['七个','九个','十一个'],correct:1},
+  {q:'湖心亭始建于哪个朝代？',a:['明朝','清朝','民国'],correct:1},
+  {q:'豫园是谁建造的？',a:['潘允端','张南阳','沈万三'],correct:0},
+];
+var gqIdx=0,gqCorrect=0;
+function startGardenQuiz(){
+  gqIdx=0;gqCorrect=0;showGQ();
+}
+function showGQ(){
+  if(gqIdx>=4){
+    var bonus=gqCorrect*25;score+=bonus;
+    if(gqCorrect>=3&&!inventory.includes('🏯'))inventory.push('🏯');
+    updateInvUI();
+    gameUI.innerHTML='<div style="color:#88cc66;font-size:18px;">📝 问答结束！</div><div style="color:#fff;margin:8px;">答对 '+gqCorrect+'/4</div><div style="color:#ffd700;">+'+bonus+'分'+(gqCorrect>=3?' · 获得 🏯 园林通徽章':'')+'</div><button onclick="closeGame()" style="margin-top:12px;padding:8px 20px;background:#88cc66;color:#333;border:none;border-radius:6px;cursor:pointer;">返回</button>';
+    return;
+  }
+  var q=gardenQuiz[gqIdx];
+  var html='<div style="color:#88cc66;font-size:14px;margin-bottom:6px;">📝 园林知识 ('+(gqIdx+1)+'/4)</div>';
+  html+='<div style="color:#fff;font-size:16px;margin-bottom:14px;">'+q.q+'</div>';
+  q.a.forEach(function(a,i){
+    html+='<button onclick="gqAns('+i+','+q.correct+')" style="display:block;width:240px;margin:4px auto;padding:8px;background:rgba(100,200,80,0.1);border:1px solid rgba(100,200,80,0.2);color:#fff;border-radius:6px;cursor:pointer;font-size:13px;">'+a+'</button>';
+  });
+  gameUI.innerHTML=html;gameUI.style.display='flex';
+}
+window.gqAns=function(idx,correct){
+  gqIdx++;
+  if(idx===correct){gqCorrect++;notify('✅ 正确！');}
+  else notify('❌ 答案是: '+gardenQuiz[gqIdx-1].a[correct]);
+  setTimeout(showGQ,800);
+};
+window.closeGame=function(){gameUI.style.display='none';};
+
+// Update NPC dialogues to trigger games
+NPCS[1].dialogue[0].opts.push({text:'🍵 学泡茶', next:-1, action:'tea'});
+NPCS[0].dialogue[0].opts.push({text:'📝 园林问答', next:-1, action:'quiz'});
+
+// Override showDlg for actions
+var _origShowDlg=showDlg;
+showDlg=function(npc,idx){
+  var d=npc.dialogue[idx]; if(!d){closeDlg();return;}
+  curNpc=npc;
+  document.getElementById('dlg-name').textContent=npc.name+' · '+npc.role;
+  document.getElementById('dlg-text').textContent=d.text;
+  var optsEl=document.getElementById('dlg-opts'); optsEl.innerHTML='';
+  d.opts.forEach(function(o){
+    var btn=document.createElement('button'); btn.textContent=o.text;
+    btn.onclick=function(){
+      if(o.action==='tea'){closeDlg();startTeaGame();}
+      else if(o.action==='quiz'){closeDlg();startGardenQuiz();}
+      else if(o.next===-1)closeDlg();
+      else showDlg(npc,o.next);
+    };
+    optsEl.appendChild(btn);
+  });
+  document.getElementById('dlg-box').style.display='block';
+};
+
+// ============================================================
+// PLAYER & CONTROLS
+// ============================================================
+var player=mkSimpleChar(0,18,0xf5c5a3,0x553311,0xddaa33,0x334455,1);
+var keys={},camAngleY=0,isDrag=false,lastMX=0;
+addEventListener('keydown',function(e){keys[e.key]=true;if(e.key===' '){e.preventDefault();interact();}});
+addEventListener('keyup',function(e){keys[e.key]=false;});
+renderer.domElement.addEventListener('mousedown',function(e){isDrag=true;lastMX=e.clientX;});
+addEventListener('mousemove',function(e){if(isDrag){camAngleY+=(e.clientX-lastMX)*0.005;lastMX=e.clientX;}});
+addEventListener('mouseup',function(){isDrag=false;});
+var touchSX=0;
+renderer.domElement.addEventListener('touchstart',function(e){if(e.touches.length===1)touchSX=e.touches[0].clientX;});
+renderer.domElement.addEventListener('touchmove',function(e){if(e.touches.length===1){camAngleY+=(e.touches[0].clientX-touchSX)*0.005;touchSX=e.touches[0].clientX;}});
+// Joystick
+var joyBase=document.getElementById('joy-base'),joyStick=document.getElementById('joy-stick');
+var joyX=0,joyY=0,joyActive=false,joyTouchId=null;
+if(joyBase){
+  joyBase.addEventListener('touchstart',function(e){e.preventDefault();var t=e.changedTouches[0];joyTouchId=t.identifier;joyActive=true;updateJoy(t);});
+  joyBase.addEventListener('touchmove',function(e){e.preventDefault();for(var i=0;i<e.changedTouches.length;i++){if(e.changedTouches[i].identifier===joyTouchId)updateJoy(e.changedTouches[i]);}});
+  joyBase.addEventListener('touchend',function(e){for(var i=0;i<e.changedTouches.length;i++){if(e.changedTouches[i].identifier===joyTouchId){joyActive=false;joyX=0;joyY=0;joyTouchId=null;joyStick.style.transform='translate(-50%,-50%)';break;}}});
+  joyBase.addEventListener('touchcancel',function(){joyActive=false;joyX=0;joyY=0;joyTouchId=null;joyStick.style.transform='translate(-50%,-50%)';});
+}
+function updateJoy(touch){var rect=joyBase.getBoundingClientRect();var cx=rect.left+rect.width/2,cy=rect.top+rect.height/2;var dx=touch.clientX-cx,dy=touch.clientY-cy;var dist=Math.sqrt(dx*dx+dy*dy);var maxR=rect.width/2-25;if(dist>maxR){dx=dx/dist*maxR;dy=dy/dist*maxR;}joyX=dx/maxR;joyY=dy/maxR;joyStick.style.transform='translate(calc(-50% + '+dx+'px), calc(-50% + '+dy+'px))';}
+
+var curNpc=null;
+function showDlg(npc,idx){
+  var d=npc.dialogue[idx]; if(!d){closeDlg();return;}
+  curNpc=npc;
+  document.getElementById('dlg-name').textContent=npc.name+' · '+npc.role;
+  document.getElementById('dlg-text').textContent=d.text;
+  var optsEl=document.getElementById('dlg-opts'); optsEl.innerHTML='';
+  d.opts.forEach(function(o){
+    var btn=document.createElement('button'); btn.textContent=o.text;
+    btn.onclick=function(){if(o.next===-1)closeDlg();else showDlg(npc,o.next);};
+    optsEl.appendChild(btn);
+  });
+  document.getElementById('dlg-box').style.display='block';
+}
+function closeDlg(){document.getElementById('dlg-box').style.display='none';curNpc=null;}
+function interact(){
+  if(curNpc){closeDlg();return;}
+  var near=null,minD=3;
+  NPCS.forEach(function(n){var d=Math.sqrt(Math.pow(player.position.x-n.x,2)+Math.pow(player.position.z-n.z,2));if(d<minD){minD=d;near=n;}});
+  if(near)showDlg(near,0);
+}
+
+// ============================================================
+// GAME LOOP
+// ============================================================
+var clock=new THREE.Clock();
+document.getElementById('loading').classList.add('hide');
+function animate(){
+  requestAnimationFrame(animate);
+  var dt=clock.getDelta(),time=clock.getElapsedTime();
+  var dx=0,dz=0;
+  if(keys.ArrowUp||keys.w)dz=-1;
+  if(keys.ArrowDown||keys.s)dz=1;
+  if(keys.ArrowLeft||keys.a)dx=-1;
+  if(keys.ArrowRight||keys.d)dx=1;
+  if(joyActive){dx=joyX;dz=joyY;}
+  var camDir=new THREE.Vector3(-Math.sin(camAngleY),0,-Math.cos(camAngleY));
+  var camRight=new THREE.Vector3(Math.cos(camAngleY),0,-Math.sin(camAngleY));
+  var moveDir=new THREE.Vector3();
+  moveDir.addScaledVector(camDir,dz);moveDir.addScaledVector(camRight,dx);
+  if(moveDir.length()>0){
+    moveDir.normalize();
+    var nx=player.position.x+moveDir.x*0.08;
+    var nz=player.position.z+moveDir.z*0.08;
+    nx=Math.max(-24,Math.min(24,nx));
+    nz=Math.max(-27,Math.min(24,nz));
+    player.position.x=nx; player.position.z=nz;
+    player.rotation.y=Math.atan2(moveDir.x,moveDir.z);
+  }
+  // NPC hints
+  var areaEl=document.getElementById('cur-area');
+  var nearAny=false;
+  NPCS.forEach(function(n){
+    var d=Math.sqrt(Math.pow(player.position.x-n.x,2)+Math.pow(player.position.z-n.z,2));
+    if(d<3){areaEl.textContent=n.name+' · '+n.role;nearAny=true;}
+    n.mesh.position.y=Math.sin(time*2+n.x)*0.02;
+  });
+  if(!nearAny){
+    if(player.position.z<-10)areaEl.textContent='九曲桥·荷花池';
+    else if(player.position.x>6&&player.position.z<-3)areaEl.textContent='大假山';
+    else if(player.position.x<-8)areaEl.textContent='湖心亭';
+    else areaEl.textContent='豫园';
+  }
+  // Water shimmer
+  pond.material.opacity=0.75+Math.sin(time*2)*0.05;
+  
+  // Collectibles
+  COLLECTIBLES.forEach(function(c){
+    if(c.collected)return;
+    c.marker.position.y=1+Math.sin(time*3+c.x)*0.3;
+    c.marker.material.opacity=0.4+Math.sin(time*4)*0.2;
+    var cd=Math.sqrt(Math.pow(player.position.x-c.x,2)+Math.pow(player.position.z-c.z,2));
+    if(cd<1.5){
+      c.collected=true;
+      scene.remove(c.marker);
+      score+=15;
+      inventory.push(c.emoji);
+      updateInvUI();
+      notify('✨ 收集了 '+c.emoji+' '+c.name+'！+15分');
+    }
+  });
+  // Camera
+  var cx=player.position.x+Math.sin(camAngleY)*6;
+  var cz=player.position.z+Math.cos(camAngleY)*6;
+  camera.position.lerp(new THREE.Vector3(cx,4,cz),0.05);
+  camera.lookAt(player.position.x,1.2,player.position.z);
+  renderer.render(scene,camera);
+}
+animate();
+</script>
+</body>
+</html>

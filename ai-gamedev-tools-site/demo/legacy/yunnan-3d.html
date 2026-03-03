@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>云南 · 3D探索地图</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;600&family=ZCOOL+XiaoWei&display=swap" rel="stylesheet">
+<script src="js/three.min.js"></script>
+<script src="js/GLTFLoader.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+body{overflow:hidden;background:#000;font-family:'Noto Serif SC',serif;color:#faf8f5;}
+#loading{position:fixed;inset:0;background:linear-gradient(135deg,#1a3a2a,#0d2818);z-index:1000;display:flex;align-items:center;justify-content:center;flex-direction:column;transition:opacity 1s;}
+#loading.hide{opacity:0;pointer-events:none;}
+#loading h1{font-family:'ZCOOL XiaoWei',serif;font-size:2.2rem;letter-spacing:10px;background:linear-gradient(90deg,#ffd700,#ffaa00);-webkit-background-clip:text;-webkit-text-fill-color:transparent;}
+#loading p{color:#2ecc71;letter-spacing:6px;font-size:0.82rem;margin:6px 0 24px;}
+.loader{width:36px;height:36px;border-radius:50%;border:3px solid rgba(255,215,0,0.2);border-top-color:#ffd700;animation:spin 1s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg);}}
+canvas{display:block;}
+#ui{position:fixed;inset:0;z-index:20;pointer-events:none;}
+#ui>*{pointer-events:auto;}
+.top-bar{position:absolute;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:center;}
+.loc-badge{background:rgba(0,0,0,0.55);backdrop-filter:blur(12px);border:1px solid rgba(255,215,0,0.2);border-radius:8px;padding:8px 16px;display:flex;align-items:center;gap:10px;}
+.loc-badge .back{background:none;border:1px solid rgba(255,215,0,0.3);color:#ffd700;padding:4px 10px;border-radius:6px;font-family:inherit;font-size:0.72rem;cursor:pointer;letter-spacing:1px;}
+.loc-badge h2{font-family:'ZCOOL XiaoWei',serif;font-size:1rem;letter-spacing:4px;color:#ffd700;}
+.loc-badge .sn{font-size:0.68rem;color:#2ecc71;letter-spacing:2px;}
+.hint-bar{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);font-size:0.7rem;color:#2ecc71;letter-spacing:2px;background:rgba(0,0,0,0.45);padding:5px 14px;border-radius:10px;opacity:0.8;}
+.poi-label{position:fixed;z-index:22;pointer-events:none;text-align:center;transform:translate(-50%,-100%);}
+.poi-label .pl-name{background:rgba(0,0,0,0.6);color:#ffd700;padding:3px 12px;border-radius:8px;font-size:0.78rem;letter-spacing:2px;backdrop-filter:blur(4px);white-space:nowrap;}
+.poi-label .pl-tag{font-size:0.6rem;color:#2ecc71;letter-spacing:1px;}
+#enter-prompt{position:fixed;z-index:25;display:none;pointer-events:auto;cursor:pointer;transform:translate(-50%,-100%);}
+#enter-prompt .ep-box{background:linear-gradient(135deg,#ffd700,#ffaa00);color:#2c3e50;padding:8px 18px;border-radius:10px;font-size:0.82rem;font-weight:700;letter-spacing:2px;box-shadow:0 4px 16px rgba(0,0,0,0.3);animation:bob 1s ease-in-out infinite;}
+@keyframes bob{0%,100%{transform:translateY(0);}50%{transform:translateY(-6px);}}
+.m-pad{position:fixed;bottom:40px;left:24px;z-index:25;display:none;pointer-events:auto;}
+.m-ring{width:100px;height:100px;border-radius:50%;background:rgba(0,0,0,0.25);border:2px solid rgba(255,215,0,0.15);position:relative;}
+.mb{position:absolute;width:30px;height:30px;border-radius:50%;background:rgba(255,215,0,0.15);border:1px solid rgba(255,215,0,0.25);display:flex;align-items:center;justify-content:center;font-size:0.8rem;color:#ffd700;-webkit-tap-highlight-color:transparent;user-select:none;}
+.mb:active{background:rgba(255,215,0,0.35);}
+.mb.u{top:2px;left:50%;transform:translateX(-50%);}
+.mb.d{bottom:2px;left:50%;transform:translateX(-50%);}
+.mb.l{left:2px;top:50%;transform:translateY(-50%);}
+.mb.r{right:2px;top:50%;transform:translateY(-50%);}
+.m-act{position:fixed;bottom:70px;right:24px;z-index:25;display:none;pointer-events:auto;}
+.m-act button{width:48px;height:48px;border-radius:50%;background:rgba(255,215,0,0.25);border:2px solid #ffd700;color:#ffd700;font-size:0.6rem;font-weight:700;cursor:pointer;font-family:inherit;}
+.notif{position:fixed;top:50px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,0.6);backdrop-filter:blur(8px);border:1px solid rgba(255,215,0,0.3);padding:8px 20px;border-radius:6px;font-size:0.8rem;letter-spacing:2px;z-index:60;color:#ffd700;animation:nIn 0.3s ease,nOut 0.3s ease 2.5s forwards;}
+@keyframes nIn{from{opacity:0;transform:translateX(-50%) translateY(-10px);}}
+@keyframes nOut{to{opacity:0;transform:translateX(-50%) translateY(-10px);}}
+@media(max-width:768px){.m-pad,.m-act{display:block;}}
+</style>
+</head>
+<body>
+<div id="loading"><h1>七彩云南</h1><p>3D 探 索 地 图</p><div class="loader"></div></div>
+<div id="ui">
+  <div class="top-bar">
+    <div class="loc-badge">
+      <button class="back" onclick="location.href='china-3d.html'">← 中国</button>
+      <div><h2>七彩云南</h2><div class="sn" id="cur-area">自由探索</div></div>
+    </div>
+  </div>
+  <div class="hint-bar">WASD移动 · 鼠标拖拽视角 · 走近景点按空格进入</div>
+</div>
+<div id="poi-labels"></div>
+<div id="enter-prompt" onclick="enterPOI()"><div class="ep-box">空格 进入探索</div></div>
+<div class="m-pad"><div class="m-ring"><div class="mb u" data-d="up">↑</div><div class="mb d" data-d="down">↓</div><div class="mb l" data-d="left">←</div><div class="mb r" data-d="right">→</div></div></div>
+<div class="m-act"><button onclick="enterPOI()">进入</button></div>
+<script>
+// WebGL check
+(function(){
+  try {
+    var c = document.createElement('canvas');
+    var gl = c.getContext('webgl') || c.getContext('experimental-webgl');
+    if(!gl) throw 'no';
+  } catch(e) {
+    document.getElementById('loading').innerHTML = '<h1 style="color:#ffd700;font-size:1.2rem;letter-spacing:4px;">⚠️ 浏览器不支持 WebGL</h1><p style="color:#2ecc71;margin-top:12px;font-size:0.8rem;">请用 Chrome / Safari 打开此链接</p><p style="color:#aaa;margin-top:8px;font-size:0.7rem;">'+navigator.userAgent+'</p>';
+    throw new Error('WebGL not supported');
+  }
+})();
+// Force hide loading after 5s
+setTimeout(function(){document.getElementById('loading').classList.add('hide');},5000);
+window.onerror=function(msg,url,line){document.getElementById('loading').innerHTML='<p style="color:red;font-size:0.8rem;">错误: '+msg+'<br>行: '+line+'</p>';};
+// ============================================================
+// SCENE
+// ============================================================
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x88bbdd, 0.008);
+const camera = new THREE.PerspectiveCamera(50, innerWidth/innerHeight, 0.1, 500);
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.2;
+document.body.insertBefore(renderer.domElement, document.getElementById('ui'));
+addEventListener('resize', () => { camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight); });
+
+// Sky
+const skyGeo = new THREE.SphereGeometry(200, 32, 32);
+const skyMat = new THREE.ShaderMaterial({
+  side: THREE.BackSide, uniforms:{},
+  vertexShader:`varying vec3 vPos;void main(){vPos=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
+  fragmentShader:`varying vec3 vPos;void main(){float h=normalize(vPos).y;vec3 top=vec3(0.35,0.6,0.9);vec3 bot=vec3(0.7,0.85,0.95);vec3 gnd=vec3(0.4,0.6,0.3);vec3 col=h>0.0?mix(bot,top,h):mix(bot,gnd,-h*3.0);gl_FragColor=vec4(col,1.0);}`
+});
+scene.add(new THREE.Mesh(skyGeo, skyMat));
+
+// Lights
+scene.add(new THREE.AmbientLight(0xffeedd, 0.5));
+const sun = new THREE.DirectionalLight(0xfff5e0, 1.0);
+sun.position.set(30, 40, 20); sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048);
+sun.shadow.camera.left=-60;sun.shadow.camera.right=60;sun.shadow.camera.top=60;sun.shadow.camera.bottom=-60;
+sun.shadow.camera.far=120;sun.shadow.bias=-0.001;scene.add(sun);
+
+const texLoader = new THREE.TextureLoader();
+
+// ============================================================
+// TERRAIN
+// ============================================================
+const tSize=120, tSeg=80;
+const tGeo = new THREE.PlaneGeometry(tSize, tSize, tSeg, tSeg);
+tGeo.rotateX(-Math.PI/2);
+const verts = tGeo.attributes.position;
+for(let i=0;i<verts.count;i++){
+  const x=verts.getX(i),z=verts.getZ(i);
+  let h=Math.sin(x*0.05)*2+Math.cos(z*0.07)*1.5+Math.sin(x*0.12+z*0.08)*1;
+  const dc=Math.sqrt(x*x+z*z);
+  if(dc<30)h*=dc/30*0.5;
+  verts.setY(i,h);
+}
+tGeo.computeVertexNormals();
+const colors=new Float32Array(verts.count*3);
+for(let i=0;i<verts.count;i++){
+  const y=verts.getY(i);
+  let r,g,b;
+  if(y<-0.5){r=0.35;g=0.55;b=0.7;}
+  else if(y<1){r=0.35+Math.random()*0.05;g=0.6+Math.random()*0.05;b=0.25;}
+  else if(y<2.5){r=0.45;g=0.55;b=0.3;}
+  else{r=0.5;g=0.5;b=0.45;}
+  colors[i*3]=r;colors[i*3+1]=g;colors[i*3+2]=b;
+}
+tGeo.setAttribute('color',new THREE.BufferAttribute(colors,3));
+const terrain=new THREE.Mesh(tGeo,new THREE.MeshLambertMaterial({vertexColors:true}));
+terrain.receiveShadow=true;scene.add(terrain);
+
+// Paths
+function mkPath(from,to,w){
+  const dir=new THREE.Vector3().subVectors(to,from);
+  const len=dir.length();
+  const mid=new THREE.Vector3().addVectors(from,to).multiplyScalar(0.5);
+  const angle=Math.atan2(dir.x,dir.z);
+  const p=new THREE.Mesh(new THREE.PlaneGeometry(w,len),new THREE.MeshLambertMaterial({color:0xc8b898}));
+  p.rotation.x=-Math.PI/2;p.rotation.z=-angle;p.position.set(mid.x,0.05,mid.z);p.receiveShadow=true;scene.add(p);
+}
+
+// ============================================================
+// POI DATA (with AI images)
+// ============================================================
+const POIS = [
+  {id:'dali',name:'大理古城',tag:'风花雪月',x:0,z:0,url:'dali-street.html',img:'img/yunnan/dali.png',icon:'🏯'},
+  {id:'lijiang',name:'丽江古城',tag:'纳西古韵',x:-18,z:-12,url:null,img:'img/yunnan/lijiang.png',icon:'🏮'},
+  {id:'xishuang',name:'西双版纳',tag:'热带雨林',x:15,z:-20,url:null,img:'img/yunnan/rainforest.png',icon:'🌴'},
+  {id:'yuanyang',name:'元阳梯田',tag:'哈尼奇迹',x:-20,z:10,url:null,img:'img/yunnan/yuanyang.png',icon:'🌾'},
+  {id:'shilin',name:'石林',tag:'天下奇观',x:20,z:12,url:null,img:'img/yunnan/shilin.png',icon:'🪨'},
+  {id:'shangri',name:'香格里拉',tag:'人间仙境',x:-5,z:-25,url:null,img:'img/yunnan/shangri-la.png',icon:'⛰️'}
+];
+
+// Create paths
+const pairs=[[0,1],[0,2],[0,3],[0,4],[1,5],[0,5]];
+pairs.forEach(([a,b])=>mkPath(new THREE.Vector3(POIS[a].x,0,POIS[a].z),new THREE.Vector3(POIS[b].x,0,POIS[b].z),1.5));
+
+// ============================================================
+// POI LANDMARKS (AI image sprites + 3D base)
+// ============================================================
+const poiObjs=[];
+const shadowGeo=new THREE.CircleGeometry(0.5,16);
+const shadowMat=new THREE.MeshBasicMaterial({color:0,transparent:true,opacity:0.2});
+
+POIS.forEach(poi=>{
+  const g=new THREE.Group();
+
+  // Base platform
+  const plat=new THREE.Mesh(new THREE.CylinderGeometry(3,3.5,0.4,12),new THREE.MeshLambertMaterial({color:0xd4c4a0}));
+  plat.position.y=0.2;plat.receiveShadow=true;g.add(plat);
+
+  // AI image as billboard sprite
+  const tex=texLoader.load(poi.img);
+  tex.encoding=THREE.sRGBEncoding;
+  const spriteMat=new THREE.SpriteMaterial({map:tex,transparent:true});
+  const sprite=new THREE.Sprite(spriteMat);
+  sprite.scale.set(5,5,1);
+  sprite.center.set(0.5,0);
+  sprite.position.y=0.4;
+  g.add(sprite);
+
+  // Glow ring
+  const ringGeo=new THREE.RingGeometry(3.2,3.6,32);
+  const ringMat=new THREE.MeshBasicMaterial({color:poi.url?0xffd700:0x888888,transparent:true,opacity:0.4,side:THREE.DoubleSide});
+  const ring=new THREE.Mesh(ringGeo,ringMat);
+  ring.rotation.x=-Math.PI/2;ring.position.y=0.02;g.add(ring);
+
+  // Lanterns
+  const lanMat=new THREE.MeshLambertMaterial({color:0xe74c3c,emissive:0x991111,emissiveIntensity:0.3});
+  [-2,2].forEach(side=>{
+    const lan=new THREE.Mesh(new THREE.SphereGeometry(0.25,8,8),lanMat);
+    lan.position.set(side,3.5,1.5);g.add(lan);
+  });
+
+  g.position.set(poi.x,0,poi.z);
+  scene.add(g);
+  poiObjs.push({group:g,data:poi,ring,sprite});
+});
+
+// Trees
+const treeMat=new THREE.MeshLambertMaterial({color:0x3a8a4a});
+const trunkMat=new THREE.MeshLambertMaterial({color:0x6a4a2a});
+for(let i=0;i<60;i++){
+  const tx=(Math.random()-0.5)*100,tz=(Math.random()-0.5)*100;
+  let skip=false;POIS.forEach(p=>{if(Math.sqrt((tx-p.x)**2+(tz-p.z)**2)<6)skip=true;});
+  if(skip)continue;
+  const s=0.5+Math.random()*0.8;
+  const g=new THREE.Group();
+  var _t=new THREE.Mesh(new THREE.CylinderGeometry(0.1*s,0.15*s,1.5*s),trunkMat);_t.position.set(0,0.75*s,0);g.add(_t);
+  const c=new THREE.Mesh(new THREE.SphereGeometry(0.8*s,6,6),treeMat);
+  c.position.y=1.8*s;c.castShadow=true;g.add(c);
+  g.position.set(tx,0,tz);scene.add(g);
+}
+
+// Mountains
+for(let i=0;i<12;i++){
+  const angle=(i/12)*Math.PI*2,dist=50+Math.random()*20;
+  const mt=new THREE.Mesh(new THREE.ConeGeometry(6+Math.random()*6,10+Math.random()*10,5),new THREE.MeshLambertMaterial({color:0x5a7a5a}));
+  mt.position.set(Math.cos(angle)*dist,0,Math.sin(angle)*dist);scene.add(mt);
+}
+// ============================================================
+// PLAYER SPRITE
+// ============================================================
+const playerTex = texLoader.load('img/yunnan/dali-street/npc/player.png');
+playerTex.encoding = THREE.sRGBEncoding;
+const playerSprite = new THREE.Sprite(new THREE.SpriteMaterial({map:playerTex, transparent:true}));
+playerSprite.scale.set(1.8, 2.8, 1);
+playerSprite.center.set(0.5, 0);
+playerSprite.position.set(0, 0, 5);
+scene.add(playerSprite);
+
+const pShadow = new THREE.Mesh(new THREE.CircleGeometry(0.6, 16), new THREE.MeshBasicMaterial({color:0, transparent:true, opacity:0.2}));
+pShadow.rotation.x = -Math.PI/2; pShadow.position.y = 0.02;
+scene.add(pShadow);
+
+// ============================================================
+// STATE & INPUT
+// ============================================================
+const keys = {};
+let camAngleY = 0, nearPoi = null, clickTarget = null;
+const pSpeed = 0.12;
+let isDrag = false, lastMX = 0, bobPhase = 0;
+
+addEventListener('keydown', e => { keys[e.key]=true; if(e.key===' '||e.key==='Enter'){e.preventDefault();enterPOI();} });
+addEventListener('keyup', e => { keys[e.key]=false; });
+renderer.domElement.addEventListener('mousedown', e => { isDrag=true; lastMX=e.clientX; });
+addEventListener('mousemove', e => { if(isDrag){camAngleY+=(e.clientX-lastMX)*0.005;lastMX=e.clientX;} });
+addEventListener('mouseup', () => isDrag=false);
+let touchSX = 0;
+renderer.domElement.addEventListener('touchstart', e => { if(e.touches.length===1)touchSX=e.touches[0].clientX; });
+renderer.domElement.addEventListener('touchmove', e => { if(e.touches.length===1){camAngleY+=(e.touches[0].clientX-touchSX)*0.005;touchSX=e.touches[0].clientX;} });
+document.querySelectorAll('.mb').forEach(b => {
+  const d=b.dataset.d, k={up:'ju',down:'jd',left:'jl',right:'jr'}[d];
+  b.addEventListener('touchstart',e=>{e.preventDefault();keys[k]=true;});
+  b.addEventListener('touchend',e=>{e.preventDefault();keys[k]=false;});
+});
+renderer.domElement.addEventListener('dblclick', e => {
+  const mouse=new THREE.Vector2((e.clientX/innerWidth)*2-1,-(e.clientY/innerHeight)*2+1);
+  const rc=new THREE.Raycaster(); rc.setFromCamera(mouse, camera);
+  const hits=rc.intersectObject(terrain);
+  if(hits.length>0){clickTarget=hits[0].point.clone();clickTarget.y=0;}
+});
+
+window.enterPOI = () => {
+  if(nearPoi && nearPoi.url) window.location.href = nearPoi.url;
+  else if(nearPoi) notify('🚧 '+nearPoi.name+' 即将开放，敬请期待！');
+};
+function notify(t){const n=document.createElement('div');n.className='notif';n.textContent=t;document.body.appendChild(n);setTimeout(()=>n.remove(),3000);}
+
+// ============================================================
+// ANIMALS — GLB models
+// ============================================================
+var animalMixers = [];
+var gltfLoader = new THREE.GLTFLoader();
+
+// 火烈鸟 near 洱海 (Erhai Lake area)
+function loadAnimal(url, x, y, z, scale, rotY) {
+  gltfLoader.load(url, function(gltf) {
+    var model = gltf.scene;
+    model.scale.set(scale, scale, scale);
+    model.position.set(x, y, z);
+    model.rotation.y = rotY || 0;
+    model.traverse(function(n){ if(n.isMesh){n.castShadow=true;} });
+    scene.add(model);
+    if(gltf.animations.length > 0) {
+      var mixer = new THREE.AnimationMixer(model);
+      mixer.clipAction(gltf.animations[0]).play();
+      animalMixers.push(mixer);
+    }
+  });
+}
+
+// 火烈鸟群 — 洱海边 (near Dali, x:0, z:0 area)
+loadAnimal('models/flamingo.glb', -3, 6, 2, 0.015, 0.5);
+loadAnimal('models/flamingo.glb', -5, 6.5, 4, 0.012, -0.3);
+loadAnimal('models/flamingo.glb', -1, 5.5, 5, 0.014, 1.2);
+
+// 鹦鹉 — 西双版纳热带雨林 (x:15, z:15 area)
+loadAnimal('models/parrot.glb', 17, 5, 16, 0.015, 0);
+loadAnimal('models/parrot.glb', 13, 6, 14, 0.012, 2.0);
+
+// 马 — 香格里拉草原 (x:-15, z:-15 area)
+loadAnimal('models/horse.glb', -13, 0, -13, 0.012, 0.8);
+loadAnimal('models/horse.glb', -16, 0, -16, 0.01, -0.5);
+
+// 狐狸 — 山林间 (near 丽江)
+loadAnimal('models/fox.glb', -8, 0, 8, 0.008, 1.5);
+
+// ============================================================
+// GAME LOOP
+// ============================================================
+const clock = new THREE.Clock();
+
+function animate(){
+  requestAnimationFrame(animate);
+  const dt = clock.getDelta();
+  const time = clock.getElapsedTime();
+
+  // Update animal animations
+  animalMixers.forEach(m => m.update(dt));
+
+  // Movement
+  let dx=0, dz=0;
+  if(keys.ArrowUp||keys.w||keys.ju) dz=-1;
+  if(keys.ArrowDown||keys.s||keys.jd) dz=1;
+  if(keys.ArrowLeft||keys.a||keys.jl) dx=-1;
+  if(keys.ArrowRight||keys.d||keys.jr) dx=1;
+  const camDir=new THREE.Vector3(-Math.sin(camAngleY),0,-Math.cos(camAngleY));
+  const camRight=new THREE.Vector3(Math.cos(camAngleY),0,-Math.sin(camAngleY));
+  const moveDir=new THREE.Vector3();
+  moveDir.addScaledVector(camDir,dz); moveDir.addScaledVector(camRight,dx);
+  let moving = moveDir.length()>0;
+
+  if(clickTarget && !moving){
+    const toT=clickTarget.clone().sub(playerSprite.position); toT.y=0;
+    if(toT.length()>0.3){moveDir.copy(toT.normalize());moving=true;}else clickTarget=null;
+  }
+
+  if(moving){
+    moveDir.normalize();
+    playerSprite.position.x += moveDir.x*pSpeed;
+    playerSprite.position.z += moveDir.z*pSpeed;
+    playerSprite.position.x = Math.max(-50,Math.min(50,playerSprite.position.x));
+    playerSprite.position.z = Math.max(-50,Math.min(50,playerSprite.position.z));
+    if(moveDir.x<-0.3) playerSprite.scale.x=-Math.abs(playerSprite.scale.x);
+    else if(moveDir.x>0.3) playerSprite.scale.x=Math.abs(playerSprite.scale.x);
+    bobPhase += dt*8;
+    playerSprite.position.y = Math.abs(Math.sin(bobPhase))*0.15;
+  } else {
+    clickTarget=null;
+    playerSprite.position.y = Math.sin(time*2)*0.05;
+  }
+
+  pShadow.position.x = playerSprite.position.x;
+  pShadow.position.z = playerSprite.position.z;
+
+  // Camera
+  const camX=playerSprite.position.x+Math.sin(camAngleY)*16;
+  const camZ=playerSprite.position.z+Math.cos(camAngleY)*16;
+  camera.position.lerp(new THREE.Vector3(camX,12,camZ),0.05);
+  camera.lookAt(playerSprite.position.x,1.5,playerSprite.position.z);
+
+  // POI proximity + animations
+  nearPoi = null;
+  const epEl = document.getElementById('enter-prompt');
+  epEl.style.display = 'none';
+  const areaEl = document.getElementById('cur-area');
+
+  poiObjs.forEach(({group, data, ring, sprite}) => {
+    const dist = new THREE.Vector2(playerSprite.position.x-group.position.x, playerSprite.position.z-group.position.z).length();
+    // Pulse ring
+    ring.material.opacity = data.url ? 0.3+Math.sin(time*3)*0.15 : 0.15;
+    ring.rotation.z = time*0.3;
+    // Sprite idle bob
+    sprite.position.y = 0.4 + Math.sin(time*1.5+group.position.x)*0.1;
+
+    if(dist < 6){
+      nearPoi = data;
+      areaEl.textContent = data.name+' · '+data.tag;
+      const pos=group.position.clone(); pos.y=6;
+      const screen=pos.project(camera);
+      if(screen.z<1){
+        const sx=(screen.x*0.5+0.5)*innerWidth;
+        const sy=(-screen.y*0.5+0.5)*innerHeight;
+        epEl.style.display='block';
+        epEl.style.left=sx+'px';
+        epEl.style.top=(sy-10)+'px';
+        const isMob=innerWidth<768;
+        epEl.querySelector('.ep-box').textContent=data.url?(isMob?'点击进入':'空格 进入探索'):(isMob?'即将开放':'🚧 即将开放');
+      }
+    }
+  });
+  if(!nearPoi) areaEl.textContent='自由探索';
+
+  // Labels
+  updateLabels();
+  renderer.render(scene, camera);
+}
+
+function updateLabels(){
+  const el=document.getElementById('poi-labels'); el.innerHTML='';
+  poiObjs.forEach(({group, data}) => {
+    const dist=new THREE.Vector2(playerSprite.position.x-group.position.x, playerSprite.position.z-group.position.z).length();
+    if(dist>30) return;
+    const pos=group.position.clone(); pos.y=6.5;
+    const screen=pos.project(camera);
+    if(screen.z>1) return;
+    const sx=(screen.x*0.5+0.5)*innerWidth;
+    const sy=(-screen.y*0.5+0.5)*innerHeight;
+    const div=document.createElement('div'); div.className='poi-label';
+    div.style.left=sx+'px'; div.style.top=sy+'px';
+    div.innerHTML=`<div class="pl-name">${data.icon} ${data.name}</div><div class="pl-tag">${data.tag}</div>`;
+    el.appendChild(div);
+  });
+}
+
+// ============================================================
+// INIT
+// ============================================================
+animate();
+setTimeout(()=>document.getElementById('loading').classList.add('hide'),800);
+</script></body></html>

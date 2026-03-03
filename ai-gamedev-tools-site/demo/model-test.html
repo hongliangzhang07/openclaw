@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>3D模型展示</title>
+<script src="assets/js/three.min.js"></script>
+<script src="assets/js/GLTFLoader.js"></script>
+<script src="assets/js/DRACOLoader.js"></script>
+<style>
+body{margin:0;background:#222;color:#fff;font-family:sans-serif;}
+#msg{position:fixed;top:10px;left:10px;z-index:10;font-size:13px;background:rgba(0,0,0,0.7);padding:8px 12px;border-radius:6px;}
+#btns{position:fixed;top:10px;right:10px;z-index:10;display:flex;flex-direction:column;gap:4px;}
+.btn{padding:6px 10px;background:#3a5a3a;border:none;color:#fff;border-radius:4px;cursor:pointer;font-size:12px;text-align:left;}
+.btn:hover{background:#5a8a5a;}
+.btn.active{background:#7aaa5a;}
+</style>
+</head>
+<body>
+<div id="msg">点击右侧按钮加载模型</div>
+<div id="btns">
+  <button class="btn" onclick="load('fox',0.01)">🦊 狐狸</button>
+  <button class="btn" onclick="load('horse',0.01)">🐴 马</button>
+  <button class="btn" onclick="load('flamingo',0.01)">🦩 火烈鸟</button>
+  <button class="btn" onclick="load('parrot',0.01)">🦜 鹦鹉</button>
+  <button class="btn" onclick="load('stork',0.01)">🐦 鹳鸟</button>
+  <button class="btn" onclick="load('duck',1)">🦆 鸭子</button>
+  <button class="btn" onclick="load('flower',1)">🌸 花</button>
+  <button class="btn" onclick="load('robot',1)">🤖 机器人</button>
+  <button class="btn" onclick="load('soldier',1)">🪖 士兵</button>
+  <button class="btn" onclick="load('collision-world',1)">🏗️ 碰撞世界</button>
+  <button class="btn" onclick="load('virtual-city',1)">🏙️ 虚拟城市</button>
+  <button class="btn" onclick="load('tokyo',0.005)">🗼 东京场景</button>
+  <button class="btn" onclick="load('toycar',50)">🚗 玩具车</button>
+</div>
+<script>
+var scene=new THREE.Scene();
+scene.background=new THREE.Color(0x334455);
+var camera=new THREE.PerspectiveCamera(45,innerWidth/innerHeight,0.01,10000);
+var renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth,innerHeight);
+renderer.outputEncoding=THREE.sRGBEncoding;
+document.body.appendChild(renderer.domElement);
+scene.add(new THREE.AmbientLight(0xffffff,1.2));
+var dl=new THREE.DirectionalLight(0xffffff,1.5);dl.position.set(5,10,5);scene.add(dl);
+var dl2=new THREE.DirectionalLight(0xffffff,0.5);dl2.position.set(-5,5,-5);scene.add(dl2);
+scene.add(new THREE.GridHelper(100,20,0x555555,0x444444));
+var ground=new THREE.Mesh(new THREE.PlaneGeometry(100,100),new THREE.MeshStandardMaterial({color:0x3a4a3a}));
+ground.rotation.x=-Math.PI/2;ground.position.y=-0.01;scene.add(ground);
+
+var loader=new THREE.GLTFLoader();
+var dracoLoader=new THREE.DRACOLoader();
+dracoLoader.setDecoderPath('assets/js/draco/');
+loader.setDRACOLoader(dracoLoader);
+var cur=null,mixer=null,clock=new THREE.Clock();
+function load(name,s){
+  document.getElementById('msg').textContent='加载中: '+name+'...';
+  if(cur){scene.remove(cur);cur=null;}
+  if(mixer){mixer.stopAllAction();mixer=null;}
+  loader.load('assets/models/'+name+'.glb',function(g){
+    var m=g.scene;m.scale.set(s,s,s);
+    var box=new THREE.Box3().setFromObject(m);
+    var c=box.getCenter(new THREE.Vector3());
+    var sz=box.getSize(new THREE.Vector3());
+    m.position.sub(c);m.position.y+=sz.y/2*0;
+    scene.add(m);cur=m;
+    camera.position.set(sz.x*1.5,sz.y*1.2,sz.z*1.5);
+    camera.lookAt(0,sz.y*0.3,0);
+    if(g.animations.length>0){mixer=new THREE.AnimationMixer(m);mixer.clipAction(g.animations[0]).play();}
+    document.getElementById('msg').textContent=name+' | 动画:'+g.animations.length+' | 尺寸:'+sz.x.toFixed(1)+'x'+sz.y.toFixed(1)+'x'+sz.z.toFixed(1);
+    document.querySelectorAll('.btn').forEach(b=>b.classList.remove('active'));
+    event.target.classList.add('active');
+  },null,function(e){document.getElementById('msg').textContent='错误: '+e.message;});
+}
+var isDrag=false,lx=0,ly=0,ry=0,rx=0;
+document.addEventListener('mousedown',e=>{isDrag=true;lx=e.clientX;ly=e.clientY;});
+document.addEventListener('mousemove',e=>{if(!isDrag)return;ry+=(e.clientX-lx)*0.01;rx+=(e.clientY-ly)*0.01;rx=Math.max(-1.2,Math.min(1.2,rx));lx=e.clientX;ly=e.clientY;});
+document.addEventListener('mouseup',()=>isDrag=false);
+document.addEventListener('wheel',e=>{var d=camera.position.length();d+=e.deltaY*0.05;d=Math.max(0.5,Math.min(500,d));
+  camera.position.normalize().multiplyScalar(d);});
+function animate(){requestAnimationFrame(animate);if(mixer)mixer.update(clock.getDelta());
+  var d=camera.position.length();camera.position.set(Math.sin(ry)*Math.cos(rx)*d,Math.sin(rx)*d+1,Math.cos(ry)*Math.cos(rx)*d);
+  camera.lookAt(0,1,0);renderer.render(scene,camera);}
+animate();
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+setTimeout(()=>document.querySelector('.btn').click(),300);
+</script>
+</body>
+</html>

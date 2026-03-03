@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>水墨江南 · 寻迹之旅</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@300;400;600;700&family=ZCOOL+XiaoWei&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="npc-style.css">
+</head>
+<body>
+
+<!-- Loading -->
+<div id="loading">
+  <div class="load-inner">
+    <div class="ink-circle"></div>
+    <h1>水墨江南</h1>
+    <p>寻 迹 之 旅</p>
+    <div class="load-bar"><div class="load-fill" id="load-fill"></div></div>
+  </div>
+</div>
+
+<!-- Main Canvas (Three.js) -->
+<canvas id="canvas"></canvas>
+
+<!-- Particle Layer -->
+<canvas id="particles"></canvas>
+
+<!-- UI Layer -->
+<div id="ui">
+  <!-- Top bar -->
+  <div class="top-bar">
+    <div class="location-badge" id="location-badge">
+      <span class="loc-icon">📍</span>
+      <span class="loc-text" id="loc-text">古村入口</span>
+    </div>
+    <div class="quest-tracker" id="quest-tracker">
+      <span class="quest-icon">📜</span>
+      <span class="quest-text" id="quest-text">与村民交谈，了解古村的故事</span>
+    </div>
+  </div>
+
+  <!-- NPC Markers -->
+  <div id="npc-markers"></div>
+
+  <!-- Dialogue System -->
+  <div id="dialogue-overlay" class="hidden">
+    <div class="dialogue-bg"></div>
+    <div class="dialogue-box">
+      <div class="dialogue-portrait">
+        <img id="dialogue-portrait-img" src="" alt="">
+        <div class="portrait-name" id="portrait-name"></div>
+      </div>
+      <div class="dialogue-content">
+        <div class="dialogue-text" id="dialogue-text"></div>
+        <div class="dialogue-choices" id="dialogue-choices"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Task Complete -->
+  <div id="task-complete" class="hidden">
+    <div class="task-scroll">
+      <div class="scroll-ornament top"></div>
+      <h2 id="task-title"></h2>
+      <p id="task-desc"></p>
+      <div class="task-reward" id="task-reward"></div>
+      <button class="ink-btn" onclick="closeTaskComplete()">继续探索</button>
+      <div class="scroll-ornament bottom"></div>
+    </div>
+  </div>
+
+  <!-- Inventory -->
+  <div class="inventory-bar" id="inventory-bar"></div>
+
+  <!-- Navigation -->
+  <div class="scene-nav">
+    <button class="nav-arrow left" onclick="prevScene()">‹</button>
+    <div class="scene-dots" id="scene-dots"></div>
+    <button class="nav-arrow right" onclick="nextScene()">›</button>
+  </div>
+
+  <!-- Ink Stamp -->
+  <div class="ink-stamp">寻迹</div>
+</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.162.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.162.0/examples/jsm/"
+  }
+}
+</script>
+<script type="module" src="npc-app.js"></script>
+</body>
+</html>

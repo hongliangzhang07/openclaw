@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>奇妙动物岛 · 海豚湾</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif;background:#1a1a2e;min-height:100vh;overflow-x:hidden;color:#5A4A3A}
+/* 启动页 */
+#splash{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;background:linear-gradient(180deg,#87CEEB 0%,#4FC3F7 40%,#0288D1 100%);text-align:center;padding:20px;position:relative;overflow:hidden}
+#splash .waves{position:absolute;bottom:0;width:100%;height:80px;background:linear-gradient(180deg,transparent,rgba(255,255,255,0.3))}
+#splash .island{font-size:4em;margin-bottom:10px;animation:float 3s ease-in-out infinite}
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
+#splash h1{font-size:2em;color:#fff;text-shadow:2px 2px 4px rgba(0,0,0,0.2);margin-bottom:6px}
+#splash .sub{font-size:1em;color:rgba(255,255,255,0.9);margin-bottom:30px}
+#splash .start-btn{background:linear-gradient(135deg,#FF9E5E,#FF6B6B);color:#fff;border:none;padding:16px 50px;border-radius:30px;font-size:1.2em;cursor:pointer;box-shadow:0 4px 20px rgba(255,107,107,0.4);animation:pulse 2s ease-in-out infinite;position:relative;z-index:2}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+#splash .bubbles{position:absolute;width:100%;height:100%;top:0;left:0;pointer-events:none;overflow:hidden}
+#splash .bubble{position:absolute;bottom:-20px;background:rgba(255,255,255,0.15);border-radius:50%;animation:rise linear infinite}
+@keyframes rise{0%{transform:translateY(0) scale(1);opacity:0.6}100%{transform:translateY(-100vh) scale(0.5);opacity:0}}
+/* 角色选择 */
+#char-select{display:none;min-height:100vh;background:linear-gradient(180deg,#E3F2FD,#BBDEFB);padding:20px;text-align:center}
+#char-select h2{color:#1565C0;font-size:1.5em;margin:20px 0 10px}
+#char-select .sub{color:#5A4A3A;margin-bottom:20px;font-size:0.9em}
+.char-grid{display:flex;flex-wrap:wrap;justify-content:center;gap:15px;margin-bottom:20px}
+.char-option{width:80px;height:100px;background:#fff;border-radius:20px;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;border:3px solid transparent;transition:all 0.2s;box-shadow:0 2px 10px rgba(0,0,0,0.08)}
+.char-option.selected{border-color:#FF9E5E;background:#FFF8F0;transform:scale(1.08)}
+.char-option .avatar{font-size:2.5em}
+.char-option .name{font-size:0.7em;color:#888;margin-top:4px}
+#char-name-input{width:200px;padding:12px 16px;border:2px solid #BBDEFB;border-radius:16px;font-size:1em;text-align:center;outline:none;margin-bottom:20px}
+#char-name-input:focus{border-color:#FF9E5E}
+.confirm-btn{background:linear-gradient(135deg,#7EC8E3,#4FC3F7);color:#fff;border:none;padding:14px 40px;border-radius:25px;font-size:1.1em;cursor:pointer;box-shadow:0 3px 15px rgba(79,195,247,0.3)}
+/* 游戏主界面 */
+#game{display:none;max-width:500px;margin:0 auto;min-height:100vh;background:linear-gradient(180deg,#E8F5E9,#FFF8E1);padding:0 0 20px}
+#game-top{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;background:rgba(255,255,255,0.85);backdrop-filter:blur(8px);position:sticky;top:0;z-index:10}
+#game-top .player-info{display:flex;align-items:center;gap:6px;font-size:0.9em}
+#game-top .player-info .avatar{font-size:1.4em}
+#game-top .stars{color:#FFB300;font-weight:bold;font-size:0.9em}
+#game-top .top-btns{display:flex;gap:6px}
+#game-top .top-btns button{background:#fff;border:1px solid #e0e0e0;width:34px;height:34px;border-radius:50%;font-size:1em;cursor:pointer}
+#scene-img{margin:0;overflow:hidden;max-height:220px;position:relative}
+#scene-img img,#scene-img video{width:100%;display:block;object-fit:cover;max-height:220px}
+#story-box{background:rgba(255,255,255,0.92);border-radius:20px;margin:10px 12px;padding:16px 18px;box-shadow:0 2px 15px rgba(0,0,0,0.06);min-height:100px;position:relative}
+#story-text{font-size:1.05em;line-height:2;color:#5A4A3A;min-height:60px}
+#story-text .highlight-orange{color:#FF9E5E;font-weight:bold}
+#story-text .highlight-blue{color:#4FC3F7;font-weight:bold}
+#story-text .highlight-green{color:#66BB6A;font-weight:bold}
+#voice-btn{position:absolute;top:12px;right:14px;background:none;border:none;font-size:1.2em;cursor:pointer;opacity:0.5}
+#choices-box{padding:0 12px;display:flex;flex-direction:column;gap:10px;margin-top:10px}
+#choices-box button{background:linear-gradient(135deg,#FFF8F0,#FFECD2);border:2px solid #F0D9B5;padding:14px 18px;border-radius:20px;font-size:1em;text-align:left;cursor:pointer;transition:transform 0.15s,box-shadow 0.15s;box-shadow:0 3px 12px rgba(0,0,0,0.05);position:relative;display:flex;align-items:center;gap:10px}
+#choices-box button::after{content:'\u2728';position:absolute;right:12px;top:50%;transform:translateY(-50%);font-size:0.7em;opacity:0.2}
+#choices-box button:active{transform:scale(0.96);border-color:#FF9E5E;box-shadow:0 2px 8px rgba(255,154,86,0.3)}
+#choices-box button .btn-emoji{font-size:1.3em;flex-shrink:0}
+#choices-box button .btn-text{flex:1}
+.continue-btn{background:linear-gradient(135deg,#E3F2FD,#BBDEFB)!important;border-color:#90CAF9!important;justify-content:center!important;font-size:0.95em!important}
+/* 小游戏 */
+#minigame-overlay{display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.5);z-index:100;justify-content:center;align-items:center}
+#minigame-box{background:#fff;border-radius:24px;padding:24px;margin:20px;max-width:400px;width:90%;text-align:center;box-shadow:0 10px 40px rgba(0,0,0,0.2);animation:popIn 0.3s ease}
+@keyframes popIn{from{transform:scale(0.8);opacity:0}to{transform:scale(1);opacity:1}}
+#minigame-box h3{color:#1565C0;margin-bottom:12px;font-size:1.2em}
+#minigame-box .mg-desc{color:#888;font-size:0.9em;margin-bottom:16px}
+.mg-options{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin:16px 0}
+.mg-option{width:70px;height:70px;border-radius:16px;border:2px solid #e0e0e0;background:#fff;font-size:1.8em;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all 0.2s}
+.mg-option:active{transform:scale(0.9)}
+.mg-option.correct{border-color:#66BB6A;background:#E8F5E9;animation:bounce 0.5s}
+.mg-option.wrong{border-color:#EF5350;animation:shake 0.3s}
+@keyframes bounce{0%,100%{transform:scale(1)}50%{transform:scale(1.15)}}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+.mg-hint{color:#FF9E5E;font-size:0.85em;margin-top:8px}
+/* 结局 */
+.ending-box{text-align:center;padding:24px 16px;animation:fadeIn 1s}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+.ending-box h2{color:#FF6B6B;font-size:1.4em;margin-bottom:8px}
+.ending-box p{color:#888;margin-bottom:16px;line-height:1.6}
+.ending-box .restart-btn{background:linear-gradient(135deg,#FF9E5E,#FF6B6B);color:#fff;border:none;padding:12px 36px;border-radius:25px;font-size:1em;cursor:pointer}
+/* 成就弹窗 */
+#achievement-popup{display:none;position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:#fff;border-radius:24px;padding:30px;text-align:center;z-index:200;box-shadow:0 10px 40px rgba(0,0,0,0.3);animation:popIn 0.4s}
+#achievement-popup .badge{font-size:3em;margin-bottom:10px}
+#achievement-popup h3{color:#FFB300;margin-bottom:6px}
+#achievement-popup p{color:#888;font-size:0.9em;margin-bottom:16px}
+#achievement-popup button{background:linear-gradient(135deg,#FFB300,#FF9E5E);color:#fff;border:none;padding:10px 30px;border-radius:20px;cursor:pointer}
+#achievement-bg{display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.4);z-index:199}
+/* 背包 */
+#backpack-overlay{display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.5);z-index:100}
+#backpack-box{position:absolute;bottom:0;left:0;width:100%;background:#fff;border-radius:24px 24px 0 0;padding:20px;max-height:60vh;overflow-y:auto}
+#backpack-box h3{text-align:center;margin-bottom:12px}
+.bp-grid{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+.bp-item{width:70px;text-align:center;font-size:0.75em}
+.bp-item .bp-icon{font-size:2em;background:#FFF8F0;width:60px;height:60px;border-radius:16px;display:flex;align-items:center;justify-content:center;margin:0 auto 4px}
+/* toast */
+#toast{position:fixed;top:20px;left:50%;transform:translateX(-50%) translateY(-60px);background:rgba(0,0,0,0.75);color:#fff;padding:8px 20px;border-radius:20px;font-size:0.9em;transition:transform 0.3s;z-index:999;pointer-events:none}
+#toast.show{transform:translateX(-50%) translateY(0)}
+/* 音乐按钮 */
+#music-btn{position:fixed;bottom:15px;right:15px;width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,0.9);border:none;font-size:1.3em;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,0.1);z-index:50}
+@media(max-width:380px){#story-box{padding:12px 14px}#choices-box button{padding:12px 14px;font-size:0.9em}}
+</style>
+</head>
+<body>
+<!-- 启动页 -->
+<div id="splash">
+<div class="bubbles" id="bubbles"></div>
+<div class="island">🏝️</div>
+<h1>奇妙动物岛</h1>
+<p class="sub">海豚湾 · 海底大冒险</p>
+<button class="start-btn" onclick="showCharSelect()">🌊 开始冒险 🌊</button>
+<div class="waves"></div>
+</div>
+
+<!-- 角色选择 -->
+<div id="char-select">
+<h2>选择你的小伙伴</h2>
+<p class="sub">它会陪你一起探索海豚湾哦！</p>
+<div class="char-grid" id="char-grid"></div>
+<h2>给它取个名字吧</h2>
+<input type="text" id="char-name-input" placeholder="输入名字..." maxlength="6">
+<br><br>
+<button class="confirm-btn" onclick="confirmChar()">✨ 出发！</button>
+</div>
+
+<!-- 游戏主界面 -->
+<div id="game">
+<div id="game-top">
+  <div class="player-info"><span class="avatar" id="p-avatar"></span><span id="p-name"></span></div>
+  <div class="stars">⭐ <span id="p-stars">0</span></div>
+  <div class="top-btns">
+    <button onclick="toggleBackpack()" title="背包">🎒</button>
+    <button onclick="toggleMusic()" id="music-toggle">🔊</button>
+  </div>
+</div>
+<div id="scene-img"></div>
+<div id="story-box">
+  <div id="story-text"></div>
+  <button id="voice-btn" onclick="toggleVoice()">🔊</button>
+</div>
+<div id="choices-box"></div>
+</div>
+
+<!-- 小游戏覆盖层 -->
+<div id="minigame-overlay">
+<div id="minigame-box"></div>
+</div>
+
+<!-- 成就弹窗 -->
+<div id="achievement-bg" onclick="closeAchievement()"></div>
+<div id="achievement-popup">
+<div class="badge" id="ach-badge"></div>
+<h3 id="ach-title"></h3>
+<p id="ach-desc"></p>
+<button onclick="closeAchievement()">太棒了！</button>
+</div>
+
+<!-- 背包 -->
+<div id="backpack-overlay" onclick="toggleBackpack()">
+<div id="backpack-box" onclick="event.stopPropagation()">
+<h3>🎒 我的背包</h3>
+<div class="bp-grid" id="bp-grid"></div>
+</div>
+</div>
+
+<div id="toast"></div>
+<button id="music-btn" onclick="toggleBGM()" style="display:none">♪</button>
+
+<script>
+/* ===== 全局状态 ===== */
+var state={
+  char:{type:'cat',emoji:'🐱',name:'小花',color:'#FFB74D'},
+  node:'start',stars:0,inventory:[],flags:{},achievements:[],
+  met_npcs:[]
+};
+var voiceOn=true,bgmOn=false,audioCtx=null;
+
+/* ===== 角色数据 ===== */
+var CHARS=[
+  {type:'cat',emoji:'🐱',name:'小猫咪',color:'#FFB74D'},
+  {type:'rabbit',emoji:'🐰',name:'小兔子',color:'#F48FB1'},
+  {type:'bear',emoji:'🐻',name:'小熊',color:'#A1887F'},
+  {type:'fox',emoji:'🦊',name:'小狐狸',color:'#FF8A65'},
+  {type:'penguin',emoji:'🐧',name:'小企鹅',color:'#90A4AE'},
+  {type:'panda',emoji:'🐼',name:'小熊猫',color:'#E0E0E0'}
+];
+var selectedChar=0;
+
+/* ===== 道具数据 ===== */
+var ITEMS={
+  magic_shell:{name:'魔法贝壳',emoji:'🐚',desc:'会发光的神奇贝壳'},
+  star_cookie:{name:'星星饼干',emoji:'🍪',desc:'甜甜的星星形状饼干'},
+  bubble_wand:{name:'泡泡棒',emoji:'🫧',desc:'能吹出彩虹泡泡'},
+  pearl_necklace:{name:'珍珠项链',emoji:'📿',desc:'五颜六色的珍珠'},
+  treasure_map:{name:'藏宝图',emoji:'🗺️',desc:'标记着神秘宝藏'},
+  friendship_badge:{name:'友谊徽章',emoji:'🏅',desc:'真正的友谊证明'},
+  rainbow_scale:{name:'彩虹鳞片',emoji:'🌈',desc:'彩虹鱼送的鳞片'},
+  courage_pearl:{name:'勇气珍珠',emoji:'💎',desc:'给你勇气的珍珠'}
+};
+
+/* ===== 成就数据 ===== */
+var ACHIEVEMENTS={
+  first_friend:{badge:'🤝',title:'第一个朋友',desc:'和海豚湾的居民交上了朋友'},
+  helper:{badge:'💪',title:'小帮手',desc:'帮助了需要帮助的朋友'},
+  explorer:{badge:'🔭',title:'小探险家',desc:'探索了海豚湾的每个角落'},
+  smart:{badge:'🧠',title:'聪明宝贝',desc:'答对了所有知识问题'},
+  collector:{badge:'🎁',title:'收集达人',desc:'收集了5个以上的宝贝'}
+};
+
+/* ===== 音效系统 ===== */
+function getAC(){if(!audioCtx)audioCtx=new(window.AudioContext||window.webkitAudioContext)();return audioCtx}
+function sfx(type){
+  try{var c=getAC(),t=c.currentTime;
+  if(type==='click'){
+    var o=c.createOscillator(),g=c.createGain();o.type='sine';o.frequency.setValueAtTime(880,t);o.frequency.exponentialRampToValueAtTime(1320,t+0.08);g.gain.setValueAtTime(0.1,t);g.gain.exponentialRampToValueAtTime(0.001,t+0.15);o.connect(g);g.connect(c.destination);o.start(t);o.stop(t+0.15);
+    var o2=c.createOscillator(),g2=c.createGain();o2.type='sine';o2.frequency.setValueAtTime(1320,t+0.08);g2.gain.setValueAtTime(0.07,t+0.08);g2.gain.exponentialRampToValueAtTime(0.001,t+0.25);o2.connect(g2);g2.connect(c.destination);o2.start(t+0.08);o2.stop(t+0.25)
+  }else if(type==='page'){
+    var o=c.createOscillator(),g=c.createGain();o.type='triangle';o.frequency.setValueAtTime(600,t);o.frequency.exponentialRampToValueAtTime(800,t+0.1);g.gain.setValueAtTime(0.05,t);g.gain.exponentialRampToValueAtTime(0.001,t+0.12);o.connect(g);g.connect(c.destination);o.start(t);o.stop(t+0.12)
+  }else if(type==='item'){
+    [523,659,784,1047].forEach(function(f,i){var o=c.createOscillator(),g=c.createGain();o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(0.08,t+i*0.1);g.gain.exponentialRampToValueAtTime(0.001,t+i*0.1+0.2);o.connect(g);g.connect(c.destination);o.start(t+i*0.1);o.stop(t+i*0.1+0.25)})
+  }else if(type==='correct'){
+    [659,784,1047].forEach(function(f,i){var o=c.createOscillator(),g=c.createGain();o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(0.1,t+i*0.12);g.gain.exponentialRampToValueAtTime(0.001,t+i*0.12+0.2);o.connect(g);g.connect(c.destination);o.start(t+i*0.12);o.stop(t+i*0.12+0.25)})
+  }else if(type==='wrong'){
+    var o=c.createOscillator(),g=c.createGain();o.type='square';o.frequency.value=200;g.gain.setValueAtTime(0.06,t);g.gain.exponentialRampToValueAtTime(0.001,t+0.2);o.connect(g);g.connect(c.destination);o.start(t);o.stop(t+0.2)
+  }else if(type==='achieve'){
+    [523,659,784,1047,784,1047,1319].forEach(function(f,i){var o=c.createOscillator(),g=c.createGain();o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(0.1,t+i*0.12);g.gain.exponentialRampToValueAtTime(0.001,t+i*0.12+0.25);o.connect(g);g.connect(c.destination);o.start(t+i*0.12);o.stop(t+i*0.12+0.3)})
+  }else if(type==='bubble'){
+    var o=c.createOscillator(),g=c.createGain();o.type='sine';o.frequency.setValueAtTime(400,t);o.frequency.exponentialRampToValueAtTime(800,t+0.15);g.gain.setValueAtTime(0.04,t);g.gain.exponentialRampToValueAtTime(0.001,t+0.2);o.connect(g);g.connect(c.destination);o.start(t);o.stop(t+0.2)
+  }}catch(e){}
+}
+
+/* ===== BGM ===== */
+var bgmTimer=null;
+function playBGM(){
+  if(!bgmOn||!audioCtx)return;
+  var c=getAC(),t=c.currentTime;
+  var melody=[523,587,659,523,659,784,659,523,587,659,587,523,494,523];
+  melody.forEach(function(f,i){
+    var o=c.createOscillator(),g=c.createGain();o.type='sine';o.frequency.value=f;
+    g.gain.setValueAtTime(0.04,t+i*0.35);g.gain.exponentialRampToValueAtTime(0.001,t+i*0.35+0.3);
+    o.connect(g);g.connect(c.destination);o.start(t+i*0.35);o.stop(t+i*0.35+0.35)
+  });
+  bgmTimer=setTimeout(playBGM,melody.length*350+200);
+}
+function toggleBGM(){bgmOn=!bgmOn;if(bgmOn){getAC();playBGM()}else if(bgmTimer){clearTimeout(bgmTimer)}}
+function toggleMusic(){bgmOn=!bgmOn;document.getElementById('music-toggle').textContent=bgmOn?'🔊':'🔇';if(bgmOn){getAC();playBGM()}else if(bgmTimer){clearTimeout(bgmTimer)}}
+function toggleVoice(){voiceOn=!voiceOn;document.getElementById('voice-btn').textContent=voiceOn?'🔊':'🔇'}
+
+/* ===== 工具函数 ===== */
+function toast(msg){var el=document.getElementById('toast');el.textContent=msg;el.classList.add('show');setTimeout(function(){el.classList.remove('show')},2000)}
+function addItem(id){if(state.inventory.indexOf(id)<0){state.inventory.push(id);sfx('item');toast('获得：'+ITEMS[id].emoji+' '+ITEMS[id].name);if(state.inventory.length>=5)unlock('collector')}}
+function hasItem(id){return state.inventory.indexOf(id)>=0}
+function setFlag(f){state.flags[f]=true}
+function hasFlag(f){return !!state.flags[f]}
+function addStars(n){state.stars+=n;document.getElementById('p-stars').textContent=state.stars;flyStars(n)}
+function meetNPC(name){if(state.met_npcs.indexOf(name)<0){state.met_npcs.push(name);if(state.met_npcs.length===1)unlock('first_friend')}}
+function unlock(id){
+  if(state.achievements.indexOf(id)>=0)return;
+  state.achievements.push(id);
+  var a=ACHIEVEMENTS[id];if(!a)return;
+  sfx('achieve');
+  document.getElementById('ach-badge').textContent=a.badge;
+  document.getElementById('ach-title').textContent=a.title;
+  document.getElementById('ach-desc').textContent=a.desc;
+  document.getElementById('achievement-popup').style.display='block';
+  document.getElementById('achievement-bg').style.display='block';
+}
+function closeAchievement(){document.getElementById('achievement-popup').style.display='none';document.getElementById('achievement-bg').style.display='none'}
+function flyStars(n){/* 简单星星飞动画 */}
+function toggleBackpack(){
+  var ov=document.getElementById('backpack-overlay');
+  if(ov.style.display==='block'){ov.style.display='none';return}
+  var grid=document.getElementById('bp-grid');
+  if(state.inventory.length===0){grid.innerHTML='<p style="color:#ccc;padding:20px">背包空空的，去冒险收集宝贝吧！</p>'}
+  else{grid.innerHTML=state.inventory.map(function(id){var it=ITEMS[id];return '<div class="bp-item"><div class="bp-icon">'+it.emoji+'</div>'+it.name+'</div>'}).join('')}
+  ov.style.display='block';
+}
+function saveGame(){try{localStorage.setItem('dolphin_save',JSON.stringify(state));toast('💾 已保存')}catch(e){}}
+function loadGame(){try{var d=localStorage.getItem('dolphin_save');if(!d){toast('没有存档');return}state=JSON.parse(d);document.getElementById('p-avatar').textContent=state.char.emoji;document.getElementById('p-name').textContent=state.char.name;document.getElementById('p-stars').textContent=state.stars;goTo(state.node)}catch(e){toast('读档失败')}}
+
+/* ===== 启动页气泡 ===== */
+(function(){
+  var box=document.getElementById('bubbles');
+  for(var i=0;i<12;i++){
+    var b=document.createElement('div');b.className='bubble';
+    var s=Math.random()*20+10;
+    b.style.width=s+'px';b.style.height=s+'px';
+    b.style.left=Math.random()*100+'%';
+    b.style.animationDuration=(Math.random()*4+4)+'s';
+    b.style.animationDelay=Math.random()*4+'s';
+    box.appendChild(b);
+  }
+})();
+
+/* ===== 角色选择 ===== */
+function showCharSelect(){
+  sfx('click');
+  document.getElementById('splash').style.display='none';
+  document.getElementById('char-select').style.display='block';
+  var grid=document.getElementById('char-grid');
+  grid.innerHTML='';
+  CHARS.forEach(function(ch,i){
+    var div=document.createElement('div');
+    div.className='char-option'+(i===selectedChar?' selected':'');
+    div.innerHTML='<div class="avatar">'+ch.emoji+'</div><div class="name">'+ch.name+'</div>';
+    div.onclick=function(){sfx('bubble');selectedChar=i;document.querySelectorAll('.char-option').forEach(function(el,j){el.className='char-option'+(j===i?' selected':'')})};
+    grid.appendChild(div);
+  });
+}
+function confirmChar(){
+  var ch=CHARS[selectedChar];
+  var name=document.getElementById('char-name-input').value.trim()||ch.name;
+  state.char={type:ch.type,emoji:ch.emoji,name:name,color:ch.color};
+  sfx('correct');
+  document.getElementById('char-select').style.display='none';
+  document.getElementById('game').style.display='block';
+  document.getElementById('p-avatar').textContent=ch.emoji;
+  document.getElementById('p-name').textContent=name;
+  goTo('start');
+}
+
+/* ===== 打字机 ===== */
+var _tt=null;
+function typeText(el,text,cb){
+  if(_tt){clearInterval(_tt);_tt=null}
+  el.onclick=null;el.innerHTML='';el.textContent='';
+  var i=0;
+  _tt=setInterval(function(){
+    if(i>=text.length){clearInterval(_tt);_tt=null;el.innerHTML=formatText(text);if(cb)cb();return}
+    i+=1;el.textContent=text.substring(0,i);
+    if(i%3===0)sfx('bubble');
+  },40);
+  el.onclick=function(){if(_tt){clearInterval(_tt);_tt=null;el.innerHTML=formatText(text);el.onclick=null;if(cb)cb()}};
+}
+function formatText(t){
+  return t.replace(/\n/g,'<br>');
+}
+
+/* ===== 场景图片/视频 ===== */
+var NODE_IMAGES={
+start:'dolphin_bay_bg',meet_dolphin:'captain_dolphin',dolphin_story:'captain_dolphin',dolphin_quest:'captain_dolphin',
+coral_explore:'coral_reef',find_crab:'shy_crab',knock_shell:'shy_crab',sing_song:'shy_crab',share_cookie:'shy_crab',crab_friend:'shy_crab',
+octopus_house:'octopus_grandma',help_count:'octopus_grandma',color_game:'rainbow_fish',
+meet_fish:'rainbow_fish',fish_gift:'rainbow_fish',
+seaweed_forest:'seaweed_forest',seahorse_hide:'seaweed_forest',
+shell_home:'shell_fairy',pearl_quest:'shell_fairy',
+jellyfish_garden:'jellyfish_garden',
+treasure_hunt:'treasure_cave',open_treasure:'treasure_cave',
+big_party:'sunset_surface',
+ending_hero:'sunset_surface',ending_friend:'sandy_beach',ending_explorer:'whale_rock'
+};
+var NODE_VIDEOS={};
+
+function showScene(nodeId){
+  var el=document.getElementById('scene-img');
+  var img=NODE_IMAGES[nodeId];
+  if(img){el.innerHTML='<img src="images/'+img+'.png" style="opacity:0;transition:opacity 0.6s" onload="this.style.opacity=1" alt="">';el.style.display='block'}
+  else{el.innerHTML='';el.style.display='none'}
+}
+
+/* ===== 故事引擎 ===== */
+function goTo(nodeId){
+  var node=STORY[nodeId];
+  if(!node){toast('节点丢失：'+nodeId);return}
+  state.node=nodeId;
+  if(node.item){addItem(node.item)}
+  if(node.flag){setFlag(node.flag)}
+  if(node.stars){addStars(node.stars)}
+  if(node.meet){meetNPC(node.meet)}
+  if(node.achieve){unlock(node.achieve)}
+  showScene(nodeId);
+  var pages=node.text.split('\n\n');
+  var storyEl=document.getElementById('story-text');
+  var choicesEl=document.getElementById('choices-box');
+  choicesEl.innerHTML='';
+  var pi=0;
+  function showPage(){
+    typeText(storyEl,pages[pi],function(){
+      pi++;
+      if(pi<pages.length){showContinue()}
+      else if(node.minigame){startMinigame(node.minigame,function(){showChoicesOrEnding(node)})}
+      else{showChoicesOrEnding(node)}
+    });
+  }
+  function showContinue(){
+    choicesEl.innerHTML='';
+    var btn=document.createElement('button');btn.className='continue-btn';
+    btn.innerHTML='<span class="btn-emoji">👇</span><span class="btn-text">继续</span>';
+    btn.onclick=function(){sfx('page');showPage()};
+    choicesEl.appendChild(btn);
+  }
+  showPage();
+  saveGame();
+}
+function showChoicesOrEnding(node){
+  var choicesEl=document.getElementById('choices-box');choicesEl.innerHTML='';
+  if(node.ending){
+    sfx('achieve');
+    var box=document.createElement('div');box.className='ending-box';
+    box.innerHTML='<h2>'+node.ending+'</h2><p>'+node.endDesc+'</p><button class="restart-btn" onclick="restartGame()">🔄 再玩一次</button>';
+    choicesEl.appendChild(box);return;
+  }
+  var choices=node.choices||[];
+  choices.forEach(function(c){
+    if(c.need&&!hasItem(c.need))return;
+    if(c.needFlag&&!hasFlag(c.needFlag))return;
+    var btn=document.createElement('button');
+    btn.innerHTML='<span class="btn-emoji">'+(c.emoji||'➡️')+'</span><span class="btn-text">'+c.text+'</span>';
+    btn.onclick=function(){sfx('click');if(c.stars)addStars(c.stars);goTo(c.next)};
+    choicesEl.appendChild(btn);
+  });
+}
+function restartGame(){state.node='start';state.stars=0;state.inventory=[];state.flags={};state.achievements=[];state.met_npcs=[];document.getElementById('p-stars').textContent='0';goTo('start')}
+
+/* ===== 小游戏系统 ===== */
+function startMinigame(cfg,cb){
+  var ov=document.getElementById('minigame-overlay');
+  var box=document.getElementById('minigame-box');
+  ov.style.display='flex';
+  if(cfg.type==='count'){
+    box.innerHTML='<h3>'+cfg.title+'</h3><p class="mg-desc">'+cfg.desc+'</p><div class="mg-options" id="mg-opts"></div><p class="mg-hint" id="mg-hint">💡 用手指点一个数一个！</p>';
+    var opts=document.getElementById('mg-opts');
+    cfg.options.forEach(function(o){
+      var btn=document.createElement('div');btn.className='mg-option';btn.textContent=o.label;
+      btn.onclick=function(){
+        if(o.correct){sfx('correct');btn.classList.add('correct');addStars(2);setTimeout(function(){ov.style.display='none';cb()},800)}
+        else{sfx('wrong');btn.classList.add('wrong');document.getElementById('mg-hint').textContent='🤔 再想想？数一数哦！';setTimeout(function(){btn.classList.remove('wrong')},400)}
+      };opts.appendChild(btn);
+    });
+  }else if(cfg.type==='color'){
+    box.innerHTML='<h3>'+cfg.title+'</h3><p class="mg-desc">'+cfg.desc+'</p><div class="mg-options" id="mg-opts"></div><p class="mg-hint" id="mg-hint">💡 仔细看看颜色！</p>';
+    var opts=document.getElementById('mg-opts');
+    cfg.options.forEach(function(o){
+      var btn=document.createElement('div');btn.className='mg-option';btn.textContent=o.label;btn.style.background=o.bg||'';
+      btn.onclick=function(){
+        if(o.correct){sfx('correct');btn.classList.add('correct');addStars(2);setTimeout(function(){ov.style.display='none';cb()},800)}
+        else{sfx('wrong');btn.classList.add('wrong');document.getElementById('mg-hint').textContent='🤔 不是这个颜色哦，再试试！';setTimeout(function(){btn.classList.remove('wrong')},400)}
+      };opts.appendChild(btn);
+    });
+  }else if(cfg.type==='emotion'){
+    box.innerHTML='<h3>'+cfg.title+'</h3><p class="mg-desc">'+cfg.desc+'</p><div class="mg-options" id="mg-opts"></div><p class="mg-hint" id="mg-hint">💡 看看它的表情！</p>';
+    var opts=document.getElementById('mg-opts');
+    cfg.options.forEach(function(o){
+      var btn=document.createElement('div');btn.className='mg-option';btn.textContent=o.label;
+      btn.onclick=function(){
+        if(o.correct){sfx('correct');btn.classList.add('correct');addStars(2);setTimeout(function(){ov.style.display='none';cb()},800)}
+        else{sfx('wrong');btn.classList.add('wrong');document.getElementById('mg-hint').textContent='🤔 再看看它的眼睛和嘴巴？';setTimeout(function(){btn.classList.remove('wrong')},400)}
+      };opts.appendChild(btn);
+    });
+  }else{ov.style.display='none';cb()}
+}
+
+/* ===== 故事数据 ===== */
+var STORY={
+start:{
+  text:'\u9633\u5149\u7A7F\u8FC7\u6D77\u9762\uFF0C\u6D12\u4E0B\u4E00\u9053\u9053\u91D1\u8272\u7684\u5149\u67F1\u3002\n\n\u4F60\u6DF1\u5438\u4E00\u53E3\u6C14\uFF0C\u8DF3\u8FDB\u4E86\u851A\u84DD\u7684\u5927\u6D77\uFF01\n\n\u54C7\uFF0C\u6D77\u5E95\u4E16\u754C\u597D\u7F8E\u554A\uFF01\u4E94\u989C\u516D\u8272\u7684\u73CA\u7469\u50CF\u82B1\u6735\u4E00\u6837\u7EFD\u653E\uFF0C\u5C0F\u9C7C\u4EEC\u5728\u4F60\u8EAB\u8FB9\u6E38\u6765\u6E38\u53BB\u3002',
+  stars:1,
+  choices:[
+    {emoji:'\uD83D\uDC2C',text:'\u8DDF\u7740\u90A3\u53EA\u6234\u5E3D\u5B50\u7684\u6D77\u8C5A\u6E38',next:'meet_dolphin'},
+    {emoji:'\uD83D\uDC1A',text:'\u53BB\u770B\u770B\u90A3\u7247\u95EA\u95EA\u53D1\u5149\u7684\u73CA\u7469\u7901',next:'coral_explore'}
+  ]
+},
+meet_dolphin:{
+  text:'\u4E00\u53EA\u7070\u8272\u7684\u6D77\u8C5A\u6234\u7740\u84DD\u8272\u8239\u957F\u5E3D\uFF0C\u6B63\u671D\u4F60\u6E38\u8FC7\u6765\u3002\n\n\u201C\u563F\uFF01\u65B0\u670B\u53CB\uFF01\u201D\u6D77\u8C5A\u5F00\u5FC3\u5730\u8F6C\u4E86\u4E2A\u5708\uFF0C\u201C\u6211\u53EB\u591A\u591A\uFF0C\u662F\u6D77\u8C5A\u6E7E\u7684\u8239\u957F\uFF01\u6B22\u8FCE\u6765\u5230\u6211\u4EEC\u7684\u5BB6\uFF01\u201D',
+  meet:'\u591A\u591A\u8239\u957F',stars:1,
+  choices:[
+    {emoji:'\uD83D\uDC4B',text:'\u201C\u4F60\u597D\u591A\u591A\uFF01\u8FD9\u91CC\u597D\u6F02\u4EAE\uFF01\u201D',next:'dolphin_story'},
+    {emoji:'\uD83D\uDDFA\uFE0F',text:'\u201C\u591A\u591A\u8239\u957F\uFF0C\u8FD9\u91CC\u6709\u4EC0\u4E48\u597D\u73A9\u7684\uFF1F\u201D',next:'dolphin_quest'}
+  ]
+},
+dolphin_story:{
+  text:'\u591A\u591A\u8239\u957F\u7728\u7728\u773C\u775B\uFF0C\u795E\u79D8\u5730\u8BF4\uFF1A\n\n\u201C\u6D77\u8C5A\u6E7E\u53EF\u662F\u6709\u5F88\u591A\u79D8\u5BC6\u7684\u54E6\uFF01\u4F60\u77E5\u9053\u5417\uFF0C\u5728\u73CA\u7469\u7901\u7684\u6DF1\u5904\uFF0C\u4F4F\u7740\u4E00\u4F4D\u7AE0\u9C7C\u5976\u5976\uFF0C\u5979\u4F1A\u505A\u5168\u6D77\u6D0B\u6700\u597D\u5403\u7684\u6D77\u85FB\u997C\u5E72\uFF01\u201D\n\n\u201C\u8FD8\u6709\u4E00\u6761\u8EAB\u4E0A\u6709\u4E03\u79CD\u989C\u8272\u7684\u5F69\u8679\u9C7C\uFF0C\u5B83\u7684\u6BCF\u4E00\u7247\u9CDE\u7247\u90FD\u4F1A\u53D1\u5149\u5462\uFF01\u201D',
+  choices:[
+    {emoji:'\uD83D\uDC19',text:'\u53BB\u627E\u7AE0\u9C7C\u5976\u5976',next:'octopus_house'},
+    {emoji:'\uD83C\uDF08',text:'\u53BB\u627E\u5F69\u8679\u9C7C',next:'meet_fish'},
+    {emoji:'\uD83D\uDD0D',text:'\u5148\u53BB\u73CA\u7469\u7901\u63A2\u9669',next:'coral_explore'}
+  ]
+},
+dolphin_quest:{
+  text:'\u591A\u591A\u8239\u957F\u638F\u51FA\u4E00\u5F20\u65E7\u65E7\u7684\u5730\u56FE\u3002\n\n\u201C\u770B\uFF01\u8FD9\u91CC\u6709\u73CA\u7469\u7901\u3001\u6D77\u85FB\u68EE\u6797\u3001\u6C34\u6BCD\u82B1\u56ED\uFF0C\u8FD8\u6709\u4E00\u4E2A\u795E\u79D8\u7684\u5B9D\u85CF\u6D1E\u7A74\uFF01\u201D\n\n\u201C\u4E0D\u8FC7\u8981\u627E\u5230\u5B9D\u85CF\uFF0C\u4F60\u9700\u8981\u5148\u4EA4\u5230\u4E09\u4E2A\u597D\u670B\u53CB\uFF0C\u6536\u96C6\u4E09\u4EF6\u5B9D\u8D1D\u624D\u884C\u54E6\uFF01\u201D',
+  item:'treasure_map',
+  choices:[
+    {emoji:'\uD83D\uDC1A',text:'\u5148\u53BB\u73CA\u7469\u7901\u770B\u770B',next:'coral_explore'},
+    {emoji:'\uD83C\uDF3F',text:'\u53BB\u6D77\u85FB\u68EE\u6797\u63A2\u9669',next:'seaweed_forest'},
+    {emoji:'\uD83D\uDC19',text:'\u53BB\u627E\u7AE0\u9C7C\u5976\u5976',next:'octopus_house'}
+  ]
+},
+coral_explore:{
+  text:'\u73CA\u7469\u7901\u771F\u662F\u592A\u7F8E\u4E86\uFF01\u7C89\u8272\u7684\u3001\u7D2B\u8272\u7684\u3001\u6A59\u8272\u7684\u73CA\u7469\u50CF\u82B1\u6735\u4E00\u6837\u7EFD\u653E\u3002\n\n\u5496\uFF1F\u90A3\u5757\u5927\u5CA9\u77F3\u540E\u9762\u597D\u50CF\u6709\u4EC0\u4E48\u4E1C\u897F\u5728\u52A8\u2026\u2026',
+  stars:1,
+  choices:[
+    {emoji:'\uD83D\uDC40',text:'\u6084\u6084\u8D70\u8FC7\u53BB\u770B\u770B',next:'find_crab'},
+    {emoji:'\uD83D\uDC2C',text:'\u53EB\u591A\u591A\u8239\u957F\u6765\u5E2E\u5FD9',next:'meet_dolphin'}
+  ]
+},
+find_crab:{
+  text:'\u4F60\u8F7B\u8F7B\u6E38\u5230\u5CA9\u77F3\u540E\u9762\uFF0C\u53D1\u73B0\u4E86\u4E00\u53EA\u5C0F\u87B3\u87F9\uFF01\n\n\u5B83\u7F29\u5728\u58F3\u91CC\uFF0C\u4E24\u53EA\u5927\u773C\u775B\u5BB3\u6015\u5730\u770B\u7740\u4F60\u3002\n\n\u770B\u8D77\u6765\u5B83\u5F88\u5BB3\u7F9E\u5462\u2026\u2026\u4F60\u8981\u600E\u4E48\u505A\uFF1F',
+  choices:[
+    {emoji:'\uD83D\uDC4B',text:'\u8F7B\u8F7B\u6572\u6572\u5B83\u7684\u58F3',next:'knock_shell'},
+    {emoji:'\uD83C\uDFB5',text:'\u5531\u4E00\u9996\u6B4C\u7ED9\u5B83\u542C',next:'sing_song'},
+    {emoji:'\uD83C\uDF6A',text:'\u628A\u661F\u661F\u997C\u5E72\u5206\u7ED9\u5B83',next:'share_cookie',need:'star_cookie'}
+  ]
+},
+knock_shell:{
+  text:'\u201C\u549A\u549A\u549A\uFF01\u201D\n\n\u4F60\u8F7B\u8F7B\u6572\u4E86\u6572\u5C0F\u87B3\u87F9\u7684\u58F3\u3002\n\n\u201C\u8C01\u2026\u2026\u8C01\u5440\uFF1F\u201D\u5C0F\u87B3\u87F9\u602F\u602F\u5730\u63A2\u51FA\u5934\u6765\u3002\n\n\u201C\u522B\u6015\uFF0C\u6211\u662F\u6765\u4EA4\u670B\u53CB\u7684\uFF01\u201D\u4F60\u7B11\u7740\u8BF4\u3002',
+  meet:'\u5C0F\u87F9\u87F9',stars:1,
+  choices:[
+    {emoji:'\uD83E\uDD1D',text:'\u63E1\u4F4F\u5B83\u7684\u5C0F\u94B3\u5B50',next:'crab_friend'},
+    {emoji:'\uD83C\uDFB5',text:'\u5531\u9996\u6B4C\u8BA9\u5B83\u5F00\u5FC3',next:'sing_song'}
+  ]
+},
+sing_song:{
+  text:'\u4F60\u5531\u8D77\u4E86\u4E00\u9996\u6B22\u5FEB\u7684\u6B4C\uFF1A\n\n\u201C\u5C0F\u87B3\u87F9\uFF0C\u5C0F\u87B3\u87F9\uFF0C\u6A2A\u7740\u8D70\u8DEF\u771F\u53EF\u7231\uFF5E\n\u5410\u6CE1\u6CE1\uFF0C\u6325\u94B3\u5B50\uFF0C\u5927\u5BB6\u4E00\u8D77\u6765\u73A9\u800D\uFF5E\u201D\n\n\u5C0F\u87B3\u87F9\u542C\u7740\u542C\u7740\uFF0C\u5FCD\u4E0D\u4F4F\u7B11\u4E86\u51FA\u6765\uFF01\n\n\u201C\u4F60\u5531\u5F97\u771F\u597D\u542C\uFF01\u6211\u53EB\u87F9\u87F9\uFF0C\u4F60\u613F\u610F\u505A\u6211\u7684\u670B\u53CB\u5417\uFF1F\u201D',
+  meet:'\u5C0F\u87F9\u87F9',stars:2,
+  choices:[{emoji:'\uD83E\uDD1D',text:'\u201C\u5F53\u7136\u613F\u610F\uFF01\u201D',next:'crab_friend'}]
+},
+share_cookie:{
+  text:'\u4F60\u4ECE\u80CC\u5305\u91CC\u62FF\u51FA\u4E00\u5757\u661F\u661F\u5F62\u72B6\u7684\u997C\u5E72\uFF0C\u9012\u7ED9\u5C0F\u87B3\u87F9\u3002\n\n\u5C0F\u87B3\u87F9\u7684\u773C\u775B\u4E00\u4E0B\u5B50\u4EAE\u4E86\uFF01\n\n\u201C\u597D\u2026\u2026\u597D\u597D\u5403\uFF01\u201D\u5C0F\u87B3\u87F9\u5F00\u5FC3\u5F97\u8DF3\u4E86\u8D77\u6765\u3002',
+  meet:'\u5C0F\u87F9\u87F9',stars:3,flag:'shared_cookie',
+  choices:[{emoji:'\uD83E\uDD1D',text:'\u548C\u87F9\u87F9\u505A\u597D\u670B\u53CB',next:'crab_friend'}]
+},
+crab_friend:{
+  text:'\u4F60\u548C\u87F9\u87F9\u6210\u4E3A\u4E86\u597D\u670B\u53CB\uFF01\n\n\u87F9\u87F9\u5F00\u5FC3\u5730\u5728\u6C99\u5730\u4E0A\u753B\u4E86\u4E00\u4E2A\u7231\u5FC3\uFF0C\u7136\u540E\u9012\u7ED9\u4F60\u4E00\u4E2A\u95EA\u95EA\u53D1\u5149\u7684\u8D1D\u58F3\u3002\n\n\u201C\u8FD9\u662F\u6211\u6700\u73CD\u8D35\u7684\u5B9D\u8D1D\uFF0C\u9001\u7ED9\u4F60\uFF01\u201D\u87F9\u87F9\u7EA2\u7740\u8138\u8BF4\u3002',
+  item:'magic_shell',achieve:'helper',stars:2,
+  choices:[
+    {emoji:'\uD83D\uDC19',text:'\u5E26\u87F9\u87F9\u53BB\u627E\u7AE0\u9C7C\u5976\u5976',next:'octopus_house'},
+    {emoji:'\uD83C\uDF08',text:'\u5E26\u87F9\u87F9\u53BB\u627E\u5F69\u8679\u9C7C',next:'meet_fish'},
+    {emoji:'\uD83C\uDF3F',text:'\u4E00\u8D77\u53BB\u6D77\u85FB\u68EE\u6797\u63A2\u9669',next:'seaweed_forest'}
+  ]
+}
+};
+</script>
+<script src="story-part2.js"></script>
+<script src="story-part3.js"></script>
+<script src="story-part4.js"></script>
+</body>
+</html>
